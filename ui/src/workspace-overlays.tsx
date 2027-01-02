@@ -853,7 +853,7 @@ export function WorkspaceNeedsYouTray({
       singleServiceKey={singleServiceKey}
       questionDismissals={agents.state.questionDismissals}
       onNavigate={(next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) })}
-      onOpenAgent={agents.openTerminal}
+      onOpenAgent={agents.toggleTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       onOpenRecovery={agents.focusActivityRole}
       onOpenWorkingCopyReview={agents.focusWorkingCopyReview}

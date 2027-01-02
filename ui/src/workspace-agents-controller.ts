@@ -1,6 +1,4 @@
-// Docked Agents room controller: Project channel draft/messages, anchored Needs you
-// tray and arrival toast state, silent server-owned question dismissal, role
-// terminals, and immediate-save model choices.
+// The Agents panel owns message drafts, role terminals, and model choices.
 import { questionActivitySubject } from "./domain/activity";
 import { encodeAttachments } from "./domain/attachments";
 import {
@@ -15,6 +13,7 @@ import { createChannelDraft, type ChannelSendResult } from "./features/agents/ch
 import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
+import type { ResponseTarget } from "./features/respond/response";
 import {
   formatMessageSender, hasCompetingManagedTerminals, canRestartErroredRole,
   type ConfigurableAgentRole,
@@ -56,6 +55,7 @@ export interface AgentsControllerHost {
   render: () => void;
   canAct: () => boolean;
   isSessionActive: () => boolean;
+  openResponse?: (target: ResponseTarget, opener?: HTMLElement) => boolean;
 }
 
 export function createAgentsController(host: AgentsControllerHost) {
@@ -486,9 +486,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (reading.changedBy(key)) host.render();
   }
 
-  function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest) {
+  function replyToPersonQuestion(team: TeamSnapshot, question: PersonQuestionRequest, opener?: HTMLElement) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
+    if (host.openResponse?.({ kind: "question", questionID: question.question_id }, opener)) return;
     openAgentActivity({ role: question, subject: questionActivitySubject(question) });
     openPersonReply(team, question);
   }
@@ -860,7 +861,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   // A shortcut on the page closes only the terminal it shows and returns focus to that shortcut.
-  function toggleTerminal(role: TeamRoleState, trigger: HTMLButtonElement) {
+  function toggleTerminal(role: TeamRoleState, trigger?: HTMLElement) {
+    if (role.agent_state.type === "needs_terminal_input" && host.openResponse?.({ kind: "terminal", handle: role.handle }, trigger)) return;
     if (state.visibleTerminalHandle === role.handle) close(trigger);
     else openTerminal(role, trigger);
   }

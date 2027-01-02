@@ -59,6 +59,7 @@ type (
 		BriefGuide       string   `json:"brief_guide,omitempty"`
 		GoaSource        bool     `json:"goa_source,omitempty"`
 		DiagramExport    bool     `json:"diagram_export,omitempty"`
+		Respond          bool     `json:"respond,omitempty"`
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 		AdoptionCleanup  bool     `json:"adoption_cleanup,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`

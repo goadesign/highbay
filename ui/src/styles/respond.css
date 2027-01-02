@@ -1,0 +1,136 @@
+/* A response shares the detail slot and leaves room for the terminal itself. */
+@media (min-width: 1080px) {
+  #highbay-workspace-view:has(.response-pane[data-response-wide]) {
+    --dp-side-width: 680px;
+  }
+}
+
+.response-pane {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.response-header-actions,
+.response-pager,
+.response-prompt-line,
+.response-confirmation-actions,
+.response-question-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.response-header-actions {
+  margin-inline-start: auto;
+}
+
+.response-pager,
+.response-prompt-line :is(time, span),
+.response-audience,
+.response-ready {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.response-prompt-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.response-confirmation {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.response-confirmation p span {
+  display: block;
+  color: var(--muted);
+}
+
+.response-confirmation[data-response-advancing]::after {
+  position: absolute;
+  inset: auto 0 0;
+  block-size: 2px;
+  background: currentColor;
+  content: "";
+  transform-origin: left;
+  animation: response-advance 1650ms linear;
+}
+
+@keyframes response-advance {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .response-confirmation[data-response-advancing]::after {
+    animation: none;
+  }
+}
+
+.response-pane .highbay-terminal-pane {
+  flex: 1 1 240px;
+  min-block-size: 160px;
+}
+
+.response-pane [data-input-armed="false"] .highbay-terminal-host {
+  opacity: 0.52;
+}
+
+.response-ready {
+  align-self: center;
+}
+
+.response-question {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.response-question .activity-panel-reply-row {
+  flex-wrap: wrap;
+}
+
+.response-question .activity-panel-reply-row textarea {
+  flex-basis: 100%;
+}
+
+.terminal-response-keys {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .response-prompt-line strong {
+    flex-basis: 100%;
+    order: 2;
+  }
+
+  .response-prompt-line :is(time, span:not([class])) {
+    order: 3;
+  }
+
+  .terminal-response-keys {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .terminal-response-keys button {
+    min-block-size: 44px;
+    min-inline-size: 0;
+    padding-inline: 4px;
+  }
+}

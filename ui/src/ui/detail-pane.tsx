@@ -83,6 +83,9 @@ export interface DetailPaneProps {
   onExpand?: () => void;
   onCollapse?: () => void;
   onClose: () => void;
+  focusHeadingOnOpen?: boolean;
+  onRestoreFocus?: () => void;
+  headerActions?: React.ReactNode;
   returnFocusTo?: HTMLElement | React.RefObject<HTMLElement | null>;
   fallbackFocusTo?: React.RefObject<HTMLElement | null>;
   fallbackFocusSelectors?: readonly string[];
@@ -104,6 +107,7 @@ export interface DetailPaneProps {
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, fallbackFocusTo, fallbackFocusSelectors, back,
   headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, footer, children,
+  focusHeadingOnOpen = true, onRestoreFocus, headerActions,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
@@ -114,6 +118,8 @@ export function DetailPane({
   fallbackFocusRef.current = fallbackFocusTo;
   const fallbackSelectorsRef = useRef(fallbackFocusSelectors);
   fallbackSelectorsRef.current = fallbackFocusSelectors;
+  const restoreFocusRef = useRef(onRestoreFocus);
+  restoreFocusRef.current = onRestoreFocus;
   const slotRef = useRef<number | null>(null);
   const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -189,9 +195,13 @@ export function DetailPane({
   // Opening moves focus to the heading, and closing (by any control, or by
   // unmounting) returns focus to the control that opened the pane.
   useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
+    if (focusHeadingOnOpen) headingRef.current?.focus({ preventScroll: true });
     return () => {
       if (typeof document === "undefined") return;
+      if (restoreFocusRef.current !== undefined) {
+        restoreFocusRef.current();
+        return;
+      }
       const opener = openerRef.current;
       const underlying = remainingHeading.current;
       const fallbackRef = fallbackFocusRef.current;
@@ -315,6 +325,7 @@ export function DetailPane({
         )}
         <div className="dp-titlerow">
           <h2 id={headingID} ref={headingRef} tabIndex={-1}>{title}</h2>
+          {headerActions}
           {readingHeader === undefined ? onExpand === undefined ? null : (
             <button type="button" className="dp-expand" hidden={expand === undefined} onClick={expand}>Expand</button>
           ) : (onExpand ?? onCollapse) === undefined ? null : (

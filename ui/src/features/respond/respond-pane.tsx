@@ -1,0 +1,237 @@
+// The Respond pane lets the project owner act on one observed request at a time.
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { channelMessageContent, teamMessageRefID, teamMessageRefMatches } from "../../domain/conversation";
+import { describeRoleAttention, formatSenderName, formatShortDateTime, type ChangeTitle } from "../../domain/roles";
+import type { PersonQuestionRequest, TeamRoleState, WorkspaceOverview } from "../../types";
+import { Badge, Button, DetailPane, DropdownItem, DropdownMenu, Icon, LinkButton, renderMessageMarkdown, TerminalPane } from "../../ui";
+import type { AgentsController } from "../../workspace-agents-controller";
+import { ActivityMessageComposer } from "../../workspace-message-composer";
+import type { ResponseController, ResponseItem } from "./response";
+
+const clientNames = {
+  antigravity: "Antigravity", claude: "Claude Code", codex: "Codex", cursor: "Cursor", opencode: "OpenCode",
+};
+
+interface RespondPaneProps {
+  controller: ResponseController;
+  agents: AgentsController;
+  workspace: WorkspaceOverview;
+  changes: readonly ChangeTitle[];
+  serviceTitles: ReadonlyMap<string, string>;
+  singleServiceKey?: string;
+  disabled: boolean;
+  draftKey: (question: PersonQuestionRequest) => string;
+}
+
+export function RespondPane(props: RespondPaneProps) {
+  const { controller, agents, workspace, changes, serviceTitles, singleServiceKey, disabled, draftKey } = props;
+  const surface = useRef<HTMLDivElement>(null);
+  const confirmationPanel = useRef<HTMLDivElement>(null);
+  const pendingTerminal = useRef<TeamRoleState | undefined>(undefined);
+  const fullTerminal = useRef<string | undefined>(undefined);
+  const [wide, setWide] = useState(false);
+  const [canWiden, setCanWiden] = useState(false);
+  const active = controller.current();
+
+  useLayoutEffect(() => {
+    const wideScreen = window.matchMedia("(min-width: 1080px)");
+    const update = () => setCanWiden(wideScreen.matches);
+    update();
+    wideScreen.addEventListener("change", update);
+    return () => wideScreen.removeEventListener("change", update);
+  }, []);
+
+  useLayoutEffect(() => {
+    const pane = surface.current;
+    const detail = pane?.closest<HTMLElement>("[data-detail-pane]");
+    if (detail === null || detail === undefined) return;
+    const viewport = window.visualViewport;
+    const phone = window.matchMedia("(max-width: 640px)");
+    const resize = () => {
+      detail.style.bottom = viewport != null && phone.matches
+        ? `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px` : "";
+    };
+    resize();
+    viewport?.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", resize);
+    phone.addEventListener("change", resize);
+    return () => {
+      viewport?.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", resize);
+      phone.removeEventListener("change", resize);
+    };
+  }, [active !== undefined]);
+
+  useLayoutEffect(() => {
+    if (active?.confirmation === "answered" && document.activeElement === document.body) {
+      confirmationPanel.current?.focus({ preventScroll: true });
+    }
+  }, [active?.confirmation]);
+
+  useLayoutEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || !event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.repeat) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(".xterm") != null) return;
+      if (event.code === "Period") {
+        const selected = controller.current();
+        if (selected?.available && selected.item.kind === "terminal" && selected.item.role.terminal_managed) {
+          event.preventDefault();
+          openFullTerminal(selected.item.role);
+        } else if (fullTerminal.current !== undefined && agents.state.visibleTerminalHandle === fullTerminal.current) {
+          event.preventDefault();
+          agents.close();
+        }
+        return;
+      }
+      if (event.key !== "Enter" || controller.size() === 0 || target?.closest("input, textarea, select, [contenteditable='true']") != null) return;
+      event.preventDefault();
+      if (controller.current() === undefined) controller.openFirst();
+      else controller.move(1);
+    }
+    document.addEventListener("keydown", handleShortcut);
+    return () => document.removeEventListener("keydown", handleShortcut);
+  }, [controller, agents]);
+
+  function openFullTerminal(role: TeamRoleState) {
+    controller.close();
+    agents.openTerminal(role);
+    if (role.terminal_managed) {
+      fullTerminal.current = role.handle;
+      if (!agents.state.terminalExpanded) agents.toggleTerminalSize();
+    }
+  }
+
+  function focusPaneClose() {
+    const pane = surface.current?.closest("[data-detail-pane]");
+    const controls = pane?.querySelectorAll<HTMLButtonElement>(".dp-back, .dp-close");
+    Array.from(controls ?? []).find((control) => control.checkVisibility())?.focus({ preventScroll: true });
+  }
+
+  if (active === undefined) return null;
+  const { item, turn, advancing, confirmation, available } = active;
+  const terminal = item.kind === "terminal" ? item : undefined;
+  const question = item.kind === "question" ? item.question : undefined;
+  const name = nameFor(item);
+  const following = controller.nextItem();
+  const armed = controller.armed(turn);
+  const menu = terminal === undefined ? null : (
+    <DropdownMenu label="Respond options" trigger={<Icon name="more" />} onClosed={() => {
+      const role = pendingTerminal.current;
+      pendingTerminal.current = undefined;
+      if (role !== undefined) openFullTerminal(role);
+    }}>
+      {!canWiden ? null : <DropdownItem onSelect={() => setWide(!wide)}>{wide ? "Narrow pane" : "Widen pane"}</DropdownItem>}
+      <DropdownItem disabled={!available} onSelect={() => { pendingTerminal.current = terminal.role; }}>
+        {terminal.prompt.terminal === "attached" ? "View terminal" : "Open full terminal"}
+      </DropdownItem>
+    </DropdownMenu>
+  );
+  const count = controller.size();
+  const header = <div className="response-header-actions">
+    {count < 2 ? null : <div className="response-pager" role="group" aria-label="Respond to another agent">
+      <span>Agent {Math.min(active.position + 1, count)} of {count}</span>
+      <Button variant="ghost" aria-label="Previous agent" title="Previous agent" onClick={() => controller.move(-1)}>
+        <Icon name="back" />
+      </Button>
+      <Button variant="ghost" aria-label="Next agent" title="Next agent" onClick={() => controller.move(1)}>
+        <Icon name="arrow" />
+      </Button>
+    </div>}
+    {menu}
+  </div>;
+  const prompt = terminal?.prompt;
+  const reason = prompt?.reason;
+  const label = confirmation === "working" ? "Working" : confirmation === "answered" ? "Answered"
+    : reason === undefined ? "Needs your answer" : describeRoleAttention(reason === "unspecified" ? "unknown" : reason);
+  const when = prompt?.since ?? question?.asked_at;
+
+  function nameFor(candidate: ResponseItem): string {
+    const who = candidate.kind === "terminal" ? candidate.role : candidate.question;
+    return formatSenderName(who.role, who.service_key, serviceTitles, singleServiceKey);
+  }
+
+  function openQuestionInChannel(target: PersonQuestionRequest) {
+    controller.close();
+    agents.focusChannelMessage(teamMessageRefID(target.message));
+  }
+
+  return <DetailPane title={name} returnTo="your page" place="side" focusHeadingOnOpen={false}
+    returnFocusTo={active.opener ?? undefined} headerActions={header}
+    onClose={() => controller.close()} onRestoreFocus={controller.restoreFocus}>
+    <div className="response-pane" ref={surface} data-response-pane="" data-response-wide={wide || undefined}
+      data-response-kind={item.kind}>
+      <div className="response-prompt-line">
+        <Badge variant={confirmation === undefined ? "warning" : "success"}>{label}</Badge>
+        {prompt?.title === undefined ? null : <strong>{prompt.title}</strong>}
+        {terminal?.role.launched === undefined ? null : <span>{clientNames[terminal.role.launched.client]}</span>}
+        {when === undefined ? null : <time dateTime={when}>{terminal === undefined ? "" : "Waiting since "}{formatShortDateTime(when)}</time>}
+      </div>
+      {prompt?.message === undefined ? null : <p className="response-prompt-text">{prompt.message}</p>}
+      {confirmation === undefined ? null : <div className="response-confirmation" data-response-advancing={advancing || undefined}
+        ref={confirmationPanel} tabIndex={-1}>
+        <p role="status">
+          <strong>{confirmation === "working" ? `${name} is working again` : `Sent to ${name}`}</strong>
+          <span>{following === undefined ? advancing ? "No agent is waiting. Returning to your page…" : "No agent is waiting"
+            : advancing ? `Moving to ${nameFor(following)} next…` : `${nameFor(following)} is still waiting`}</span>
+        </p>
+        <div className="response-confirmation-actions">
+          {advancing ? <Button variant="secondary" onClick={controller.stay}>Stay</Button> : null}
+          <Button variant="secondary" onClick={() => following === undefined ? controller.close(true) : controller.move(1)}>
+            {following === undefined ? "Done" : `Next: ${nameFor(following)}`}
+          </Button>
+        </div>
+      </div>}
+      {terminal === undefined ? null : available ? <>
+        <TerminalPane key={turn} role={terminal.role.role} roleState={terminal.role} working={confirmation === "working"}
+          changes={changes} autoFocus restartSeq={0} disabled={disabled} restarting={false} showPaneLabel={false} labelledByTab={false}
+          responseInput={{ armed, allow: () => controller.allowInput(turn) }} onConsumeAutoFocus={() => {}}
+          onCreateTicket={(_, signal) => agents.createTerminalTicket(terminal.role, signal)}
+          onFocusEscape={focusPaneClose} />
+        {armed || prompt?.terminal === "attached" ? null : <p className="response-ready" role="status">Ready in a moment…</p>}
+      </> : <p className="response-prompt-text">This terminal prompt is no longer available.</p>}
+      {question === undefined ? null : <QuestionResponse key={turn} question={question} name={name} available={available && confirmation === undefined}
+        answered={confirmation === "answered"} workspace={workspace} agents={agents} disabled={disabled} draftKey={draftKey(question)}
+        onRead={() => openQuestionInChannel(question)} onConfirmed={() => controller.answerConfirmed(turn, question.question_id)}
+        onDismissed={() => { if (controller.current()?.turn === turn) controller.close(); }} />}
+    </div>
+  </DetailPane>;
+}
+
+function QuestionResponse({ question, name, available, answered, workspace, agents, disabled, draftKey, onRead, onConfirmed, onDismissed }: {
+  question: PersonQuestionRequest;
+  name: string;
+  available: boolean;
+  answered: boolean;
+  workspace: WorkspaceOverview;
+  agents: AgentsController;
+  disabled: boolean;
+  draftKey: string;
+  onRead: () => void;
+  onConfirmed: () => void;
+  onDismissed: () => void;
+}) {
+  const draft = agents.state.agentMessageDrafts.get(draftKey);
+  const dismissal = agents.state.questionDismissals.get(question.question_id);
+  const posted = agents.mergedMessages(workspace.team).find((message) => teamMessageRefMatches(message, question.message));
+  const files = posted === undefined ? [] : channelMessageContent(posted.text).files;
+  return <div className="response-question">
+    <div className="response-question-actions">
+      <LinkButton variant="text" onClick={onRead}>Project channel <Icon name="arrow" /></LinkButton>
+      {available ? <Button variant="ghost" disabled={disabled || draft?.sending} busy={dismissal?.state === "pending"}
+        busyLabel="Dismissing…" onClick={async () => { if (await agents.dismissQuestion(question.question_id)) onDismissed(); }}>
+        Dismiss
+      </Button> : null}
+    </div>
+    {dismissal?.state === "failed" ? <p className="workspace-error" role="alert">{dismissal.message}</p> : null}
+    <div className="channel-body">{renderMessageMarkdown(question.question)}</div>
+    {question.context === "" ? null : <div className="channel-body">{renderMessageMarkdown(question.context)}</div>}
+    {files.length === 0 ? null : <ul className="channel-attachments" aria-label="Attached files">
+      {files.map((file, index) => <li key={index}><LinkButton variant="text" onClick={onRead}>{file.name} · {file.size}</LinkButton></li>)}
+    </ul>}
+    {!available && !answered ? <p className="response-prompt-text">This question is no longer open.</p> : null}
+    {draft === undefined || answered ? null : <ActivityMessageComposer name={name} agents={agents} draftKey={draftKey}
+      draft={draft} disabled={disabled || !available || dismissal?.state === "pending" || workspace.team.chorus_status === "unavailable"}
+      maxLength={3500} response send={async () => { if (await agents.sendPersonReply(question)) onConfirmed(); }} />}
+  </div>;
+}

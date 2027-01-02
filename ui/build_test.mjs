@@ -11977,6 +11977,85 @@ function bundleChannelModule(entry, stored = new Map(), runtime = {}) {
   return module.exports;
 }
 
+test("Respond blocks late terminal input during both advances and restores a safe landmark on close", () => {
+  const { JSDOM } = requirePageTestDependency("jsdom");
+  const dom = new JSDOM(`<div id="stage"><main><h1>Design</h1><div class="ui-question-card">
+    <h2 tabindex="-1">Where should refunds go?</h2><button>Store credit only</button></div></main></div>
+    <aside data-detail-pane><div data-response-pane tabindex="0">Terminal</div></aside>`);
+  const { document } = dom.window;
+  let now = 0;
+  let sequence = 0;
+  const timers = new Map();
+  const window = {
+    performance: { now: () => now },
+    setTimeout: (run, delay) => {
+      timers.set(++sequence, { run, at: now + delay });
+      return sequence;
+    },
+    clearTimeout: (timer) => timers.delete(timer),
+  };
+  function advance(delay) {
+    const until = now + delay;
+    for (;;) {
+      const first = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+      if (first === undefined || first[1].at > until) break;
+      const [timer, task] = first;
+      timers.delete(timer);
+      now = task.at;
+      task.run();
+    }
+    now = until;
+  }
+  const { createResponseController } = bundleChannelModule("src/features/respond/response.ts", new Map(), { document, window });
+  const stage = document.getElementById("stage");
+  const choice = stage.querySelector("button");
+  let selected = 0;
+  choice.addEventListener("click", () => { selected++; });
+  const controller = createResponseController({ stage, canAct: () => true, openDraft() {}, render() {} });
+  const prompt = (handle) => ({
+    handle, has_terminal: true, terminal_managed: true, managed_terminal_ids: [`session-${handle}`],
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+  });
+  const a = prompt("architect");
+  const b = prompt("tester");
+  const working = (agent) => ({ ...agent, agent_state: { type: "working", value: {} } });
+  const sync = (roles) => controller.sync({ team: { roles }, waiting: roles
+    .filter((agent) => agent.agent_state.type === "needs_terminal_input")
+    .map(({ handle }) => ({ request: { type: "agent", value: { handle } } })) });
+  sync([a, b]);
+  stage.scrollTop = 90;
+  assert.equal(controller.open({ kind: "terminal", handle: a.handle }, choice), true);
+  assert.equal(controller.allowInput(controller.current().turn), false, "an immediate Enter after Respond is discarded");
+  advance(320);
+  assert.equal(controller.allowInput(controller.current().turn), true);
+  controller.move(1);
+  assert.equal(controller.allowInput(controller.current().turn), false, "an immediate Enter after Next is discarded");
+  controller.move(-1);
+  const first = controller.current().turn;
+  document.querySelector("[data-response-pane]").focus();
+  sync([working(a), b]);
+  advance(1650);
+  const next = controller.current().turn;
+  assert.equal(controller.current().item.role.handle, b.handle);
+  assert.equal(controller.allowInput(first), false, "a superseded terminal cannot send");
+  assert.equal(controller.allowInput(next), false, "an automatic advance discards late Enter");
+  advance(999);
+  assert.equal(controller.allowInput(next), false);
+  advance(1);
+  assert.equal(controller.allowInput(next), true, "the confirmed terminal accepts input after it arms");
+  sync([working(a), working(b)]);
+  stage.scrollTop = 10;
+  advance(1650);
+  assert.equal(controller.current(), undefined);
+  assert.equal(controller.restoreFocus(), true);
+  assert.equal(stage.scrollTop, 90);
+  assert.equal(document.activeElement, stage.querySelector("h2"));
+  document.activeElement.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  assert.equal(controller.allowInput(next), false);
+  assert.equal(selected, 0, "returning to Design leaves focus away from the option");
+  dom.window.close();
+});
+
 test("a check Highbay lost track of names its start time and confirms only the check the page still shows", async () => {
   const bundle = (entry) => {
     const built = buildSync({

@@ -18,14 +18,15 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, LinkButton, MessageReplyUnconfirmed, ProjectChannelAudience,
-  renderMessageMarkdown, Textarea, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
+  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, LinkButton,
+  renderMessageMarkdown, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
   type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { useCheckContactState } from "./server-contact";
 import { UnsentActivityReply } from "./features/agents/activity-reply-recovery";
-import { personReplyKey, unavailablePersonReplies, type AgentMessageDraft } from "./features/agents/message-draft";
+import { ActivityMessageComposer } from "./workspace-message-composer";
+import { personReplyKey, unavailablePersonReplies } from "./features/agents/message-draft";
 import type { AgentActivitySelection, AgentsController } from "./workspace-agents-controller";
 import { activityPreferenceKey, showsOpenBuild, type AgentsTab, type WorkspaceStageName } from "./workspace-route";
 
@@ -697,9 +698,9 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
         onReplySubmit={onReplySubmit} send={() => agents.sendPersonReply(question)} />}
       <div className="activity-panel-question-actions">
         {draft !== undefined ? null : <Button variant={primary ? "primary" : "secondary"} data-activity-compose="" disabled={unavailable}
-          onClick={() => {
+          onClick={(event) => {
             replyOpenedHere.current = true;
-            agents.openPersonReply(workspace.team, question);
+            agents.replyToPersonQuestion(workspace.team, question, event.currentTarget);
           }}>Reply</Button>}
         <LinkButton variant="text" onClick={(event) => onRead(event, teamMessageRefID(question.message))}>
           Open in Project channel
@@ -847,85 +848,10 @@ function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, labe
   const active = !props.disconnected && !props.working.has(role.handle) && terminalActivityNotice(role) !== undefined;
   return {
     id: "terminal",
-    label: active ? `${label} · Active` : label,
+    label: role.agent_state.type === "needs_terminal_input" ? "Respond" : active ? `${label} · Active` : label,
     disabled: props.disabled,
-    onClick: (event) => props.agents.openTerminal(role, event.currentTarget),
+    onClick: (event) => props.agents.toggleTerminal(role, event.currentTarget),
   };
-}
-
-// ActivityMessageComposer keeps a reply connected to the message it opened on.
-function ActivityMessageComposer({ name, draftKey, agents, showParentLink, draft, disabled, maxLength, focusOnOpen = true, onReplySubmit, send }: {
-  name: string;
-  draftKey: string;
-  agents: AgentsController;
-  showParentLink?: boolean;
-  draft: AgentMessageDraft;
-  disabled: boolean;
-  maxLength: number;
-  focusOnOpen?: boolean;
-  onReplySubmit?: (form: HTMLFormElement) => void;
-  send: () => Promise<void>;
-}) {
-  const audienceID = useId();
-  const field = useRef<HTMLTextAreaElement>(null);
-  const form = useRef<HTMLFormElement>(null);
-  // A page from an earlier build keeps the reply and sends nothing until Reload.
-  const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
-  const canSend = !disabled && !requiresReload && !draft.sending && draft.words.trim() !== "";
-  const parent = draft.parent;
-  useEffect(() => { if (focusOnOpen) field.current?.focus(); }, [focusOnOpen]);
-
-  function afterClose() {
-    const scope = form.current?.closest(".activity-panel-question, [data-activity-role]");
-    const selection = scope?.closest(".activity-panel-selected");
-    return () => window.requestAnimationFrame(() => {
-      const action = scope?.isConnected ? scope.querySelector<HTMLElement>("[data-activity-compose]")
-        : selection?.querySelector<HTMLElement>("[data-activity-role]");
-      if (document.activeElement === document.body && action?.isConnected && !action.closest("[hidden]")) {
-        action.focus({ preventScroll: true });
-      }
-    });
-  }
-
-  async function submit() {
-    if (!canSend) return;
-    const restoreFocus = onReplySubmit === undefined ? afterClose() : undefined;
-    if (form.current !== null) onReplySubmit?.(form.current);
-    await send();
-    if (!agents.state.agentMessageDrafts.has(draftKey)) restoreFocus?.();
-  }
-
-  return (
-    <form className="activity-panel-composer" ref={form} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <ProjectChannelAudience id={audienceID} notify={`${name} and anyone you @mention`} />
-      {!showParentLink || parent === undefined ? null : (
-        <LinkButton variant="text" onClick={() => agents.focusChannelMessage(teamMessageRefID(parent))}>
-          Earlier message you’re replying to
-        </LinkButton>
-      )}
-      <div className="activity-panel-reply-row">
-        <Textarea ref={field} value={draft.words} aria-label={`${parent === undefined ? "Message" : "Reply to"} ${name}`}
-          aria-describedby={audienceID}
-          placeholder={parent === undefined ? "Write a message" : "Write a reply"} rows={2} maxLength={maxLength}
-          readOnly={draft.sending} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
-            event.preventDefault();
-            if (!draft.unconfirmed) void submit();
-          }} />
-        <Button variant="secondary" disabled={draft.sending} onClick={() => {
-          const restoreFocus = afterClose();
-          agents.closeAgentMessage();
-          restoreFocus();
-        }}>Cancel</Button>
-        <Button type="submit" variant={draft.unconfirmed ? "secondary" : "primary"} disabled={!canSend}>
-          {draft.sending ? "Sending…" : draft.unconfirmed ? "Send again" : "Send"}
-        </Button>
-      </div>
-      {draft.unconfirmed && !draft.sending ? <MessageReplyUnconfirmed action="open-channel" onAction={agents.openChannelFrom} /> : null}
-      {draft.error === undefined ? null : <p className="workspace-error" role="alert">{draft.error}</p>}
-    </form>
-  );
 }
 
 // summaryRank orders the collapsed row's candidates: what needs the person,

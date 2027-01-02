@@ -2438,6 +2438,7 @@ async function main() {
     else if (input.legacy_copy_update) await runLegacyCopyUpdateScenario(dt, input);
     else if (input.setup_copy_restore) await runSetupCopyRestoreScenario(dt, input);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
+    else if (input.respond) await runRespondScenario(dt, input);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.migration_plan_action) await runMigrationPlanActionScenario(dt, input);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
@@ -2453,6 +2454,53 @@ async function main() {
     process.stdout.write(JSON.stringify(facts));
   } finally {
     dt.close();
+  }
+}
+
+// runRespondScenario verifies the real keystrokes at the terminal stream's
+// other end. Once the last prompt is answered, the same key returns to a heading.
+async function runRespondScenario(dt, input) {
+  const tab = await openTab(dt);
+  try {
+    await setViewport(tab, 390, 844, true);
+    await navigate(tab, `${input.origin}/views#link=${input.link}`);
+    const pane = `document.querySelector('[data-detail-pane]:has([data-response-pane])')`;
+    const title = `(${pane})?.querySelector('h2')?.textContent`;
+    const terminal = `(${pane})?.querySelector('[data-input-armed]')`;
+    const ready = async (condition, message) => {
+      if ((await until(tab, condition)).timed_out) {
+        throw new Error(message + ": " + await evaluate(tab, "document.body.innerText.slice(-1800)"));
+      }
+    };
+    const enter = async (modifiers = 0) => {
+      for (const type of ["keyDown", "keyUp"]) {
+        await dt.send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers }, tab.sessionId);
+      }
+    };
+    const resume = async (role) => {
+      const response = await fetch(`${input.origin}/__test/response-ready?role=${role}`, { method: "POST" });
+      if (!response.ok) throw new Error("Could not report the fixture's next turn: " + response.status);
+    };
+    await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The workspace did not list the prompts");
+    await enter(10);
+    await ready(`${title} === 'Architect' && (${terminal})?.dataset.inputArmed === 'true' &&
+      (${terminal})?.dataset.status === 'connected' &&
+      Boolean(document.activeElement?.closest('.xterm'))`, "Respond did not focus the Architect terminal");
+    await enter();
+    await resume("guide");
+    await ready(`${title} === 'Skeptic' && (${terminal})?.dataset.inputArmed === 'false' &&
+      Boolean(document.activeElement?.closest('.xterm'))`, "Respond did not protect the next prompt");
+    await enter();
+    const enterKey = `(${terminal})?.querySelector('button[aria-label="Enter"]')`;
+    await ready(`(${enterKey})?.disabled === true`, "The phone Enter key was active during automatic advance");
+    await ready(`(${enterKey})?.disabled === false`, "The phone Enter key did not arm after the guard");
+    await evaluate(tab, `(${enterKey}).click()`);
+    await resume("skeptic");
+    await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Closing Respond did not restore the page heading");
+    await enter();
+    await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Late Enter acted after the last prompt closed");
+  } finally {
+    await dt.send("Target.closeTarget", { targetId: tab.targetId });
   }
 }
 
