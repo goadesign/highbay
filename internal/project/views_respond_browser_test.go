@@ -5,6 +5,7 @@ package project
 
 import (
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -47,8 +48,13 @@ func TestRespondInARealBrowser(t *testing.T) {
 		terminal := terminals[0]
 		addresses[role] = terminal.Address
 		terminal.Status, terminal.Reported = &hc.Status{State: "blocked"}, true
+		if role == "guide" {
+			terminal.Status = &hc.Status{State: "blocked", Kind: "permission", Title: "Read the working copy"}
+			terminal.StatusMS = uint64(core.now().UnixMilli())
+		}
 		core.add(terminal)
 	}
+	core.stream.events <- hc.TerminalOutput{Data: []byte("Allow the agent to read the working copy?\r\n\r\n  Allow once\r\n  Cancel\r\n")}
 	observeCore(t, server, &teamFakes{core: core})
 	workspace, err := vp.cp.Load().GetWorkspace(user)
 	require.NoError(t, err)
@@ -87,6 +93,7 @@ func TestRespondInARealBrowser(t *testing.T) {
 	browser := testbrowser.Start(t, executable, t.TempDir())
 	driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.DevTools(), Origin: vp.state.Origin(), Link: link, Respond: true,
+		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	browser.StopAndCheck(t)
 	assert.Empty(t, server.openPersonQuestions(), "the browser's answer closes the exact saved question")

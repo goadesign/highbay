@@ -303,7 +303,7 @@ export function DetailPane({
         // A terminal, native dialog, or open menu owns its own Escape key.
         if (event.key !== "Escape" || event.defaultPrevented ||
             !(event.target instanceof Node) || !event.currentTarget.contains(event.target) ||
-            (event.target instanceof Element && event.target.closest(".xterm") !== null) ||
+            (event.target instanceof window.Element && event.target.closest(".xterm") !== null) ||
             document.querySelector("dialog[open], [role=menu][data-state=open]") !== null) return;
         event.preventDefault();
         event.stopPropagation();

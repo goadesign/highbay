@@ -120671,7 +120671,7 @@ tabIndex: -1,
 "data-has-parent": back === void 0 ? void 0 : !0,
 "aria-labelledby": headingID2,
 onKeyDown: (event) => {
-event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || event.target instanceof Element && event.target.closest(".xterm") !== null || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), event.stopPropagation(), onClose());
+event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || event.target instanceof window.Element && event.target.closest(".xterm") !== null || document.querySelector("dialog[open], [role=menu][data-state=open]") !== null || (event.preventDefault(), event.stopPropagation(), onClose());
 },
 children: [
 /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)("header", { className: "dp-head", children: [
@@ -134097,7 +134097,7 @@ active?.confirmation === "answered" && document.activeElement === document.body 
 }, [active?.confirmation]), (0, import_react48.useLayoutEffect)(() => {
 function handleShortcut(event) {
 if (event.defaultPrevented || !event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.repeat) return;
-let target = event.target instanceof Element ? event.target : null;
+let target = event.target instanceof window.Element ? event.target : null;
 if (target?.closest(".xterm") == null) {
 if (event.code === "Period") {
 let selected = controller.current();

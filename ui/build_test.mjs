@@ -29280,7 +29280,9 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     const trayTerminalBtn = Array.from(trayEl.querySelectorAll(".needs-you-tray-row .ui-link-button"))[0];
     assert.ok(trayTerminalBtn !== undefined, "terminal question row renders clickable link button");
     ReactDOM.flushSync(() => trayTerminalBtn.click());
-    ReactDOM.flushSync(() => findTrayButton("Reply")?.click());
+    const respond = findTrayButton("Respond");
+    assert.ok(respond, "the saved question opens Respond");
+    ReactDOM.flushSync(() => respond.click());
     ReactDOM.flushSync(() => findTrayButton("Dismiss")?.click());
     assert.deepEqual(clicks, [
       "activity:builder-billing",

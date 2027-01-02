@@ -2485,11 +2485,22 @@ async function runRespondScenario(dt, input) {
       const response = await fetch(`${input.origin}/__test/response-ready?role=${role}`, { method: "POST" });
       if (!response.ok) throw new Error("Could not report the fixture's next turn: " + response.status);
     };
+    const capture = async (name) => {
+      if (!input.capture_directory) return;
+      const viewports = [[1920, 1080, "wide"], [1440, 900, "desktop"], [1280, 820, "laptop"], [390, 844, "phone"]];
+      await captureBriefScreens(tab, input.capture_directory, name,
+        () => evaluate(tab, 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'), viewports);
+      await setViewport(tab, 390, 844, true);
+    };
     await ready(`document.querySelector('#highbay-needs-you-toggle') !== null`, "The workspace did not list the prompts");
     await enter(10);
     await ready(`${title} === 'Architect' && (${terminal})?.dataset.inputArmed === 'true' &&
       (${terminal})?.dataset.status === 'connected' &&
       Boolean(document.activeElement?.closest('.xterm'))`, "Respond did not focus the Architect terminal");
+    await ready(`(${pane})?.textContent.includes('Needs permission') && (${pane})?.textContent.includes('Read the working copy') &&
+      (${terminal})?.querySelector('.xterm-rows')?.textContent.includes('Allow once')`,
+      "Respond did not show the terminal's permission prompt");
+    await capture("respond-permission");
     await enter();
     await resume("guide");
     await ready(`${title} === 'Skeptic' && (${terminal})?.dataset.inputArmed === 'false' &&
@@ -2497,7 +2508,8 @@ async function runRespondScenario(dt, input) {
     await enter();
     const enterKey = `(${terminal})?.querySelector('button[aria-label="Enter"]')`;
     await ready(`(${enterKey})?.disabled === true`, "The phone Enter key was active during automatic advance");
-    await ready(`(${enterKey})?.disabled === false`, "The phone Enter key did not arm after the guard");
+    await ready(`(${enterKey})?.disabled === false && (${enterKey}).getBoundingClientRect().height >= 44 &&
+      (${enterKey}).getBoundingClientRect().bottom <= innerHeight`, "The phone Enter key did not arm inside the viewport");
     await evaluate(tab, `(${enterKey}).click()`);
     await resume("skeptic");
     await ready(`(${pane}) === null && document.activeElement?.matches('main h1')`, "Closing Respond did not restore the page heading");
@@ -2541,6 +2553,7 @@ async function runRespondScenario(dt, input) {
     await enter(10);
     await ready(`(${words})?.value === 'Use the amount in these notes.' &&
       (${question})?.textContent.includes('approval-notes.txt')`, "The exact draft did not reopen with its words and file");
+    await capture("respond-saved-reply");
     await enter(2);
     await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Sent to Architect')`,
       "The reply did not show a recorded answer");

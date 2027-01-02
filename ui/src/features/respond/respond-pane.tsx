@@ -71,7 +71,7 @@ export function RespondPane(props: RespondPaneProps) {
   useLayoutEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || !event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.repeat) return;
-      const target = event.target instanceof Element ? event.target : null;
+      const target = event.target instanceof window.Element ? event.target : null;
       if (target?.closest(".xterm") != null) return;
       if (event.code === "Period") {
         const selected = controller.current();
