@@ -826,7 +826,7 @@ export interface WorkspaceNeedsYouTrayProps {
   singleServiceKey: string | undefined;
   agents: AgentsController;
   onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null, options?: WorkspaceNavigationOptions) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
 }
 
 // WorkspaceNeedsYouTray binds the top-bar Needs you popover tray to the saved

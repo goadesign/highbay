@@ -1,7 +1,8 @@
 // This view presents the project changes and workspace reference.
 import React, { useLayoutEffect } from "react";
 import {
-  Button, Icon, StageLead, UnreadableState, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, restoreWorkReadingPlace,
+  Button, Icon, RetryReadButton, StageLead, UnreadableState, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton,
+  restoreWorkReadingPlace,
 } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { architectRefreshRecovery, drawingReviewStep, pendingDrawingReviewTitles } from "../../domain/drawing-review";
@@ -145,7 +146,7 @@ interface ProjectHomeProps {
   // Run checks again while that merge still offers it.
   mergeCheckNotice?: string;
   onNavigate: (address: WorkspaceAddress, review?: WorkspaceProposal) => void;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   onNewRequest: () => void;
 }
 
@@ -327,7 +328,7 @@ function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunI
 function UnreadableStates({ states, onNavigate, onRetry, onNewRequest }: {
   states: WorkspaceOverview["unreadable"];
   onNavigate: (address: WorkspaceAddress) => void;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   onNewRequest: () => void;
 }) {
   if (states.length === 0) return null;
@@ -341,7 +342,7 @@ function UnreadableStates({ states, onNavigate, onRetry, onNewRequest }: {
             </li>)}
       </ul>
       {states.some((state) => hasOwnPage(state) && state.recovery === "retry")
-        ? <Button variant="ghost" onClick={onRetry}>Retry now</Button> : null}
+        ? <RetryReadButton variant="ghost" label="Retry now" onRetry={onRetry} /> : null}
     </section>
   );
 }

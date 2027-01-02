@@ -6141,6 +6141,20 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+                "500":
+                    description: 'saved_state_unreadable: The saved request or the project''s build history could not be read.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnreadableSavedState'
+                            example:
+                                message: Et et amet sit non.
+                                name: Porro harum incidunt qui.
+                                state:
+                                    change_id: Voluptas vel quia perferendis provident.
+                                    recovery: retry
+                                    subject: build_history
+                                    summary: Iste provident pariatur.
     /changes/{change_id}/approve-and-merge:
         post:
             tags:
@@ -14632,6 +14646,20 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+                "500":
+                    description: 'saved_state_unreadable: The request''s text, or its Change Card when the text is lost, could not be read.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnreadableSavedState'
+                            example:
+                                message: Et dolore culpa quaerat ut sunt dolorem.
+                                name: Est ad eum.
+                                state:
+                                    change_id: Voluptas vel quia perferendis provident.
+                                    recovery: retry
+                                    subject: build_history
+                                    summary: Iste provident pariatur.
     /changes/briefs/{change_id}/correction-response:
         put:
             tags:
@@ -96728,6 +96756,32 @@ components:
                 run_id: Commodi officiis qui.
             required:
                 - run_id
+        UnreadableSavedState:
+            type: object
+            properties:
+                message:
+                    type: string
+                    description: What could not be read and what to do about it.
+                    example: Et et amet sit non.
+                name:
+                    type: string
+                    description: Error name.
+                    example: Porro harum incidunt qui.
+                state:
+                    $ref: '#/components/schemas/UnreadableWorkspaceChange'
+            description: Highbay could not read a saved file that this read needs. Nothing was changed.
+            example:
+                message: Et et amet sit non.
+                name: Porro harum incidunt qui.
+                state:
+                    change_id: Voluptas vel quia perferendis provident.
+                    recovery: retry
+                    subject: build_history
+                    summary: Iste provident pariatur.
+            required:
+                - name
+                - message
+                - state
         UnreadableSubject:
             type: string
             description: 'The saved state Highbay could not read. request: one saved request, with its text and its design. build_history: the project''s one record of open, merged and set aside builds.'

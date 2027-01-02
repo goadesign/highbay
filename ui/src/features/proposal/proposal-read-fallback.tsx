@@ -1,7 +1,7 @@
 // A proposal recovery view keeps the exact question and its unsent answer available.
 import { useId, type ReactNode } from "react";
 import type { StudioSnapshot } from "../../types";
-import { Button, FlowTimeline, StageLead, StageRail, TechnicalDetails, UnreadableState, WorkspaceStage } from "../../ui";
+import { Button, FlowTimeline, RetryReadButton, StageLead, StageRail, TechnicalDetails, UnreadableState, WorkspaceStage } from "../../ui";
 import type { EarlierRequestStates } from "../../domain/earlier-requests";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { subjectReadNotice, type designReloadNotice, type SubjectReadError } from "../../domain/subject-read";
@@ -38,7 +38,7 @@ export function ProposalReadFallback({
   // without saying they caused the failure.
   earlierRequests?: Pick<EarlierRequestStates, "unreadable" | "missing">;
   onNavigate: (address: WorkspaceAddress) => void;
-  onRetry?: () => void;
+  onRetry?: () => Promise<unknown>;
   openCurrent?: { label: string; open: () => void };
   onAsk?: () => void;
   onNewRequest: () => void;
@@ -100,7 +100,7 @@ export function ProposalReadFallback({
         {notice}
         {onRetry === undefined || error?.failure?.kind === "unreadable" ? null : (
           <div className="workspace-actions">
-            {designReload === undefined ? <Button variant="primary" onClick={onRetry}>Retry</Button> : null}
+            {designReload === undefined ? <RetryReadButton variant="primary" label="Retry" onRetry={onRetry} /> : null}
             {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
             {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask the Architect</Button>}
           </div>

@@ -1925,6 +1925,14 @@ paths:
                             name: not_found
                             temporary: false
                             timeout: false
+                "500":
+                    description: 'saved_state_unreadable: The saved request or the project''s build history could not be read.'
+                    schema:
+                        $ref: '#/definitions/UnreadableSavedState'
+                        required:
+                            - name
+                            - message
+                            - state
             schemes:
                 - http
     /changes/{change_id}/approve-and-merge:
@@ -5322,6 +5330,14 @@ paths:
                             name: not_found
                             temporary: false
                             timeout: false
+                "500":
+                    description: 'saved_state_unreadable: The request''s text, or its Change Card when the text is lost, could not be read.'
+                    schema:
+                        $ref: '#/definitions/UnreadableSavedState'
+                        required:
+                            - name
+                            - message
+                            - state
             schemes:
                 - http
     /changes/briefs/{change_id}/correction-response:
@@ -101396,6 +101412,33 @@ definitions:
             run_id: Commodi officiis qui.
         required:
             - run_id
+    UnreadableSavedState:
+        title: UnreadableSavedState
+        type: object
+        properties:
+            message:
+                type: string
+                description: What could not be read and what to do about it.
+                example: Et et amet sit non.
+            name:
+                type: string
+                description: Error name.
+                example: Porro harum incidunt qui.
+            state:
+                $ref: '#/definitions/UnreadableWorkspaceChange'
+        description: Highbay could not read a saved file that this read needs. Nothing was changed.
+        example:
+            message: Et et amet sit non.
+            name: Porro harum incidunt qui.
+            state:
+                change_id: Voluptas vel quia perferendis provident.
+                recovery: retry
+                subject: build_history
+                summary: Iste provident pariatur.
+        required:
+            - name
+            - message
+            - state
     UnreadableWorkspaceChange:
         title: UnreadableWorkspaceChange
         type: object

@@ -503,7 +503,7 @@ func TestACardFileWithAProposalIsCheckedOnLoad(t *testing.T) {
 			raw, err := json.Marshal(file)
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(cp.cards.path("chg"), raw, 0o600))
-			_, err = cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			_, _, err = cp.cards.loadWorkflow("chg")
 			assert.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -562,7 +562,7 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	altered, err := json.Marshal(file)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), altered, 0o600))
-	_, err = cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
+	_, _, err = cp.cards.loadWorkflow("chg")
 	assert.ErrorContains(t, err, "does not match its request_revision", "a proposal whose design source was altered is refused")
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), []byte(valid), 0o600))
 
@@ -690,7 +690,7 @@ func TestAProposalThatIsNotAwaitingConfirmationIsRefusedOnLoad(t *testing.T) {
 			proposal.RequestRevision = rev
 			record.proposed = &storedRevision{card: &proposal, designCommit: record.proposed.designCommit, stories: record.proposed.stories}
 			require.NoError(t, cp.cards.save(record))
-			_, err = cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			_, _, err = cp.cards.loadWorkflow("chg")
 			assert.ErrorContains(t, err, "not awaiting confirmation")
 		})
 	}

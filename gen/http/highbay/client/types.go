@@ -4862,6 +4862,19 @@ type GetChangeForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetChangeSavedStateUnreadableResponseBody is the type of the "highbay"
+// service "get_change" endpoint HTTP response body for the
+// "saved_state_unreadable" error.
+type GetChangeSavedStateUnreadableResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What could not be read and what to do about it.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The saved request or build history that could not be read, with the way to
+	// go on.
+	State *UnreadableWorkspaceChangeResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
 // DeclineRevisionNotFoundResponseBody is the type of the "highbay" service
 // "decline_revision" endpoint HTTP response body for the "not_found" error.
 type DeclineRevisionNotFoundResponseBody struct {
@@ -11127,6 +11140,19 @@ type ReadSubmittedBriefForbiddenResponseBody struct {
 	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
 	// Is the error a server-side fault?
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// ReadSubmittedBriefSavedStateUnreadableResponseBody is the type of the
+// "highbay" service "read_submitted_brief" endpoint HTTP response body for the
+// "saved_state_unreadable" error.
+type ReadSubmittedBriefSavedStateUnreadableResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What could not be read and what to do about it.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The saved request or build history that could not be read, with the way to
+	// go on.
+	State *UnreadableWorkspaceChangeResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 }
 
 // SendBriefToArchitectNotFoundResponseBody is the type of the "highbay"
@@ -19471,6 +19497,20 @@ type VerificationScenariosResponseBody struct {
 	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
 }
 
+// UnreadableWorkspaceChangeResponseBody is used to define fields on response
+// body types.
+type UnreadableWorkspaceChangeResponseBody struct {
+	// What could not be read.
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+	// What the project owner can do about it.
+	Recovery *string `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
+	// Identifier of the unreadable request, when its brief or Change Card
+	// establishes it.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// First line of the request's submitted text, when that text can be read.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+}
+
 // C4ContainerResponseBody is used to define fields on response body types.
 type C4ContainerResponseBody struct {
 	// Stable container identifier.
@@ -21315,20 +21355,6 @@ type WorkspaceVerdictResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// The exact proposed revision being reviewed.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-}
-
-// UnreadableWorkspaceChangeResponseBody is used to define fields on response
-// body types.
-type UnreadableWorkspaceChangeResponseBody struct {
-	// What could not be read.
-	Subject *string `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
-	// What the project owner can do about it.
-	Recovery *string `form:"recovery,omitempty" json:"recovery,omitempty" xml:"recovery,omitempty"`
-	// Identifier of the unreadable request, when its brief or Change Card
-	// establishes it.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// First line of the request's submitted text, when that text can be read.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
 // WorkspaceOpenBuildResponseBody is used to define fields on response body
@@ -52501,6 +52527,18 @@ func NewGetChangeForbidden(body *GetChangeForbiddenResponseBody) *goa.ServiceErr
 	return v
 }
 
+// NewGetChangeSavedStateUnreadable builds a highbay service get_change
+// endpoint saved_state_unreadable error.
+func NewGetChangeSavedStateUnreadable(body *GetChangeSavedStateUnreadableResponseBody) *highbay.UnreadableSavedState {
+	v := &highbay.UnreadableSavedState{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	v.State = unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(body.State)
+
+	return v
+}
+
 // NewDeclineRevisionChangeCardOK builds a "highbay" service "decline_revision"
 // endpoint result from a HTTP "OK" response.
 func NewDeclineRevisionChangeCardOK(body *DeclineRevisionResponseBody) *highbay.ChangeCard {
@@ -59766,6 +59804,18 @@ func NewReadSubmittedBriefForbidden(body *ReadSubmittedBriefForbiddenResponseBod
 		Timeout:   *body.Timeout,
 		Fault:     *body.Fault,
 	}
+
+	return v
+}
+
+// NewReadSubmittedBriefSavedStateUnreadable builds a highbay service
+// read_submitted_brief endpoint saved_state_unreadable error.
+func NewReadSubmittedBriefSavedStateUnreadable(body *ReadSubmittedBriefSavedStateUnreadableResponseBody) *highbay.UnreadableSavedState {
+	v := &highbay.UnreadableSavedState{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	v.State = unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(body.State)
 
 	return v
 }
@@ -78782,6 +78832,26 @@ func ValidateGetChangeForbiddenResponseBody(body *GetChangeForbiddenResponseBody
 	return
 }
 
+// ValidateGetChangeSavedStateUnreadableResponseBody runs the validations
+// defined on GetChangeSavedStateUnreadableResponseBody
+func ValidateGetChangeSavedStateUnreadableResponseBody(body *GetChangeSavedStateUnreadableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+		if err2 := validateUnreadableWorkspaceChangeResponseBody(body.State, "body.state"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateDeclineRevisionNotFoundResponseBody runs the validations defined on
 // DeclineRevisionNotFoundResponseBody
 func ValidateDeclineRevisionNotFoundResponseBody(body *DeclineRevisionNotFoundResponseBody) (err error) {
@@ -86878,6 +86948,26 @@ func ValidateReadSubmittedBriefForbiddenResponseBody(body *ReadSubmittedBriefFor
 	}
 	if body.Fault == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateReadSubmittedBriefSavedStateUnreadableResponseBody runs the
+// validations defined on ReadSubmittedBriefSavedStateUnreadableResponseBody
+func ValidateReadSubmittedBriefSavedStateUnreadableResponseBody(body *ReadSubmittedBriefSavedStateUnreadableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+		if err2 := validateUnreadableWorkspaceChangeResponseBody(body.State, "body.state"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -100700,6 +100790,51 @@ func validateVerificationScenariosResponseBody(body *VerificationScenariosRespon
 	return
 }
 
+// ValidateUnreadableWorkspaceChangeResponseBody runs the validations defined
+// on UnreadableWorkspaceChange
+func ValidateUnreadableWorkspaceChangeResponseBody(body *UnreadableWorkspaceChangeResponseBody) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
+	}
+	if body.Subject != nil {
+		if !(*body.Subject == "request" || *body.Subject == "build_history") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject", *body.Subject, []any{"request", "build_history"}))
+		}
+	}
+	if body.Recovery != nil {
+		if !(*body.Recovery == "retry" || *body.Recovery == "reset_project" || *body.Recovery == "new_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *body.Recovery, []any{"retry", "reset_project", "new_request"}))
+		}
+	}
+	return
+}
+
+// validateUnreadableWorkspaceChangeResponseBody checks
+// UnreadableWorkspaceChange and reports errors using the path supplied by its
+// caller
+func validateUnreadableWorkspaceChangeResponseBody(body *UnreadableWorkspaceChangeResponseBody, path string) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
+	}
+	if body.Recovery == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", path))
+	}
+	if body.Subject != nil {
+		if !(*body.Subject == "request" || *body.Subject == "build_history") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".subject", *body.Subject, []any{"request", "build_history"}))
+		}
+	}
+	if body.Recovery != nil {
+		if !(*body.Recovery == "retry" || *body.Recovery == "reset_project" || *body.Recovery == "new_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".recovery", *body.Recovery, []any{"retry", "reset_project", "new_request"}))
+		}
+	}
+	return
+}
+
 // ValidateC4ContainerResponseBody runs the validations defined on C4Container
 func ValidateC4ContainerResponseBody(body *C4ContainerResponseBody) (err error) {
 	if body.ID == nil {
@@ -108694,51 +108829,6 @@ func validateWorkspaceVerdictResponseBody(body *WorkspaceVerdictResponseBody, pa
 	if body.BlockingDefectProposal != nil {
 		if err2 := validateWorkspaceProposalResponseBody(body.BlockingDefectProposal, path+".blocking_defect_proposal"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateUnreadableWorkspaceChangeResponseBody runs the validations defined
-// on UnreadableWorkspaceChange
-func ValidateUnreadableWorkspaceChangeResponseBody(body *UnreadableWorkspaceChangeResponseBody) (err error) {
-	if body.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
-	}
-	if body.Recovery == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", "body"))
-	}
-	if body.Subject != nil {
-		if !(*body.Subject == "request" || *body.Subject == "build_history") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject", *body.Subject, []any{"request", "build_history"}))
-		}
-	}
-	if body.Recovery != nil {
-		if !(*body.Recovery == "retry" || *body.Recovery == "reset_project" || *body.Recovery == "new_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.recovery", *body.Recovery, []any{"retry", "reset_project", "new_request"}))
-		}
-	}
-	return
-}
-
-// validateUnreadableWorkspaceChangeResponseBody checks
-// UnreadableWorkspaceChange and reports errors using the path supplied by its
-// caller
-func validateUnreadableWorkspaceChangeResponseBody(body *UnreadableWorkspaceChangeResponseBody, path string) (err error) {
-	if body.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
-	}
-	if body.Recovery == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("recovery", path))
-	}
-	if body.Subject != nil {
-		if !(*body.Subject == "request" || *body.Subject == "build_history") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".subject", *body.Subject, []any{"request", "build_history"}))
-		}
-	}
-	if body.Recovery != nil {
-		if !(*body.Recovery == "retry" || *body.Recovery == "reset_project" || *body.Recovery == "new_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".recovery", *body.Recovery, []any{"retry", "reset_project", "new_request"}))
 		}
 	}
 	return

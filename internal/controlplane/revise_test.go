@@ -405,7 +405,7 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	// Modifying any Story field on disk invalidates the saved request_revision.
 	tampered := strings.Replace(string(savedBytes), "Store credit is issued immediately", "Cash refund is issued immediately", 1)
 	require.NoError(t, os.WriteFile(cp.cards.path("chg-story-saved"), []byte(tampered), 0o600))
-	_, err = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg-story-saved"})
+	_, _, err = cp.cards.loadWorkflow("chg-story-saved")
 	assert.ErrorContains(t, err, "does not match its request_revision")
 
 }

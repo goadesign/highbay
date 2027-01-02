@@ -604,7 +604,7 @@ func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
 	if err != nil {
 		return workspaceFile{}, false, fmt.Errorf("read workspace.json: %w", err)
 	}
-	var wf workspaceFile
+	var wf *workspaceFile
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if err := dec.Decode(&wf); err != nil {
 		return workspaceFile{}, false, fmt.Errorf("decode workspace.json: %w", err)
@@ -612,7 +612,10 @@ func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return workspaceFile{}, false, errors.New("decode workspace.json: trailing data")
 	}
-	return wf, true, nil
+	if wf == nil {
+		return workspaceFile{}, false, errors.New("decode workspace.json: the record is null")
+	}
+	return *wf, true, nil
 }
 
 // writeWorkspaceRecord atomically writes and syncs wf to `<cards_dir>/workspace.json`.

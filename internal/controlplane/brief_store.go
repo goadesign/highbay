@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -163,9 +164,29 @@ func (s *cardStore) loadBrief(changeID string) (briefRecord, bool, error) {
 func (s *cardStore) originalBrief(record storedChangeCard) (briefRecord, error) {
 	brief, found, err := s.loadBrief(record.card.ChangeID)
 	if err == nil && (!found || brief.Owner != record.owner) {
-		err = errors.New("the Change Card has no original brief for its owner")
+		err = errNoOriginalBrief
 	}
 	return brief, err
+}
+
+// cardBrief returns the text submitted for the request whose card file has
+// this name. It is empty when the text can't name the request for owner.
+func (s *cardStore) cardBrief(owner, name string) briefRecord {
+	brief, found, err := s.loadBriefDirectory(strings.TrimSuffix(name, ".json"))
+	if err != nil || !found || brief.Owner != owner {
+		return briefRecord{}
+	}
+	return brief
+}
+
+// missingBrief says why changeID has no text although its folder was saved.
+// It returns nil when no folder was ever saved for that ID.
+func (s *cardStore) missingBrief(changeID string) error {
+	_, err := os.Lstat(filepath.Join(s.dir, briefsDirectory, briefDirectoryName(changeID)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return cmp.Or(err, errNoBriefManifest)
 }
 
 // loadBriefDirectory verifies both the saved contents and their identifying directory.
@@ -270,11 +291,9 @@ func (s *cardStore) readUnevaluatedBriefs(
 		brief, found, err := s.loadBriefDirectory(entry.Name())
 		if err != nil || !found {
 			if !cardFailed {
-				if err == nil {
-					err = errors.New("a committed brief directory has no manifest")
-				}
 				result.unreadable = append(result.unreadable, unreadableChangeFile{
-					name: filepath.Join(briefsDirectory, entry.Name()), err: err, withoutDesign: true,
+					name: filepath.Join(briefsDirectory, entry.Name()), err: cmp.Or(err, errNoBriefManifest),
+					withoutDesign: true,
 				})
 			}
 			continue

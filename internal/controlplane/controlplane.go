@@ -1128,7 +1128,7 @@ func (c *ControlPlane) GetChange(
 		return nil, errors.New("authenticated principal is required")
 	}
 	c.mu.RLock()
-	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
+	record, err := c.openOwnedCard(ctx, principal, p.ChangeID)
 	var builds projectBuilds
 	var build buildFile
 	var active bool
@@ -1136,6 +1136,9 @@ func (c *ControlPlane) GetChange(
 	var staleOverlap string
 	if err == nil {
 		builds, err = c.cards.loadProjectBuilds()
+		if err != nil {
+			err = unreadableChangeFile{name: openBuildRecordFile, err: err}.readError(ctx, briefRecord{})
+		}
 	}
 	if err == nil && principal.Kind != CallerUser && builds.Current != nil && c.runsDir != "" {
 		build = *builds.Current

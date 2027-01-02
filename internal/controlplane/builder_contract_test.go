@@ -169,6 +169,7 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 		{name: "wrapped open build refusal", err: fmt.Errorf("start build: %w", openRefusal)},
 		{name: "stale target refusal", err: buildTargetChanged(nil)},
 		{name: "answer changed refusal", err: &genhighbay.AnswerChangeConflict{Name: "answer_changed"}},
+		{name: "unreadable saved state", err: &genhighbay.UnreadableSavedState{Name: "saved_state_unreadable"}, fault: true},
 		{name: "standard refusal", err: genhighbay.MakeConflict(errors.New("Read again."))},
 		{name: "wrapped standard refusal", err: fmt.Errorf("read assignment: %w",
 			genhighbay.MakeConflict(errors.New("Read again.")))},

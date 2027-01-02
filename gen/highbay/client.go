@@ -458,6 +458,7 @@ func (c *Client) ConfirmIntent(ctx context.Context, p *ConfirmIntentPayload) (re
 // GetChange calls the "get_change" endpoint of the "highbay" service.
 // GetChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
+//   - "saved_state_unreadable" (type *UnreadableSavedState): The saved request or the project's build history could not be read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetChange(ctx context.Context, p *GetChangePayload) (res *ChangeDetail, err error) {
@@ -1733,6 +1734,7 @@ func (c *Client) RecoverBriefSubmission(ctx context.Context, p *RecoverBriefSubm
 // "highbay" service.
 // ReadSubmittedBrief may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
+//   - "saved_state_unreadable" (type *UnreadableSavedState): The request's text, or its Change Card when the text is lost, could not be read.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ReadSubmittedBrief(ctx context.Context, p *ReadSubmittedBriefPayload) (res *SubmittedBrief, err error) {

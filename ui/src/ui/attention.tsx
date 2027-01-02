@@ -20,6 +20,7 @@ import { Icon } from "./icon";
 import { isNarrowEditableFocused } from "./motion";
 import { useOpenListOrder } from "./open-list-order";
 import { Badge, Button, LinkButton } from "./primitives";
+import { RetryReadButton } from "./unreadable-state";
 import { WorkspaceReloadContext, WorkspaceWriteButton } from "./workspace-recovery";
 import { renderProseWithMentions, RoleAvatar } from "./team-activity";
 import { WorkspaceLink } from "./workspace-bar";
@@ -62,7 +63,7 @@ export interface NeedsYouTrayProps {
   onOpenChannel: (messageID?: string) => void;
   onReplyPersonQuestion: (request: PersonQuestionRequest) => void;
   onDismissQuestion: (questionID: string) => void;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }
 
 // NeedsYouTray renders the top-bar Needs you trigger button and its anchored
@@ -457,7 +458,7 @@ export function NeedsYouTray({
                   ))}
                 </ul>
                 {unreadable.some((state) => state.recovery === "retry")
-                  ? <Button variant="ghost" disabled={disabled} onClick={onRetry}>Retry now</Button> : null}
+                  ? <RetryReadButton variant="ghost" label="Retry now" disabled={disabled} onRetry={onRetry} /> : null}
               </div>
             )}
           </div>

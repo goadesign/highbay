@@ -4,7 +4,7 @@ export {
   type ActionAvailability,
 } from "./primitives";
 export { CopyRecoveryDialog, CopyRecoveryText, canFocusCopyRecovery, writeClipboardText } from "./clipboard-recovery";
-export { UnreadableState } from "./unreadable-state";
+export { RetryReadButton, UnreadableState } from "./unreadable-state";
 export { WorkspaceReloadContext, WorkspaceWriteButton, workspaceWriteAvailability } from "./workspace-recovery";
 export { Select, type SelectOption } from "./select";
 export { useOpenListOrder } from "./open-list-order";

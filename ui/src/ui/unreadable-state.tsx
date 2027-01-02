@@ -17,7 +17,7 @@ export function UnreadableState({ state, page = false, onRetry, onNewRequest }: 
   state: UnreadableWorkspaceChange;
   page?: boolean;
   // onRetry is absent while the page can't reach the server.
-  onRetry?: () => void;
+  onRetry?: () => Promise<unknown>;
   onNewRequest: () => void;
 }) {
   const heading = unreadableStateHeading(state);
@@ -28,7 +28,7 @@ export function UnreadableState({ state, page = false, onRetry, onNewRequest }: 
         <p>Its saved file couldn’t be opened just now. Nothing was removed.</p>
         <p>If retrying keeps failing, check disk access and file permissions for Highbay’s saved project files.</p>
         {onRetry === undefined ? null : (
-          <div className="workspace-actions"><Button variant="primary" onClick={onRetry}>Retry</Button></div>
+          <div className="workspace-actions"><RetryReadButton variant="primary" label="Retry" onRetry={onRetry} /></div>
         )}
       </> : state.recovery === "new_request" ? <>
         <p>The text you submitted for it is damaged or missing. To go on with this work, start a new request.</p>
@@ -40,6 +40,28 @@ export function UnreadableState({ state, page = false, onRetry, onNewRequest }: 
       </>}
     </div>
   );
+}
+
+// RetryReadButton reads the saved files again. It says so until that read
+// ends, whether the file opened or not.
+export function RetryReadButton({ label, variant, disabled, onRetry }: {
+  label: "Retry" | "Retry now";
+  variant: "primary" | "ghost";
+  disabled?: boolean;
+  onRetry: () => Promise<unknown>;
+}) {
+  const [retrying, setRetrying] = useState(false);
+
+  async function retry() {
+    setRetrying(true);
+    try {
+      await onRetry();
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  return <Button variant={variant} disabled={disabled} busy={retrying} busyLabel="Retrying…" onClick={() => void retry()}>{label}</Button>;
 }
 
 // ResetCommand copies the command, and opens it for a manual copy when the

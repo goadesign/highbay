@@ -71,6 +71,16 @@ var UnreadableWorkspaceChange = Type("UnreadableWorkspaceChange", func() {
 	Required("subject", "recovery")
 })
 
+// UnreadableSavedState is the error of a read that one unreadable saved file
+// keeps closed. It names the file and its step as the workspace does.
+var UnreadableSavedState = Type("UnreadableSavedState", func() {
+	Description("Highbay could not read a saved file that this read needs. Nothing was changed.")
+	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
+	Attribute("message", String, "What could not be read and what to do about it.")
+	Attribute("state", UnreadableWorkspaceChange, "The saved request or build history that could not be read, with the way to go on.")
+	Required("name", "message", "state")
+})
+
 // WorkspaceOpenBuild identifies the open build and its accepted target.
 var WorkspaceOpenBuild = Type("WorkspaceOpenBuild", func() {
 	Description("The exact open build, its accepted target and progress on its service slices.")

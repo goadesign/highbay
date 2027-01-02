@@ -298,6 +298,7 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 		want    string
 	}{
 		{"not JSON", "{", "decode change card"},
+		{"null", "null", "does not hold that card"},
 		{"another card's content", `{"card":{"ChangeID":"other"},"owner":"alice@example.com"}`, "does not hold that card"},
 		{"trailing data", saved + "}", "trailing data"},
 		{"content changed after saving", strings.Replace(saved, "Refunds up to $50 are instant.", "Refunds up to $500 are instant.", 1), "does not match its request_revision"},
@@ -317,8 +318,12 @@ func TestUnreadableCardsAreErrors(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cp := newControlPlane(t, Options{})
 			require.NoError(t, os.WriteFile(cp.cards.path("chg"), []byte(c.content), 0o600))
-			_, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			_, _, err := cp.cards.loadWorkflow("chg")
 			assert.ErrorContains(t, err, c.want)
+			_, err = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			var unreadable *genhighbay.UnreadableSavedState
+			require.ErrorAs(t, err, &unreadable)
+			assert.Equal(t, genhighbay.UnreadableRecovery("reset_project"), unreadable.State.Recovery)
 		})
 	}
 }
@@ -389,6 +394,10 @@ func TestWorkspaceRecordIgnoresRemovedFields(t *testing.T) {
 	_, found, err := cp.readWorkspaceRecord()
 	require.NoError(t, err)
 	assert.True(t, found)
+
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, workspaceRecordFile), []byte("null"), 0o600))
+	_, _, err = cp.readWorkspaceRecord()
+	assert.ErrorContains(t, err, "the record is null", "a null record is not an initialized project")
 }
 
 // TestAdoptionIgnoresRemovedFields proves the saved adoption record carrying

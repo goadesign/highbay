@@ -2685,7 +2685,9 @@ recorded, any `delivery` scope/state (`saved`, `queued`, `sending`, `sent`, or
 (`start`, `plan`, and `notice`). With
 `correction_details=true`, the response includes the saved corrections and
 their current dispositions. This read does not mark the brief as opened.
-Returns `not_found` if the caller has no such brief.
+Returns `not_found` if the caller has no such brief. When the request was saved
+but its text can't be read, it returns `saved_state_unreadable` with
+[what to do about it](#get_workspace).
 
 #### `submit_brief_correction`
 
@@ -3280,6 +3282,12 @@ a `recovery`, which is what you can do about it. A request's entry also has its
 While the build history can't be read, `ready_agreements` is empty, because
 Highbay can't tell which agreements are already built.
 
+A read of one request fails with `saved_state_unreadable` (`500`) when it needs
+a file that can't be read. The error's `state` has the same fields as an entry
+here and names that one file, so open the request to see which file and step
+apply to it. For example, [`get_change`](#get_change) returns the build history
+as its `subject` when the request itself reads and the history doesn't.
+
 #### `wait_for_changes`
 
 `GET /change-updates?since=<version>`. **Output:** `ChangeListVersion`
@@ -3314,7 +3322,9 @@ files, or a Markdown file under `docs/design/`, outside
 hidden, `testdata` and `vendor` folders; never `go.mod`, `go.sum` or
 `diagram/*.json`. The server checks each saved
 revision's digest when it reads the file. `not_found` (`404`) means no card
-has this `change_id`.
+has this `change_id`. When the card or the project's build history can't be
+read, the call returns `saved_state_unreadable` with
+[what to do about it](#get_workspace).
 
 `last_merge` names the revision, target, and passed run of the latest landing
 Highbay recorded, with the branch and commit when available. It may describe

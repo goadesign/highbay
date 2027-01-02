@@ -10625,7 +10625,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .workspace-rows span:not(.ui-badge) {
+  .workspace-rows span:not(.ui-badge, .ui-button-label) {
     color: var(--muted);
     font-size: 13px;
   }
@@ -41907,7 +41907,7 @@ page ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { role: "alert", chil
 state.recovery === "retry" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { children: "Its saved file couldn\u2019t be opened just now. Nothing was removed." }),
 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { children: "If retrying keeps failing, check disk access and file permissions for Highbay\u2019s saved project files." }),
-onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Button, { variant: "primary", onClick: onRetry, children: "Retry" }) })
+onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(RetryReadButton, { variant: "primary", label: "Retry", onRetry }) })
 ] }) : state.recovery === "new_request" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { children: "The text you submitted for it is damaged or missing. To go on with this work, start a new request." }),
 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Button, { variant: "primary", onClick: onNewRequest, children: "Start a new request" }) })
@@ -41921,6 +41921,18 @@ onRetry === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", 
 /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(ResetCommand, {})
 ] })
 ] });
+}
+function RetryReadButton({ label, variant, disabled, onRetry }) {
+let [retrying, setRetrying] = (0, import_react4.useState)(!1);
+async function retry() {
+setRetrying(!0);
+try {
+await onRetry();
+} finally {
+setRetrying(!1);
+}
+}
+return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Button, { variant, disabled, busy: retrying, busyLabel: "Retrying\u2026", onClick: () => void retry(), children: label });
 }
 function ResetCommand() {
 let id = (0, import_react4.useId)(), [copied, setCopied] = (0, import_react4.useState)(!1), [refused, setRefused] = (0, import_react4.useState)();
@@ -95671,8 +95683,8 @@ return isServerError(value);
 function decodeRecoverBriefSubmissionFailure(_status, value) {
 return isServerError(value);
 }
-function decodeReadSubmittedBriefFailure(_status, value) {
-return isServerError(value);
+function decodeReadSubmittedBriefFailure(status, value) {
+return isServerError(value) || status === 500 && matchesSchema(value, { $ref: "#/$defs/UnreadableSavedState" });
 }
 function decodeSubmitBriefCorrectionFailure(_status, value) {
 return isServerError(value);
@@ -95686,8 +95698,8 @@ return isServerError(value);
 function decodeConfirmIntentFailure(_status, value) {
 return isServerError(value);
 }
-function decodeGetChangeFailure(_status, value) {
-return isServerError(value);
+function decodeGetChangeFailure(status, value) {
+return isServerError(value) || status === 500 && matchesSchema(value, { $ref: "#/$defs/UnreadableSavedState" });
 }
 function decodeGetBuildFailure(_status, value) {
 return isServerError(value);
@@ -112066,6 +112078,26 @@ type: "string"
 },
 additionalProperties: !1
 },
+UnreadableSavedState: {
+type: "object",
+required: [
+"name",
+"message",
+"state"
+],
+properties: {
+message: {
+type: "string"
+},
+name: {
+type: "string"
+},
+state: {
+$ref: "#/$defs/UnreadableWorkspaceChange"
+}
+},
+additionalProperties: !1
+},
 UnreadableWorkspaceChange: {
 type: "object",
 required: [
@@ -115512,6 +115544,9 @@ return matchesSchema(value, { $ref: "#/$defs/TestRepair" });
 }
 function isTraceList(value) {
 return matchesSchema(value, { $ref: "#/$defs/TraceList" });
+}
+function isUnreadableSavedState(value) {
+return matchesSchema(value, { $ref: "#/$defs/UnreadableSavedState" });
 }
 function isUpdateStatusResult(value) {
 return matchesSchema(value, { $ref: "#/$defs/UpdateStatusResult" });
@@ -122043,7 +122078,7 @@ closeForAction(), onNavigate(next);
 children: state.summary ?? (state.subject === "build_history" ? "Build history" : "A saved request")
 }
 ) }, state.change_id ?? index2)) }),
-unreadable.some((state) => state.recovery === "retry") ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(Button, { variant: "ghost", disabled, onClick: onRetry, children: "Retry now" }) : null
+unreadable.some((state) => state.recovery === "retry") ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(RetryReadButton, { variant: "ghost", label: "Retry now", disabled, onRetry }) : null
 ] })
 ] }),
 showChannelLink ? /* @__PURE__ */ (0, import_jsx_runtime61.jsx)("div", { className: "needs-you-tray-footer", children: /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(LinkButton, { variant: "text", onClick: () => {
@@ -134125,7 +134160,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(WorkspaceLink, { address
 function UnreadableStates({ states, onNavigate, onRetry, onNewRequest }) {
 return states.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)("section", { className: "project-band", "aria-label": "Saved data Highbay couldn\u2019t read", children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("ul", { className: "workspace-rows", children: states.map((state, index2) => hasOwnPage(state) ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(ProjectChangeRow, { change: state, state: unreadableRowState[state.recovery], onNavigate }, state.change_id) : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("li", { className: "workspace-unreadable", children: /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(UnreadableState, { state, onRetry, onNewRequest }) }, index2)) }),
-states.some((state) => hasOwnPage(state) && state.recovery === "retry") ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "ghost", onClick: onRetry, children: "Retry now" }) : null
+states.some((state) => hasOwnPage(state) && state.recovery === "retry") ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(RetryReadButton, { variant: "ghost", label: "Retry now", onRetry }) : null
 ] });
 }
 
@@ -136890,9 +136925,7 @@ function verificationReadError(failure2) {
 return failure2.body?.name === "not_found" ? "Highbay could not find this verification result." : failure2.message;
 }
 async function readSelectedChange(current, latest, existing, signal, request, options) {
-let unreadable = latest.unreadable.find((item) => item.change_id === current.id);
-if (unreadable !== void 0) return { kind: "ok", subjectError: unreadableSubject(unreadable) };
-let opened = current.proposal, hasProposal = opened !== void 0 || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
+let opened = current.proposal, hasProposal = opened !== void 0 || latest.unreadable.some((item) => item.change_id === current.id) || latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") || latest.merged.some((item) => item.change_id === current.id) || latest.agreement_summaries.some((item) => item.change_id === current.id), [briefRead, proposal] = await Promise.all([
 request("read_submitted_brief", { change_id: current.id, correction_details: !0 }, signal),
 hasProposal ? request("get_change", { change_id: current.id }, signal) : null
 ]);
@@ -136900,10 +136933,7 @@ if (signal.aborted) return { kind: "aborted" };
 let issue2 = briefRead.ok ? proposal !== null && !proposal.ok ? proposal : null : briefRead;
 if (issue2 !== null && retryableRead(issue2)) return { kind: "retry", message: issue2.message };
 if (issue2?.kind === "session") return { kind: "aborted" };
-if (issue2?.body !== void 0 && "fault" in issue2.body && issue2.body.fault) {
-let closed = (briefRead.ok ? void 0 : latest.unreadable.find((item) => item.subject === "request" && item.change_id === void 0)) ?? latest.unreadable.find((item) => item.subject === "build_history");
-if (closed !== void 0) return { kind: "ok", subjectError: unreadableSubject(closed) };
-}
+if (issue2 !== null && isUnreadableSavedState(issue2.body)) return { kind: "ok", subjectError: unreadableSubject(issue2.body.state) };
 if (!briefRead.ok)
 return { kind: "ok", subjectError: { message: briefRead.body?.name === "not_found" ? "Highbay could not find a saved request at this link." : briefRead.message } };
 let missingDesign = "Highbay could not find a saved design for this request.";
@@ -148753,7 +148783,7 @@ caption: draftHeading !== void 0 || notice === void 0 ? "Saved answer draft" : v
 }),
 notice,
 onRetry === void 0 || error62?.failure?.kind === "unreadable" ? null : /* @__PURE__ */ (0, import_jsx_runtime116.jsxs)("div", { className: "workspace-actions", children: [
-designReload === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime116.jsx)(Button, { variant: "primary", onClick: onRetry, children: "Retry" }) : null,
+designReload === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime116.jsx)(RetryReadButton, { variant: "primary", label: "Retry", onRetry }) : null,
 openCurrent === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime116.jsx)(Button, { variant: "secondary", onClick: openCurrent.open, children: openCurrent.label }),
 onAsk === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime116.jsx)(Button, { variant: "ghost", onClick: onAsk, children: "Ask the Architect" })
 ] }),

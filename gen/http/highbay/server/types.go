@@ -4862,6 +4862,19 @@ type GetChangeForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetChangeSavedStateUnreadableResponseBody is the type of the "highbay"
+// service "get_change" endpoint HTTP response body for the
+// "saved_state_unreadable" error.
+type GetChangeSavedStateUnreadableResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What could not be read and what to do about it.
+	Message string `form:"message" json:"message" xml:"message"`
+	// The saved request or build history that could not be read, with the way to
+	// go on.
+	State *UnreadableWorkspaceChangeResponseBody `form:"state" json:"state" xml:"state"`
+}
+
 // DeclineRevisionNotFoundResponseBody is the type of the "highbay" service
 // "decline_revision" endpoint HTTP response body for the "not_found" error.
 type DeclineRevisionNotFoundResponseBody struct {
@@ -11127,6 +11140,19 @@ type ReadSubmittedBriefForbiddenResponseBody struct {
 	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
 	// Is the error a server-side fault?
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReadSubmittedBriefSavedStateUnreadableResponseBody is the type of the
+// "highbay" service "read_submitted_brief" endpoint HTTP response body for the
+// "saved_state_unreadable" error.
+type ReadSubmittedBriefSavedStateUnreadableResponseBody struct {
+	// Error name.
+	Name string `form:"name" json:"name" xml:"name"`
+	// What could not be read and what to do about it.
+	Message string `form:"message" json:"message" xml:"message"`
+	// The saved request or build history that could not be read, with the way to
+	// go on.
+	State *UnreadableWorkspaceChangeResponseBody `form:"state" json:"state" xml:"state"`
 }
 
 // SendBriefToArchitectNotFoundResponseBody is the type of the "highbay"
@@ -19471,6 +19497,20 @@ type VerificationScenariosResponseBody struct {
 	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
 }
 
+// UnreadableWorkspaceChangeResponseBody is used to define fields on response
+// body types.
+type UnreadableWorkspaceChangeResponseBody struct {
+	// What could not be read.
+	Subject string `form:"subject" json:"subject" xml:"subject"`
+	// What the project owner can do about it.
+	Recovery string `form:"recovery" json:"recovery" xml:"recovery"`
+	// Identifier of the unreadable request, when its brief or Change Card
+	// establishes it.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// First line of the request's submitted text, when that text can be read.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+}
+
 // C4ContainerResponseBody is used to define fields on response body types.
 type C4ContainerResponseBody struct {
 	// Stable container identifier.
@@ -21315,20 +21355,6 @@ type WorkspaceVerdictResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// The exact proposed revision being reviewed.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-}
-
-// UnreadableWorkspaceChangeResponseBody is used to define fields on response
-// body types.
-type UnreadableWorkspaceChangeResponseBody struct {
-	// What could not be read.
-	Subject string `form:"subject" json:"subject" xml:"subject"`
-	// What the project owner can do about it.
-	Recovery string `form:"recovery" json:"recovery" xml:"recovery"`
-	// Identifier of the unreadable request, when its brief or Change Card
-	// establishes it.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// First line of the request's submitted text, when that text can be read.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
 // WorkspaceOpenBuildResponseBody is used to define fields on response body
@@ -58222,6 +58248,19 @@ func NewGetChangeForbiddenResponseBody(res *goa.ServiceError) *GetChangeForbidde
 	return body
 }
 
+// NewGetChangeSavedStateUnreadableResponseBody builds the HTTP response body
+// from the result of the "get_change" endpoint of the "highbay" service.
+func NewGetChangeSavedStateUnreadableResponseBody(res *highbay.UnreadableSavedState) *GetChangeSavedStateUnreadableResponseBody {
+	body := &GetChangeSavedStateUnreadableResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.State != nil {
+		body.State = marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody(res.State)
+	}
+	return body
+}
+
 // NewDeclineRevisionNotFoundResponseBody builds the HTTP response body from
 // the result of the "decline_revision" endpoint of the "highbay" service.
 func NewDeclineRevisionNotFoundResponseBody(res *goa.ServiceError) *DeclineRevisionNotFoundResponseBody {
@@ -63115,6 +63154,20 @@ func NewReadSubmittedBriefForbiddenResponseBody(res *goa.ServiceError) *ReadSubm
 		Temporary: res.Temporary,
 		Timeout:   res.Timeout,
 		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReadSubmittedBriefSavedStateUnreadableResponseBody builds the HTTP
+// response body from the result of the "read_submitted_brief" endpoint of the
+// "highbay" service.
+func NewReadSubmittedBriefSavedStateUnreadableResponseBody(res *highbay.UnreadableSavedState) *ReadSubmittedBriefSavedStateUnreadableResponseBody {
+	body := &ReadSubmittedBriefSavedStateUnreadableResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	if res.State != nil {
+		body.State = marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody(res.State)
 	}
 	return body
 }

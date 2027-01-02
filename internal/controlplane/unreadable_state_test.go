@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,6 +35,10 @@ func TestStartBuildKeepsAnUnreadableBuildHistory(t *testing.T) {
 	}{
 		{
 			name: "damaged", damaged: []byte(`{} {}`), mode: 0o600, recovery: "reset_project",
+			refusal: "conflict", message: "run highbay reset in the project folder",
+		},
+		{
+			name: "null", damaged: []byte(`null`), mode: 0o600, recovery: "reset_project",
 			refusal: "conflict", message: "run highbay reset in the project folder",
 		},
 		{
@@ -206,6 +211,197 @@ func TestDesignCheckNamesWhatItCannotRead(t *testing.T) {
 	}
 }
 
+// TestFailedReadNamesItsOwnRequest makes two requests unreadable for different
+// reasons. Each read names the request it was asked for and the step for that
+// one, whichever of the two Highbay finds first in its folder.
+func TestFailedReadNamesItsOwnRequest(t *testing.T) {
+	t.Parallel()
+	const owner = "alice@example.com"
+	guide, user := asCaller(owner, CallerGuide), asCaller(owner, CallerUser)
+	for _, ids := range [][2]string{{"refunds", "credits"}, {"credits", "refunds"}} {
+		damaged, other := ids[0], ids[1]
+		t.Run(damaged+" damaged, "+other+" could not be opened", func(t *testing.T) {
+			t.Parallel()
+			cp := newControlPlane(t, Options{})
+			for _, id := range ids {
+				mustPropose(t, cp, guide, id, "Track "+id, refundAnalysis("Track "+id))
+			}
+			require.NoError(t, os.WriteFile(cp.cards.path(damaged), []byte("{"), 0o600))
+			require.NoError(t, os.Chmod(cp.cards.path(other), 0))
+			want := []*genhighbay.UnreadableWorkspaceChange{
+				{Subject: "request", Recovery: "reset_project", ChangeID: &damaged, Summary: new("Track " + damaged)},
+				{Subject: "request", Recovery: "retry", ChangeID: &other, Summary: new("Track " + other)},
+			}
+			workspace, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			assert.ElementsMatch(t, want, workspace.Unreadable)
+			for _, state := range want {
+				for _, caller := range []context.Context{user, guide} {
+					_, err := cp.GetChange(caller, &genhighbay.GetChangePayload{ChangeID: *state.ChangeID})
+					assertUnreadable(t, err, state)
+				}
+			}
+		})
+		t.Run(damaged+" damaged without its text, "+other+" lost its text", func(t *testing.T) {
+			t.Parallel()
+			cp := newControlPlane(t, Options{})
+			mustPropose(t, cp, guide, damaged, "Track "+damaged, refundAnalysis("Track "+damaged))
+			saveBriefFixture(t, cp, owner, other, "Track "+other)
+			require.NoError(t, os.WriteFile(cp.cards.path(damaged), []byte("{"), 0o600))
+			for _, id := range ids {
+				require.NoError(t, os.Remove(briefManifestPath(cp, id)))
+			}
+			for id, recovery := range map[string]genhighbay.UnreadableRecovery{damaged: "reset_project", other: "new_request"} {
+				_, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
+				assertUnreadable(t, err, &genhighbay.UnreadableWorkspaceChange{
+					Subject: "request", Recovery: recovery, ChangeID: &id,
+				})
+			}
+		})
+	}
+}
+
+// TestFailedReadNamesTheStepThatHelps makes one saved file of a request
+// unreadable. The read that needs the file fails with the same step as the
+// workspace, and its message tells an agent what to do next.
+func TestFailedReadNamesTheStepThatHelps(t *testing.T) {
+	t.Parallel()
+	const (
+		owner  = "alice@example.com"
+		id     = "refunds"
+		asked  = "Refunds up to $50 are instant."
+		reset  = "Tell the person to run highbay reset in the project folder."
+		retry  = "Repeat this call once."
+		resend = "To go on with this work, start a new request."
+	)
+	user := asCaller(owner, CallerUser)
+	getChange := func(cp *ControlPlane) error {
+		_, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: id})
+		return err
+	}
+	readText := func(cp *ControlPlane) error {
+		_, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
+		return err
+	}
+	request := genhighbay.UnreadableWorkspaceChange{Subject: "request", ChangeID: new(id)}
+	named := request
+	named.Summary = new(asked)
+	history := genhighbay.UnreadableWorkspaceChange{Subject: "build_history"}
+	for _, tc := range []struct {
+		name string
+		// designed gives the request a design. Otherwise it has its text alone.
+		designed bool
+		damage   func(t *testing.T, cp *ControlPlane)
+		read     func(cp *ControlPlane) error
+		// want is the named state without its step.
+		want     genhighbay.UnreadableWorkspaceChange
+		recovery genhighbay.UnreadableRecovery
+		message  string
+	}{
+		{
+			name: "damaged text", read: readText, want: request, recovery: "new_request", message: resend,
+			damage: func(t *testing.T, cp *ControlPlane) {
+				require.NoError(t, os.WriteFile(briefManifestPath(cp, id), []byte("null"), 0o600))
+			},
+		},
+		{
+			name: "missing text", read: readText, want: request, recovery: "new_request", message: resend,
+			damage: func(t *testing.T, cp *ControlPlane) {
+				require.NoError(t, os.Remove(briefManifestPath(cp, id)))
+			},
+		},
+		{
+			name: "text could not be opened", read: readText, want: request, recovery: "retry", message: retry,
+			damage: func(t *testing.T, cp *ControlPlane) {
+				require.NoError(t, os.Chmod(briefManifestPath(cp, id), 0))
+			},
+		},
+		{
+			name: "missing text of a design", designed: true, read: readText, want: request, recovery: "reset_project", message: reset,
+			damage: func(t *testing.T, cp *ControlPlane) {
+				require.NoError(t, os.RemoveAll(filepath.Dir(briefManifestPath(cp, id))))
+			},
+		},
+		{
+			name: "missing design file", designed: true, read: getChange, want: named, recovery: "reset_project", message: reset,
+			damage: func(t *testing.T, cp *ControlPlane) {
+				detail := loadMetadataRecord(t, cp, id).evaluation.ref.Detail
+				require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, cardEvidenceDirectory, detail.Digest+".json")))
+			},
+		},
+		{
+			name: "damaged build history", designed: true, read: getChange, want: history, recovery: "reset_project", message: reset,
+			damage: func(t *testing.T, cp *ControlPlane) {
+				require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte("null"), 0o600))
+			},
+		},
+		{
+			name: "build history could not be opened", designed: true, read: getChange, want: history, recovery: "retry", message: retry,
+			damage: func(t *testing.T, cp *ControlPlane) {
+				saveProjectTargetFixture(t, cp, projectBuilds{})
+				require.NoError(t, os.Chmod(filepath.Join(cp.cards.dir, openBuildRecordFile), 0))
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cp := newBuildControlPlane(t, Options{})
+			if tc.designed {
+				buildableChange(t, cp, id)
+			} else {
+				saveBriefFixture(t, cp, owner, id, asked)
+			}
+			tc.damage(t, cp)
+			tc.want.Recovery = tc.recovery
+			err := tc.read(cp)
+			assertUnreadable(t, err, &tc.want)
+			assert.ErrorContains(t, mapMCPRefusal(err), tc.message)
+			workspace, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.Len(t, workspace.Unreadable, 1)
+			assert.Equal(t, tc.want.Subject, workspace.Unreadable[0].Subject)
+			assert.Equal(t, tc.recovery, workspace.Unreadable[0].Recovery)
+		})
+	}
+
+	t.Run("no such request", func(t *testing.T) {
+		t.Parallel()
+		cp := newControlPlane(t, Options{})
+		saveBriefFixture(t, cp, "bob@example.com", "credits", asked)
+		for _, unknown := range []string{id, "credits"} {
+			_, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: unknown})
+			assert.Equal(t, "not_found", goaErrorName(err), unknown)
+		}
+		assert.Equal(t, "not_found", goaErrorName(getChange(cp)))
+	})
+	t.Run("Highbay is closing", func(t *testing.T) {
+		t.Parallel()
+		cp := newControlPlane(t, Options{})
+		mustPropose(t, cp, asCaller(owner, CallerGuide), id, asked, refundAnalysis(asked))
+		require.NoError(t, cp.Close())
+		card, text := named, request
+		card.Recovery, text.Recovery = "retry", "retry"
+		assertUnreadable(t, getChange(cp), &card)
+		assertUnreadable(t, readText(cp), &text)
+	})
+}
+
+// assertUnreadable checks that a read failed with the typed error that names
+// want, and that the error says nothing about the file or its decoder.
+func assertUnreadable(t *testing.T, err error, want *genhighbay.UnreadableWorkspaceChange) {
+	t.Helper()
+	var unreadable *genhighbay.UnreadableSavedState
+	if assert.ErrorAs(t, err, &unreadable) {
+		assert.Equal(t, want, unreadable.State)
+		assert.NotRegexp(t, `\.json|unexpected EOF|permission denied`, unreadable.Message)
+	}
+}
+
+// briefManifestPath returns the file that holds changeID's submitted text.
+func briefManifestPath(cp *ControlPlane, changeID string) string {
+	return filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName(changeID), briefManifest)
+}
+
 // TestLostRequestTextLetsThePersonSendItAgain damages the submitted text of a
 // request that has no design yet. The workspace asks for a new request, and the
 // new one gets its design although the damaged one is still there.
@@ -218,8 +414,7 @@ func TestLostRequestTextLetsThePersonSendItAgain(t *testing.T) {
 	cp := newControlPlane(t, Options{WorkspaceDir: project})
 	cp.storyRefreshWait = 50 * time.Millisecond
 	saveBriefFixture(t, cp, owner, "credits", words)
-	manifest := filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName("credits"), briefManifest)
-	require.NoError(t, os.WriteFile(manifest, []byte("{"), 0o600))
+	require.NoError(t, os.WriteFile(briefManifestPath(cp, "credits"), []byte("{"), 0o600))
 	lost := []*genhighbay.UnreadableWorkspaceChange{{Subject: "request", Recovery: "new_request"}}
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
@@ -276,8 +471,7 @@ func TestBuildStartsAgainAfterResettingAnOpenBuild(t *testing.T) {
 	const note = "services/alpha/note.go"
 	writeWorkspaceFiles(t, earlier.WorkingFolder, map[string]string{note: "package alpha\n"})
 
-	manifest := filepath.Join(opts.CardsDir, briefsDirectory, briefDirectoryName("a-refunds"), briefManifest)
-	require.NoError(t, os.WriteFile(manifest, []byte("{"), 0o600))
+	require.NoError(t, os.WriteFile(briefManifestPath(cp, "a-refunds"), []byte("{"), 0o600))
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.UnreadableWorkspaceChange{{

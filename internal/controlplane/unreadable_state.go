@@ -1,16 +1,17 @@
 // This file owns the way on from saved state Highbay could not read: a saved
 // request or the project's build history. The workspace, the change list, a
-// refused design check and a refused build start all ask recovery, so the page
-// never names another step than the refusal does.
+// failed read of one request, a refused design check and a refused build start
+// all ask recovery, so none of them names another step than the others do.
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"slices"
-	"strings"
 	"syscall"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -32,16 +33,24 @@ const (
 )
 
 const (
-	// designNeedsReset and designNotOpened tell the Architect why a design
-	// check or a draft update did not start. The name of what could not be read
-	// fills the blank. Several tools return them, so they name none.
-	designNeedsReset = "Highbay can't read %s, so it can't work on this design. " +
-		"An older version of Highbay may have saved it. Do not repeat this call until the project is reset. " +
+	// resetAdvice and retryAdvice tell an agent how to go on. Several tools
+	// return them, so they name none.
+	resetAdvice = "An older version of Highbay may have saved it, or its file is damaged. " +
+		"Do not repeat this call until the project is reset. " +
 		"Tell the person to run highbay reset in the project folder. " +
 		"It removes everything Highbay saved for this project, including requests that still open. " +
 		"Project files, branches and commits stay."
-	designNotOpened = "Highbay couldn't open %s, so it couldn't work on this design. Repeat this call. " +
+	retryAdvice = "Repeat this call once. " +
 		"If it still fails, tell the person to check disk access and file permissions for Highbay's saved project files."
+
+	// designNeedsReset and designNotOpened tell the Architect why a design
+	// check or a draft update did not start. savedStateName fills the blank.
+	designNeedsReset = "Highbay can't read %s, so it can't work on this design. " + resetAdvice
+	designNotOpened  = "Highbay couldn't open %s, so it couldn't work on this design. " + retryAdvice
+
+	// requestTextLost tells the project owner to send a request again.
+	requestTextLost = "Highbay can't read the text submitted for this request. It is damaged or missing. " +
+		"To go on with this work, start a new request."
 
 	// buildStartNeedsReset and buildStartNotOpened tell the project owner why a
 	// build did not start.
@@ -76,21 +85,16 @@ func (c *ControlPlane) refuseUnreadableDesign(ctx context.Context, unreadable []
 	named := unreadable[max(0, slices.IndexFunc(unreadable, func(file unreadableChangeFile) bool {
 		return file.recovery() == recoveryResetProject
 	}))]
-	subject := "a saved request"
-	brief, found, err := c.cards.loadBriefDirectory(strings.TrimSuffix(named.name, ".json"))
-	if err == nil && found && brief.Owner == c.team.Owner {
-		subject = fmt.Sprintf("the saved request %q (%s)", briefSummary(brief.Brief), brief.ChangeID)
-	}
+	subject := savedStateName(named.state(c.cards.cardBrief(c.team.Owner, named.name)))
 	return named.refuse(ctx, fmt.Sprintf(designNeedsReset, subject), fmt.Sprintf(designNotOpened, subject))
 }
 
 // refuseDesignWithoutHistory returns the Architect's refusal for a design
 // check or a draft update that could not read the project's build history.
 func refuseDesignWithoutHistory(ctx context.Context, err error) error {
-	const subject = "this project's build history"
-	return unreadableChangeFile{name: openBuildRecordFile, err: err}.refuse(
-		ctx, fmt.Sprintf(designNeedsReset, subject), fmt.Sprintf(designNotOpened, subject),
-	)
+	history := unreadableChangeFile{name: openBuildRecordFile, err: err}
+	subject := savedStateName(history.state(briefRecord{}))
+	return history.refuse(ctx, fmt.Sprintf(designNeedsReset, subject), fmt.Sprintf(designNotOpened, subject))
 }
 
 // refuseBuildWithoutHistory returns the owner's refusal for a build start that
@@ -105,21 +109,119 @@ func refuseBuildWithoutHistory(ctx context.Context, err error) error {
 // clear, or notOpened as unavailable, which it can. The caller's span keeps
 // the read failure, which neither message repeats.
 func (f unreadableChangeFile) refuse(ctx context.Context, needsReset, notOpened string) error {
-	span := trace.SpanFromContext(ctx)
-	span.RecordError(f.err)
-	span.SetStatus(codes.Error, "read saved state")
+	f.recordFailure(ctx)
 	if f.recovery() == recoveryRetry {
 		return genhighbay.MakeUnavailable(errors.New(notOpened))
 	}
 	return genhighbay.MakeConflict(errors.New(needsReset))
 }
 
+// openOwnedCard returns the saved request for get_change. When its file can't
+// be read, the error names it and the step that helps. The person's page opens
+// the design next, so for the person a lost design file closes the request
+// here as it does in the workspace. The caller holds the card lock.
+func (c *ControlPlane) openOwnedCard(ctx context.Context, principal Principal, changeID string) (storedChangeCard, error) {
+	record, err := c.ownedCardWorkflow(principal.ID, changeID)
+	if err == nil && principal.Kind == CallerUser {
+		err = c.cards.checkCurrentEvidence(record)
+	}
+	if err == nil || expectedRequestRefusal(err) {
+		return record, err
+	}
+	name := filepath.Base(c.cards.path(changeID))
+	return storedChangeCard{}, unreadableChangeFile{name: name, err: err, changeID: changeID}.
+		readError(ctx, c.cards.cardBrief(principal.ID, name))
+}
+
+// readSubmittedText returns the text the owner submitted for changeID. When it
+// can't be read, the error names the request and the step that helps, as the
+// workspace does for the same request. Text that is missing from a request
+// with a saved card or folder is lost. Only an ID with neither is not found.
+func (c *ControlPlane) readSubmittedText(ctx context.Context, owner, changeID string) (briefRecord, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	brief, found, err := c.cards.loadBrief(changeID)
+	if err == nil && found && brief.Owner == owner {
+		return brief, nil
+	}
+	record, hasCard, cardErr := c.cards.loadWorkflow(changeID)
+	if cardErr == nil && hasCard {
+		cardErr = c.cards.checkCurrentEvidence(record)
+	}
+	file := unreadableChangeFile{name: filepath.Base(c.cards.path(changeID)), changeID: changeID}
+	switch {
+	case found:
+		// The text reads, and belongs to another owner.
+	case cardErr != nil:
+		file.err = cardErr
+	case hasCard && record.owner == owner:
+		file.err, file.withoutDesign = cmp.Or(err, errNoOriginalBrief), record.withoutDesign()
+	case !hasCard:
+		file.err, file.withoutDesign = cmp.Or(err, c.cards.missingBrief(changeID)), true
+	}
+	if file.err == nil {
+		return briefRecord{}, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	return briefRecord{}, file.readError(ctx, briefRecord{})
+}
+
+// state returns what the workspace, the change list and a failed read say
+// about the file. brief is the request's submitted text, when that reads.
+func (f unreadableChangeFile) state(brief briefRecord) *genhighbay.UnreadableWorkspaceChange {
+	state := &genhighbay.UnreadableWorkspaceChange{Subject: unreadableRequest, Recovery: f.recovery()}
+	switch {
+	case f.name == openBuildRecordFile:
+		state.Subject = unreadableBuildHistory
+	case brief.ChangeID != "":
+		summary := briefSummary(brief.Brief)
+		state.ChangeID, state.Summary = &brief.ChangeID, &summary
+	case f.changeID != "":
+		state.ChangeID = &f.changeID
+	}
+	return state
+}
+
+// readError returns the typed error of a read the file keeps closed. The
+// caller's span keeps the read failure, which the message does not repeat.
+func (f unreadableChangeFile) readError(ctx context.Context, brief briefRecord) error {
+	f.recordFailure(ctx)
+	state := f.state(brief)
+	message := requestTextLost
+	switch state.Recovery {
+	case recoveryRetry:
+		message = fmt.Sprintf("Highbay couldn't open %s. ", savedStateName(state)) + retryAdvice
+	case recoveryResetProject:
+		message = fmt.Sprintf("Highbay can't read %s. ", savedStateName(state)) + resetAdvice
+	}
+	return &genhighbay.UnreadableSavedState{Name: "saved_state_unreadable", Message: message, State: state}
+}
+
+// recordFailure keeps the read failure on the caller's span.
+func (f unreadableChangeFile) recordFailure(ctx context.Context) {
+	span := trace.SpanFromContext(ctx)
+	span.RecordError(f.err)
+	span.SetStatus(codes.Error, "read saved state")
+}
+
+// savedStateName names the request or the build history in an agent's message.
+func savedStateName(state *genhighbay.UnreadableWorkspaceChange) string {
+	switch {
+	case state.Subject == unreadableBuildHistory:
+		return "this project's build history"
+	case state.Summary != nil:
+		return fmt.Sprintf("the saved request %q (%s)", *state.Summary, *state.ChangeID)
+	default:
+		return "a saved request"
+	}
+}
+
 // couldNotOpen reports whether the system refused to open or read a saved file
 // this time, as when the disk is away, too many files are open or permissions
-// changed. A file that is missing or is not a regular file is damaged state
-// instead: reading it again returns the same result.
+// changed, or Highbay is closing and read nothing. A file that is missing or is
+// not a regular file is damaged state instead: reading it again returns the
+// same result.
 func couldNotOpen(err error) bool {
-	if errors.Is(err, fs.ErrPermission) {
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, errCardsClosed) {
 		return true
 	}
 	var refused syscall.Errno

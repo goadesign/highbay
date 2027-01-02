@@ -1145,8 +1145,8 @@ Highbay lists the request as unreadable and leaves its file as it is. It does
 the same with a build history it can't read, and starts no build without it.
 [`unreadable_state.go`](../internal/controlplane/unreadable_state.go) decides
 what the owner can do about either: read it again, submit the request again, or
-reset the project. The workspace, a refused design check and a refused build
-start all ask it.
+reset the project. The workspace, a failed read of one request, a refused
+design check and a refused build start all ask it.
 [`cards.go`](../internal/controlplane/cards.go) and
 [`card_evidence.go`](../internal/controlplane/card_evidence.go) own these records.
 

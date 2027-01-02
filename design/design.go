@@ -699,11 +699,13 @@ var _ = Service("highbay", func() {
 		Payload(GetChangePayload)
 		Result(ChangeDetail)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
+		Error("saved_state_unreadable", UnreadableSavedState, "The saved request or the project's build history could not be read.")
 		Tool("get_change", "Read the current card, any waiting proposal and the latest verification. Check inputs_current before using a run as evidence about this revision. On card, last_merge may name an earlier revision and landed_approval gives the owner's approval of that exact result. Use get_build for an open build's result.")
 		HTTP(func() {
 			GET("/changes/{change_id}")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("saved_state_unreadable", StatusInternalServerError)
 		})
 	})
 

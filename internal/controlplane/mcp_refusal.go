@@ -1,5 +1,6 @@
-// This file discloses declared working-copy refusal facts through the native
-// MCP adapter hook without changing the original error's classification.
+// This file discloses the facts of declared errors, such as a working copy's
+// refusal or an unreadable saved request, through the native MCP adapter hook
+// without changing the original error's classification.
 package controlplane
 
 import (
@@ -16,6 +17,8 @@ func mapMCPRefusal(err error) error {
 	case *genhighbay.CopyOffBranch:
 		return &goa.ServiceError{Name: refusal.Name, Message: refusal.Name + ": " + refusal.Message}
 	case *genhighbay.OpenBuildRefusal:
+		return &goa.ServiceError{Name: refusal.Name, Message: refusal.Name + ": " + refusal.Message}
+	case *genhighbay.UnreadableSavedState:
 		return &goa.ServiceError{Name: refusal.Name, Message: refusal.Name + ": " + refusal.Message}
 	default:
 		return err

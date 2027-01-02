@@ -271,7 +271,7 @@ func (c *ControlPlane) readProjectChanges(
 				name:          filepath.Base(c.cards.path(id)),
 				err:           fmt.Errorf("read original brief for change %q: %w", id, err),
 				changeID:      id,
-				withoutDesign: record.designCommit == "" && record.latest().designCommit == "",
+				withoutDesign: record.withoutDesign(),
 			})
 			return true
 		}
@@ -582,22 +582,11 @@ func (c *ControlPlane) readProjectChanges(
 		if buildsErr != nil {
 			history := unreadableChangeFile{name: openBuildRecordFile, err: buildsErr}
 			unreadableNames = append(unreadableNames, history.name)
-			unknown = append(unknown, &genhighbay.UnreadableWorkspaceChange{
-				Subject: unreadableBuildHistory, Recovery: history.recovery(),
-			})
+			unknown = append(unknown, history.state(briefRecord{}))
 		}
 		for _, problem := range append(unreadable, briefs.unreadable...) {
 			unreadableNames = append(unreadableNames, problem.name)
-			row := &genhighbay.UnreadableWorkspaceChange{Subject: unreadableRequest, Recovery: problem.recovery()}
-			if brief := briefs.cardBriefs[problem.name]; brief.ChangeID != "" {
-				summary := briefSummary(brief.Brief)
-				row.ChangeID, row.Summary = &brief.ChangeID, &summary
-			} else if problem.changeID != "" {
-				// The card read but its original brief did not, so the
-				// card's own ID is the only name this record can carry.
-				row.ChangeID = &problem.changeID
-			}
-			unknown = append(unknown, row)
+			unknown = append(unknown, problem.state(briefs.cardBriefs[problem.name]))
 		}
 	}
 	var target *genhighbay.BuildTargetProgress

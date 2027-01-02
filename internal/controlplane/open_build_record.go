@@ -600,7 +600,7 @@ func readProjectBuildsFile(cardsDir string) (projectBuilds, error) {
 	if err := errors.Join(readErr, f.Close()); err != nil {
 		return projectBuilds{}, fmt.Errorf("read project builds: %w", err)
 	}
-	var state projectBuilds
+	var state *projectBuilds
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if err := decoder.Decode(&state); err != nil {
 		return projectBuilds{}, fmt.Errorf("decode project builds: %w", err)
@@ -608,10 +608,13 @@ func readProjectBuildsFile(cardsDir string) (projectBuilds, error) {
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return projectBuilds{}, errors.New("decode project builds: trailing data")
 	}
-	if err := validateProjectBuilds(state); err != nil {
+	if state == nil {
+		return projectBuilds{}, errors.New("decode project builds: the record is null")
+	}
+	if err := validateProjectBuilds(*state); err != nil {
 		return projectBuilds{}, err
 	}
-	return state, nil
+	return *state, nil
 }
 
 // saveOpenBuild saves worker progress while preserving the other project build

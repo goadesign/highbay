@@ -2680,6 +2680,12 @@ export interface UnreadableRun {
   run_id: string;
 }
 
+export interface UnreadableSavedState {
+  message: string;
+  name: string;
+  state: UnreadableWorkspaceChange;
+}
+
 export interface UnreadableWorkspaceChange {
   change_id?: string;
   recovery: "retry" | "reset_project" | "new_request";
@@ -3628,12 +3634,12 @@ export interface Operations {
   wait_for_changes: { request: WaitForChangesRequest; result: ChangeListVersion; failure: ServerError };
   submit_brief: { request: SubmitBriefRequest; result: SubmittedBrief; failure: ServerError };
   recover_brief_submission: { request: RecoverBriefSubmissionRequest; result: BriefSubmissionRecord; failure: ServerError };
-  read_submitted_brief: { request: ReadSubmittedBriefRequest; result: SubmittedBrief; failure: ServerError };
+  read_submitted_brief: { request: ReadSubmittedBriefRequest; result: SubmittedBrief; failure: ServerError | UnreadableSavedState };
   submit_brief_correction: { request: SubmitBriefCorrectionRequest; result: BriefCorrection; failure: ServerError };
   withdraw_brief_correction: { request: WithdrawBriefCorrectionRequest; result: BriefCorrection; failure: ServerError };
   send_brief_to_architect: { request: SendBriefToArchitectRequest; result: undefined; failure: ServerError };
   confirm_intent: { request: ConfirmIntentRequest; result: ChangeCard; failure: ServerError };
-  get_change: { request: GetChangeRequest; result: ChangeDetail; failure: ServerError };
+  get_change: { request: GetChangeRequest; result: ChangeDetail; failure: ServerError | UnreadableSavedState };
   get_build: { request: GetBuildRequest; result: ChangeBuild; failure: ServerError };
   get_test_findings: { request: GetTestFindingsRequest; result: TestFindings; failure: ServerError };
   add_to_build: { request: AddToBuildRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
@@ -4713,8 +4719,9 @@ function decodeRecoverBriefSubmissionFailure(_status: number, value: unknown): v
   return isServerError(value);
 }
 
-function decodeReadSubmittedBriefFailure(_status: number, value: unknown): value is Operations["read_submitted_brief"]["failure"] {
-  return isServerError(value);
+function decodeReadSubmittedBriefFailure(status: number, value: unknown): value is Operations["read_submitted_brief"]["failure"] {
+  return isServerError(value) ||
+    (status === 500 && matchesSchema(value, {"$ref":"#/$defs/UnreadableSavedState"}));
 }
 
 function decodeSubmitBriefCorrectionFailure(_status: number, value: unknown): value is Operations["submit_brief_correction"]["failure"] {
@@ -4733,8 +4740,9 @@ function decodeConfirmIntentFailure(_status: number, value: unknown): value is O
   return isServerError(value);
 }
 
-function decodeGetChangeFailure(_status: number, value: unknown): value is Operations["get_change"]["failure"] {
-  return isServerError(value);
+function decodeGetChangeFailure(status: number, value: unknown): value is Operations["get_change"]["failure"] {
+  return isServerError(value) ||
+    (status === 500 && matchesSchema(value, {"$ref":"#/$defs/UnreadableSavedState"}));
 }
 
 function decodeGetBuildFailure(_status: number, value: unknown): value is Operations["get_build"]["failure"] {
@@ -21226,6 +21234,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "UnreadableSavedState": {
+    "type": "object",
+    "required": [
+      "name",
+      "message",
+      "state"
+    ],
+    "properties": {
+      "message": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "state": {
+        "$ref": "#/$defs/UnreadableWorkspaceChange"
+      }
+    },
+    "additionalProperties": false
+  },
   "UnreadableWorkspaceChange": {
     "type": "object",
     "required": [
@@ -24856,6 +24884,11 @@ export function isTestRepair(value: unknown): value is TestRepair {
 // isTraceList validates a parsed answer against the generated TraceList schema.
 export function isTraceList(value: unknown): value is TraceList {
   return matchesSchema(value, { $ref: "#/$defs/TraceList" });
+}
+
+// isUnreadableSavedState validates a parsed answer against the generated UnreadableSavedState schema.
+export function isUnreadableSavedState(value: unknown): value is UnreadableSavedState {
+  return matchesSchema(value, { $ref: "#/$defs/UnreadableSavedState" });
 }
 
 // isUnrecordedPersonAnswer validates a parsed answer against the generated UnrecordedPersonAnswer schema.

@@ -2095,35 +2095,44 @@ test("workspace reads explain known recovery failures and preserve other errors"
     const refused = await designRead(change, { unreadable: [], designing: [] });
     assert.equal(refused.subjectError.message, diagnostics, "a named refusal keeps its words for the person");
     assert.equal(refused.subjectError.failure, undefined);
-    for (const [row, words] of [
-      [{ summary: "Cap refunds", recovery: "reset_project" }, "Highbay can’t read “Cap refunds”."],
-      [{ summary: "Cap refunds", recovery: "retry" }, "Highbay couldn’t open “Cap refunds”."],
-      [{ recovery: "reset_project" }, "Highbay can’t read a saved request."],
-      [{ recovery: "new_request" }, "Highbay can’t read one of your requests."],
-    ]) {
-      const state = { change_id: change.id, subject: "request", ...row };
-      const unreadable = await designRead(change, { unreadable: [state], designing: [] });
-      assert.equal(unreadable.subjectError.message, words, "an unreadable request is named on its own page");
-      assert.equal(unreadable.subjectError.failure.kind, "unreadable");
-      assert.deepEqual(unreadable.subjectError.failure.state, state, "the page gets the step the server names");
-    }
   });
-  await t.test("a request another unreadable file keeps closed names that file", async () => {
-    const history = { subject: "build_history", recovery: "reset_project" }, lostText = { subject: "request", recovery: "new_request" };
-    const designRead = (name, unreadable, failing = "get_change") => readSelectedChange(change, { unreadable, designing: [] }, null, signal,
-      async (op) => op === failing
-        ? { ok: false, kind: "server", status: 500, message: diagnostics, body: { name, id: "a1", message: diagnostics,
-          fault: name === "fault", temporary: false, timeout: false } }
-        : { ok: true, result: result[op] },
+  await t.test("a failed read shows the saved file it names, whatever else the workspace can't read", async () => {
+    const own = { subject: "request", change_id: change.id, summary: "Cap refunds", recovery: "reset_project" };
+    const history = { subject: "build_history", recovery: "reset_project" };
+    const lostText = { subject: "request", change_id: change.id, recovery: "new_request" };
+    const others = [
+      { subject: "request", recovery: "retry" }, { subject: "request", recovery: "new_request" },
+      { ...own, change_id: "credits", summary: "Record credits" }, { ...history, recovery: "retry" },
+    ];
+    const designRead = (failing, body, unreadable, address = change) => readSelectedChange(
+      address, { unreadable, designing: [], merged: [], agreement_summaries: [] }, null, signal,
+      async (op) => op === failing ? { ok: false, kind: "server", status: 500, message: diagnostics, body } : { ok: true, result: result[op] },
       { editingProposal: () => false, observeUpdates: () => {} });
-    const closed = await designRead("fault", [lostText, history]);
-    assert.equal(closed.subjectError.message, "Highbay can’t read this project’s build history.");
-    assert.deepEqual(closed.subjectError.failure.state, history);
-    const lost = await designRead("fault", [history, lostText], "read_submitted_brief");
-    assert.deepEqual(lost.subjectError.failure.state, lostText, "the list can't say whose text is lost, but this page's read failed");
-    assert.equal((await designRead("fault", [])).subjectError.message, diagnostics, "another fault keeps its words");
-    assert.equal((await designRead("not_found", [history])).subjectError.message,
-      "Highbay could not find a saved design for this request.", "a missing design is not the history's fault");
+    for (const [failing, state, words] of [
+      ["get_change", own, "Highbay can’t read “Cap refunds”."],
+      ["get_change", { ...own, recovery: "retry" }, "Highbay couldn’t open “Cap refunds”."],
+      ["get_change", history, "Highbay can’t read this project’s build history."],
+      ["read_submitted_brief", { ...lostText, recovery: "reset_project" }, "Highbay can’t read a saved request."],
+      ["read_submitted_brief", lostText, "Highbay can’t read one of your requests."],
+    ]) {
+      const body = { name: "saved_state_unreadable", message: diagnostics, state };
+      for (const unreadable of [[], [...others, state], [state, ...others]]) {
+        const read = await designRead(failing, body, unreadable);
+        assert.equal(read.subjectError.message, words);
+        assert.equal(read.subjectError.failure.kind, "unreadable");
+        assert.deepEqual(read.subjectError.failure.state, state);
+      }
+    }
+    const listed = await designRead("get_change", { name: "saved_state_unreadable", message: diagnostics, state: own }, [own],
+      { kind: "change", id: change.id });
+    assert.deepEqual(listed.subjectError.failure.state, own, "a link that names no design still asks why the request can't be read");
+    for (const name of ["fault", "not_found"]) {
+      const body = { name, id: "a1", message: diagnostics, fault: name === "fault", temporary: false, timeout: false };
+      const read = await designRead("get_change", body, [own, history]);
+      assert.equal(read.subjectError.message, name === "fault" ? diagnostics : "Highbay could not find a saved design for this request.",
+        "another failure keeps its words, and offers no step for a file it did not name");
+      assert.equal(read.subjectError.failure, undefined);
+    }
   });
   await t.test("an earlier agreement opens at its own revision", async () => {
     // A design recorded "pickup@1" before a waiting proposal. The person
@@ -10382,6 +10391,7 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
     style.textContent = [
       fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8"),
       fs.readFileSync(path.join(dirname, "src/styles/detail-pane.css"), "utf8"),
+      fs.readFileSync(path.join(dirname, "src/styles/project.css"), "utf8"),
     ].join("\n");
     window.document.head.append(style);
     const linkStyle = async (props, wrapInDpActions = false) => {
@@ -10395,6 +10405,15 @@ test("Button keeps the person's place: a reconnect or their own request ignores 
     assert.deepEqual(await linkStyle({ availability: "unavailable" }), ["var(--faint)", "not-allowed"]);
     assert.deepEqual(await linkStyle({ disabled: true }), ["var(--faint)", "not-allowed"]);
     assert.deepEqual(await linkStyle({ disabled: true }, true), ["var(--faint)", "not-allowed"]);
+
+    // A button in a list row keeps its own label color: the row's muted text
+    // can't be read on a primary button.
+    await React.act(() => root.render(React.createElement("ul", { className: "workspace-rows" }, React.createElement("li", null,
+      React.createElement("span", null, "Sent to Architect"),
+      React.createElement(Button, { variant: "primary", busyLabel: "Retrying…", onClick: () => {} }, "Retry")))));
+    const color = (selector) => window.getComputedStyle(window.document.querySelector(selector)).color;
+    assert.equal(color("li > span"), "var(--muted)");
+    assert.notEqual(color(".ui-button-label"), "var(--muted)");
   } finally {
     await React.act(() => root.unmount());
     Object.assign(globalThis, previous);
@@ -26538,7 +26557,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
   }
 });
 
-test("earlier requests say what Agree needs and what a failed design read builds on", () => {
+test("earlier requests say what Agree needs and what a failed design read builds on", async () => {
   const { earlierRequestStates, unavailableEarlierRequests } =
     bundleChannelModule("src/domain/earlier-requests.ts");
   const key = (change, revision) => JSON.stringify([change, revision]);
@@ -26763,7 +26782,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
     const fallback = (earlierRequests, error, failure, designReload) => React.act(() =>
       root.render(React.createElement(ProposalReadFallback, {
         error: { message: error, failure }, designReload, answers: [], earlierRequests, onNavigate: (address) => opened.push(address),
-        onRetry: () => { retried += 1; }, onAsk: () => {}, onNewRequest: () => { startedRequests += 1; },
+        onRetry: async () => { retried += 1; }, onAsk: () => {}, onNewRequest: () => { startedRequests += 1; },
       })));
     const headings = () => [...host.querySelectorAll("h1")].map((item) => item.textContent);
     const details = () => host.querySelector(".technical-details pre");
@@ -26795,7 +26814,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
     for (const link of host.querySelectorAll(".proposal-agreement-earlier a")) React.act(() => link.click());
     assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{ kind: "change", id: broken }, { kind: "change", id: untitled }],
       "an unreadable request opens its own page; an unlisted one has no link");
-    React.act(() => button("Retry").click());
+    await React.act(async () => button("Retry").click());
     assert.equal(retried, 1);
     assert.ok(button("Ask the Architect") !== undefined, "help is offered without promising a repair");
     fallback({ unreadable: [], missing: [] }, readError, fault);
@@ -26834,7 +26853,7 @@ test("earlier requests say what Agree needs and what a failed design read builds
     React.act(() => button("Start a new request").click());
     assert.equal(startedRequests, 1);
     fallback(undefined, "", { kind: "unreadable", state: { subject: "request", recovery: "retry", change_id: broken } });
-    React.act(() => button("Retry").click());
+    await React.act(async () => button("Retry").click());
     assert.equal(retried, 2);
   } finally {
     React.act(() => root.unmount());
@@ -26876,6 +26895,12 @@ test("Work and Needs you offer only the step that helps for saved data Highbay c
     const unopened = { ...damaged, recovery: "retry" };
     const lost = { subject: "request", recovery: "new_request", change_id: "lost" };
     const actions = [];
+    // Each retry stays open until the test ends the read.
+    const reads = [];
+    const retry = (name) => {
+      actions.push(name);
+      return new Promise((resolve) => reads.push(resolve));
+    };
     const show = (unreadable) => React.act(async () => root.render(React.createElement(React.Fragment, null,
       React.createElement(ProjectHome, {
         workspace: {
@@ -26886,12 +26911,12 @@ test("Work and Needs you offer only the step that helps for saved data Highbay c
             dismissed_notices: [], recent_messages: [], roles: [] },
         },
         composer: null, build: null, setAside: null, mergeChecks: [], onNavigate: () => {},
-        onRetry: () => actions.push("retry"), onNewRequest: () => actions.push("new request"),
+        onRetry: () => retry("retry"), onNewRequest: () => actions.push("new request"),
       }),
       React.createElement(NeedsYouTray, {
         open: true, onOpenChange: () => {}, waiting: [], changes: [], unreadable, roles: [], messages: [],
         statusUnknown: true, disconnected: false, onNavigate: (address) => actions.push(address),
-        onRetry: () => actions.push("tray retry"),
+        onRetry: () => retry("tray retry"),
       }),
     )));
     const work = () => document.querySelector("section[aria-label='Saved data Highbay couldn’t read']");
@@ -26918,6 +26943,22 @@ test("Work and Needs you offer only the step that helps for saved data Highbay c
       assert.deepEqual(texts(work(), "button"), buttons, label);
       assert.equal(tray().querySelector(".needs-you-tray-note").textContent, note, label);
       assert.equal(named(tray(), "Retry now") !== undefined, retry, label);
+    }
+
+    // Only the pressed button waits, a second press reads nothing more, and the
+    // button is ready again when that read ends with the file still closed.
+    await show([unopenedHistory, unopened]);
+    for (const [owner, label, action] of [[work, "Retry", "retry"], [work, "Retry now", "retry"], [tray, "Retry now", "tray retry"]]) {
+      actions.length = 0;
+      const pressed = named(owner(), label);
+      for (let press = 0; press < 2; press += 1) await React.act(async () => pressed.click());
+      assert.deepEqual(actions, [action]);
+      assert.deepEqual([...texts(work(), "button"), ...texts(tray(), "button")].filter((text) => text === "Retrying…"), ["Retrying…"]);
+      assert.equal(pressed.textContent, "Retrying…");
+      assert.equal(pressed.getAttribute("aria-busy"), "true");
+      await React.act(async () => reads.pop()(false));
+      assert.equal(pressed.textContent, label);
+      assert.equal(pressed.getAttribute("aria-busy"), null);
     }
 
     actions.length = 0;

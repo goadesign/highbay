@@ -257,7 +257,7 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   max-inline-size: 100%;
 }
 
-.workspace-rows span:not(.ui-badge) {
+.workspace-rows span:not(.ui-badge, .ui-button-label) {
   color: var(--muted);
   font-size: 13px;
 }

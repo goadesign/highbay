@@ -313,6 +313,11 @@ var (
 	// errCardsClosed reports a request that reached the card store after the
 	// control plane was closed.
 	errCardsClosed = errors.New("control plane is closed")
+	// errNoOriginalBrief reports a saved request whose owner's submitted text
+	// is not there.
+	errNoOriginalBrief = errors.New("the Change Card has no original brief for its owner")
+	// errNoBriefManifest reports a request folder that lost its text file.
+	errNoBriefManifest = errors.New("a committed brief directory has no manifest")
 	// cardFileDigestPattern matches the 64-character lowercase hex digest of a
 	// saved Change Card filename.
 	cardFileDigestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
