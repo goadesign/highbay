@@ -8,7 +8,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -757,65 +756,38 @@ func newSkepticPass(draftSeq uint64) savedSkepticPass {
 	return savedSkepticPass{ReviewID: "review_" + strings.ToLower(rand.Text()), DraftSeq: draftSeq}
 }
 
-// recoverSkepticPasses binds legacy work before the supervisor can advertise it.
-// Older unconfirmed approvals lack proof of the current review inputs, so they
-// owe a new review. Earlier findings and the agreed revision are preserved.
-func (c *ControlPlane) recoverSkepticPasses() ([]skepticOwedWork, error) {
+// owedSkepticReviews reads, as the server starts, the saved reviews that still
+// need a report. The team supervisor makes a Skeptic available for them, so a
+// review that a restart interrupted goes on without another edit. It changes no
+// card. When the open build can't be read, it returns the reviews that don't
+// depend on that build together with the error.
+func (c *ControlPlane) owedSkepticReviews() ([]skepticOwedWork, error) {
 	records, _, err := c.cards.scan()
 	if err != nil {
 		return nil, err
 	}
 	records = slices.DeleteFunc(records, func(record storedChangeCard) bool { return record.owner != c.team.Owner })
-	var failures []error
-	for i, record := range records {
-		latest := record.latest()
-		needsPass := latest.owesSkepticReview() && latest.skepticPass.ReviewID == ""
-		waived := &record.earlyAgreementReview
-		needsWaiver := waived.ProposalRevision != "" && waived.ReviewID == ""
-		if !needsPass && !needsWaiver {
-			continue
-		}
-		if needsPass {
-			// Keep the scanned record intact until the new identity is saved.
-			card := *latest.card
-			if record.proposed == nil {
-				record.card = &card
-			} else {
-				latest.card = &card
-				record.proposed = &latest
-			}
-			record.setProposalReview(skepticStatusPending, newSkepticPass(latest.draftSeq))
-		}
-		if needsWaiver {
-			record.earlyAgreementReview = record.identifiedActiveWaiver()
-		}
-		if err := c.cards.saveAt(record, record.savedAt); err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		records[i] = record
-	}
 	queue, err := deriveSkepticOwed(records, c.loadSkepticOpenBuild)
 	if slices.ContainsFunc(queue.work, func(work skepticOwedWork) bool { return !work.requiresOpenBuild }) {
 		// Independent reviews can make the Skeptic available. Archived
 		// waivers that depend on an open build have no launch status to save.
 		independent := slices.DeleteFunc(queue.work, func(work skepticOwedWork) bool { return work.requiresOpenBuild })
-		return independent, errors.Join(append(failures, err)...)
+		return independent, err
 	}
 	if err != nil {
-		return nil, errors.Join(append(failures, err)...)
+		return nil, err
 	}
 	var observed skepticBuildObservation
 	if queue.build != nil {
 		observed, err = c.observeSkepticBuild(c.serverCtx, c.team.Owner, queue.build)
 		if err != nil {
-			return nil, errors.Join(append(failures, err)...)
+			return nil, err
 		}
 	}
 	if queue.snapshot(observed).owed == nil {
-		return nil, errors.Join(failures...)
+		return nil, nil
 	}
-	return queue.work, errors.Join(failures...)
+	return queue.work, nil
 }
 
 // applySkepticTransition records the review owed for the saved revision.

@@ -4,8 +4,9 @@
 // handwritten HTTP requests in domain packages, single-owner role attention,
 // assignment delivery and landed-change reads in internal/controlplane,
 // person-answer delivery, saved-record dependency direction, one owner for the
-// files of saved cards and evaluations, browser-only tests that a CI job runs,
-// and the 1,000-line limit on handwritten Go files.
+// files of saved cards and evaluations, the write lock around each card save,
+// browser-only tests that a CI job runs, the 1,000-line limit on handwritten Go
+// files, and the line limit on the control-plane package.
 package main
 
 import (
@@ -16,6 +17,7 @@ import (
 	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,7 +26,16 @@ import (
 	"strings"
 )
 
-const maxHandwrittenGoLines = 1000
+const (
+	maxHandwrittenGoLines = 1000
+	// controlPlanePackage is the directory controlPlaneLineCeiling limits.
+	controlPlanePackage = "internal/controlplane"
+	// controlPlaneLineCeiling caps the handwritten lines directly in
+	// controlPlanePackage, without its tests and the packages below it. Nobody
+	// can read that package as a whole, so it may only shrink. Lower the number
+	// when code moves out.
+	controlPlaneLineCeiling = 106487
+)
 
 // legacyLineCeilings caps the 5 pre-existing handwritten files above 1,000 lines
 // so they can only shrink as responsibilities are extracted, never grow.
@@ -80,6 +91,7 @@ func checkDir(root string) error {
 		file *ast.File
 	}
 	var designFiles []designUnit
+	var controlPlaneLines int
 	methodPrefixes := make(map[string]bool)
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -100,7 +112,7 @@ func checkDir(root string) error {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if strings.HasPrefix(rel, ".github/scripts/") || strings.HasSuffix(rel, "_gen.go") {
+		if strings.HasPrefix(rel, ".github/scripts/") {
 			return nil
 		}
 		raw, err := os.ReadFile(path)
@@ -121,12 +133,17 @@ func checkDir(root string) error {
 			checkBrowserTestSelection(rel, fset, file, &findings)
 		}
 		if !isTest {
-			checkLineBudget(rel, raw, &findings)
+			lines := countLines(raw)
+			checkLineBudget(rel, lines, &findings)
+			if filepath.ToSlash(filepath.Dir(rel)) == controlPlanePackage {
+				controlPlaneLines += lines
+			}
 			checkNoUXPlayerImports(rel, fset, file, &findings)
 			if strings.HasPrefix(rel, "internal/controlplane/internal/records/") {
 				checkRecordImports(fset, file, &findings)
 			} else if strings.HasPrefix(rel, "internal/controlplane/") {
 				checkRecordFileOwner(fset, file, &findings)
+				checkCardSaveLock(fset, file, &findings)
 			}
 			if strings.HasPrefix(rel, "design/") {
 				collectGoaMethodPrefixes(file, methodPrefixes)
@@ -154,6 +171,12 @@ func checkDir(root string) error {
 	})
 	for _, unit := range designFiles {
 		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
+	}
+	if controlPlaneLines > controlPlaneLineCeiling {
+		findings = append(findings, fmt.Errorf(
+			"%s: %d handwritten lines exceed the package's %d-line ceiling; put the new code in its own package under internal/",
+			controlPlanePackage, controlPlaneLines, controlPlaneLineCeiling,
+		))
 	}
 	return errors.Join(err, errors.Join(findings...))
 }
@@ -421,12 +444,18 @@ func checkLandedChangeReaders(fset *token.FileSet, file *ast.File, findings *[]e
 	}
 }
 
-// checkLineBudget enforces the 1,000-line limit on handwritten production Go files.
-func checkLineBudget(rel string, raw []byte, findings *[]error) {
+// countLines counts the lines of a source file, including a last line that has
+// no line break.
+func countLines(raw []byte) int {
 	lines := bytes.Count(raw, []byte{'\n'})
 	if len(raw) > 0 && raw[len(raw)-1] != '\n' {
 		lines++
 	}
+	return lines
+}
+
+// checkLineBudget enforces the 1,000-line limit on handwritten production Go files.
+func checkLineBudget(rel string, lines int, findings *[]error) {
 	limit := maxHandwrittenGoLines
 	if ceiling, ok := legacyLineCeilings[rel]; ok {
 		limit = ceiling
@@ -547,6 +576,51 @@ func checkRecordFileOwner(fset *token.FileSet, file *ast.File, findings *[]error
 		}
 		return true
 	})
+}
+
+// checkCardSaveLock requires the control plane's write lock around every save
+// of a change card. Without it, a save can replace an answer or agreement that
+// another request stored since this one read the card. A function takes the
+// lock before its first save, or its name ends in Locked and its caller holds
+// it. The check reads the order of the calls in one function, so a card read
+// before the lock remains for the reviewer to find.
+func checkCardSaveLock(fset *token.FileSet, file *ast.File, findings *[]error) {
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Body == nil || strings.HasSuffix(fn.Name.Name, "Locked") {
+			continue
+		}
+		// locked holds each value whose own mu this function has locked so far.
+		locked := make(map[string]bool)
+		ast.Inspect(fn.Body, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			method, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			field, ok := method.X.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			holder := types.ExprString(field.X)
+			switch field.Sel.Name + "." + method.Sel.Name {
+			case "mu.Lock":
+				locked[holder] = true
+			case "cards.save", "cards.saveAt":
+				if !locked[holder] {
+					pos := fset.Position(call.Pos())
+					*findings = append(*findings, fmt.Errorf(
+						"%s:%d: %s saves a card without the write lock; call %s.mu.Lock first, or end its name in Locked when its caller holds the lock",
+						pos.Filename, pos.Line, fn.Name.Name, holder,
+					))
+				}
+			}
+			return true
+		})
+	}
 }
 
 // checkBrowserTestSelection enforces the browser test naming convention. A

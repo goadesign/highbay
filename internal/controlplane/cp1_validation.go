@@ -883,8 +883,6 @@ func (c *ControlPlane) confirm(
 	priorAgreement := record.revisionInForce()
 	prior := record.earlyAgreementReview
 	if prior.ProposalRevision != "" && (prior.ReviewID != earlyAgreementReview.ReviewID || rev != record.agreedRevision()) {
-		// Startup can leave an older waiver unbound if saving its identity failed.
-		prior = record.identifiedActiveWaiver()
 		if saved.waivedReviewHistory == nil {
 			saved.waivedReviewHistory = make(map[string]savedEarlyAgreementReview)
 		}

@@ -218,17 +218,17 @@ func TestDefectRepairUsesAcceptedReviewOccurrence(t *testing.T) {
 	require.False(t, openDefect(snapshot.SkepticFindings[0]))
 }
 
-// TestViewsPageRetriesAReviewAfterReopening reproduces the
-// interrupted restart for a previously accepted review, with and without
-// historical repair verdicts. The owner retries from the reopened proposal and
-// reads the accepted outcome after a browser reload.
+// TestViewsPageRetriesAReviewAfterReopening stops the server while it starts
+// the Skeptic for a second review of a proposal, with and without repairs to
+// recheck. The owner retries from the reopened proposal and reads the accepted
+// outcome after a browser reload.
 func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		defects int
 	}{
 		{name: "zero_defects"},
-		{name: "four_passed_repairs", defects: 4},
+		{name: "four_repairs_to_recheck", defects: 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			team := &teamServiceFixture{}
@@ -240,19 +240,16 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			skeptic := asCaller(pageOwner, CallerSkeptic)
 			owner := asCaller(pageOwner, CallerUser)
 			eval := baseStudioSystemEval()
-			eval.Decisions = nil
-			if tc.defects > 0 {
-				eval.Decisions = []*genhighbay.StudioDecision{{
-					Key: "notify", FlowKey: eval.Flows[0].Key, Prompt: "Who receives the rollback receipt?",
-					Options: []*genhighbay.StudioDecisionOption{
-						{Label: "On-call responder", Commitment: new("Send a rollback receipt to the on-call responder."), NoStructuralChange: true},
-						{Label: "All responders", Commitment: new("Send a rollback receipt to all responders."), NoStructuralChange: true},
-					},
-				}}
-			}
-			op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "legacy", eval)
+			eval.Decisions = []*genhighbay.StudioDecision{{
+				Key: "notify", FlowKey: eval.Flows[0].Key, Prompt: "Who receives the rollback receipt?",
+				Options: []*genhighbay.StudioDecisionOption{
+					{Label: "On-call responder", Commitment: new("Send a rollback receipt to the on-call responder."), NoStructuralChange: true},
+					{Label: "All responders", Commitment: new("Send a rollback receipt to all responders."), NoStructuralChange: true},
+				},
+			}}
+			op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "reviewed-again", eval)
 			proposal, err := proposeWithBriefFixture(t, cp, guide, "Require approval for rollback.", &genhighbay.ProposeChangePayload{
-				ChangeID: "legacy-reviewed-proposal", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+				ChangeID: "proposal-reviewed-again", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 			})
 			require.NoError(t, err)
 			findings := []*genhighbay.ReportedSkepticFinding{}
@@ -268,53 +265,29 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			// An effective change queues rechecks of the earlier report. Save
-			// a real accepted recheck before representing the legacy format.
-			if tc.defects > 0 {
-				_, err = cp.AnswerDecisions(owner, &genhighbay.AnswerDecisionsPayload{
-					ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
-					Answers: []*genhighbay.DecisionSubmission{{
-						DecisionKey: "notify", Answer: genhighbay.NewDecisionChoiceSelectedOption("On-call responder"),
-					}},
-				})
-				require.NoError(t, err)
-				assignment, err := cp.GetSkepticAssignment(skeptic)
-				require.NoError(t, err)
-				work, ok := assignment.Work.AsRecheckOwed()
-				require.True(t, ok)
-				require.Len(t, work.DefectIds, tc.defects)
-				rechecks := make([]*genhighbay.ReportedSkepticRecheck, 0, tc.defects)
-				for _, id := range work.DefectIds {
-					rechecks = append(rechecks, &genhighbay.ReportedSkepticRecheck{
-						FindingID: id, Outcome: "passed", Observation: "The receipt reaches the responder after a retry.",
-					})
-				}
-				_, err = cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
-					ChangeID: work.ChangeID, ReviewedRevision: work.ReviewedRevision, ReviewID: work.ReviewID,
-					Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: rechecks,
-				})
-				require.NoError(t, err)
+			first := loadMetadataRecord(t, cp, proposal.ChangeID)
+			require.NotEmpty(t, first.skepticPass.ReportDigest)
+			oldReviewID := genhighbay.ReviewID(first.skepticPass.ReviewID)
+			require.NotEmpty(t, oldReviewID)
+
+			// The answer changes what the first report covered, so the proposal
+			// owes a second review. The server stops before its Skeptic starts.
+			team.ensureSkeptic = func(ctx context.Context) error {
+				cp.cancelServer()
+				return ctx.Err()
 			}
-			legacy := loadMetadataRecord(t, cp, proposal.ChangeID)
+			_, err = cp.AnswerDecisions(owner, &genhighbay.AnswerDecisionsPayload{
+				ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
+				Answers: []*genhighbay.DecisionSubmission{{
+					DecisionKey: "notify", Answer: genhighbay.NewDecisionChoiceSelectedOption("On-call responder"),
+				}},
+			})
+			require.NoError(t, err)
+			interrupted := loadMetadataRecord(t, cp, proposal.ChangeID)
+			require.Equal(t, skepticStatusPending, interrupted.skepticStatus)
 			snapshotRequest := &genhighbay.GetStudioSnapshotPayload{
 				ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
 			}
-			before, err := cp.GetStudioSnapshot(owner, snapshotRequest)
-			require.NoError(t, err)
-			require.NotNil(t, before.Agreement)
-			require.Equal(t, "ready", before.Agreement.State)
-			require.Len(t, before.SkepticFindings, tc.defects)
-			for _, finding := range before.SkepticFindings {
-				require.False(t, openDefect(finding), "the original accepted review proved this repair")
-			}
-			require.NotEmpty(t, legacy.skepticPass.ReportDigest)
-			oldReviewID := genhighbay.ReviewID(legacy.skepticPass.ReviewID)
-			require.NotEmpty(t, oldReviewID)
-			legacy.skepticPass.ReviewID = ""
-			cp.mu.Lock()
-			err = cp.cards.saveAt(legacy, legacy.savedAt)
-			cp.mu.Unlock()
-			require.NoError(t, err)
 			require.NoError(t, cp.Close())
 			stoppedSkeptic := &genhighbay.TeamRoleState{
 				Role: "skeptic", Handle: "skeptic-1", Availability: "stopped",
@@ -381,8 +354,9 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 			require.Len(t, roleStatus.Roles, 1)
 			require.Equal(t, stoppedSkeptic.Availability, roleStatus.Roles[0].Availability)
 			recovered := loadMetadataRecord(t, reopened, proposal.ChangeID)
-			require.Equal(t, legacy.savedAt, recovered.savedAt)
-			require.Equal(t, legacy.skepticFindings, recovered.skepticFindings)
+			require.Equal(t, interrupted.savedAt, recovered.savedAt)
+			require.Equal(t, interrupted.skepticFindings, recovered.skepticFindings)
+			require.Equal(t, interrupted.skepticPass, recovered.skepticPass, "a restart keeps the review that is owed")
 			require.Empty(t, recovered.skepticPass.ReportDigest)
 			freshReviewID := genhighbay.ReviewID(recovered.skepticPass.ReviewID)
 			require.NotEmpty(t, freshReviewID)
@@ -500,12 +474,21 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 				require.NoError(t, err)
 				require.Len(t, roleStatus.Roles, 1)
 				require.Equal(t, "skeptic", roleStatus.Roles[0].Role)
-				report := &genhighbay.SubmitDesignReviewPayload{
+				// The first review already has its report. Different words under
+				// its ID are a new report, not a repeat of that one.
+				_, err = reopened.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
 					ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision, ReviewID: oldReviewID,
+					Findings: []*genhighbay.ReportedSkepticFinding{{
+						TargetKey: "commander", Kind: "defect", Title: "Rollback receipt has no sender",
+						SkepticView: "The responder can't tell who rolled back.",
+					}},
+					Rechecks: rechecks,
+				})
+				require.Error(t, err, "the first review must not accept a new report")
+				report := &genhighbay.SubmitDesignReviewPayload{
+					ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision, ReviewID: freshReviewID,
 					Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: rechecks,
 				}
-				_, err = reopened.SubmitDesignReview(skeptic, report)
-				require.Error(t, err, "the legacy identity must not accept a new report")
 				owed, err := reopened.GetStudioSnapshot(owner, snapshotRequest)
 				require.NoError(t, err)
 				require.Equal(t, "running", owed.SkepticStatus)
@@ -518,7 +501,6 @@ func TestViewsPageRetriesAReviewAfterReopening(t *testing.T) {
 				status, err := reopened.ProjectStatus(owner)
 				require.NoError(t, err)
 				require.Empty(t, status.Attention)
-				report.ReviewID = freshReviewID
 				_, err = reopened.SubmitDesignReview(skeptic, report)
 				require.NoError(t, err)
 				accepted, err := reopened.GetStudioSnapshot(owner, snapshotRequest)

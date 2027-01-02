@@ -57,6 +57,14 @@ func cardFileName(key string) string { return key + ".json" }
 const statusPending = "pending"
 func repairFileName(id string) string { return repairPrefix + id + ".json" }
 `)
+		write(t, root, "internal/controlplane/defer_proposal.go", `package controlplane
+func (c *ControlPlane) deferProposal(r storedChangeCard) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cards.save(r)
+}
+func (c *ControlPlane) saveReportLocked(r storedChangeCard) error { return c.cards.save(r) }
+`)
 		write(t, root, "internal/project/terminal_test.go", `//go:build !windows
 
 package project
@@ -107,6 +115,27 @@ func main() {}
 			rel:  "internal/controlplane/brief_store.go",
 			src:  "package controlplane\nfunc card(sum []byte) string { return fmt.Sprintf(\"%x.json\", sum) }\n",
 			want: "only the records package may name the file of a saved card or evaluation",
+		},
+		{
+			name: "card saved under the read lock and another owner's lock",
+			rel:  "internal/controlplane/defer_proposal.go",
+			src: "package controlplane\nfunc (c *ControlPlane) keep(r storedChangeCard) error {\n" +
+				"\tc.mu.RLock()\n\tdefer c.mu.RUnlock()\n\tc.team.mu.Lock()\n\tdefer c.team.mu.Unlock()\n" +
+				"\treturn c.cards.save(r)\n}\n",
+			want: "defer_proposal.go:7: keep saves a card without the write lock",
+		},
+		{
+			name: "card saved before the write lock",
+			rel:  "internal/controlplane/skeptic_launch.go",
+			src: "package controlplane\nfunc (c *ControlPlane) record(r storedChangeCard) error {\n" +
+				"\terr := c.cards.saveAt(r, r.savedAt)\n\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\treturn err\n}\n",
+			want: "skeptic_launch.go:3: record saves a card without the write lock",
+		},
+		{
+			name: "control-plane package grows",
+			rel:  "internal/controlplane/answers.go",
+			src:  "package controlplane\n" + strings.Repeat("// line\n", controlPlaneLineCeiling),
+			want: "put the new code in its own package under internal/",
 		},
 		{
 			name: "work read overwrites saved questions",
@@ -183,6 +212,12 @@ func main() {}
 		{
 			name: "handwritten file over 1000 lines",
 			rel:  "internal/project/bloated.go",
+			src:  "package project\n" + strings.Repeat("// line\n", 1005),
+			want: `exceeds 1000-line handwritten Go ceiling`,
+		},
+		{
+			name: "handwritten file named like a generated one",
+			rel:  "internal/project/bloated_gen.go",
 			src:  "package project\n" + strings.Repeat("// line\n", 1005),
 			want: `exceeds 1000-line handwritten Go ceiling`,
 		},

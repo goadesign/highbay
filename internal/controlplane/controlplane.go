@@ -907,11 +907,11 @@ func newWithWorkspaceGitTimeout(
 		span.SetStatus(codes.Error, "recover merge reviews")
 		span.End()
 	}
-	savedReviews, err := cp.recoverSkepticPasses()
+	savedReviews, err := cp.owedSkepticReviews()
 	if err != nil {
-		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.recover_skeptic_passes")
+		_, span := cp.tracer("highbay/controlplane").Start(cp.serverCtx, "highbay.controlplane.read_owed_skeptic_reviews")
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "recover Skeptic passes")
+		span.SetStatus(codes.Error, "read the reviews the Skeptic still owes")
 		span.End()
 	}
 	cp.startTeamSupervisor(savedReviews)

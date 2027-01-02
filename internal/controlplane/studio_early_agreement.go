@@ -2,7 +2,6 @@
 package controlplane
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -115,18 +114,6 @@ func (record storedChangeCard) waivedSkepticReview(reviewID string) (savedEarlyA
 		return record.earlyAgreementReview, true
 	}
 	return record.waivedReviewHistory[reviewID], false
-}
-
-// identifiedActiveWaiver binds an older waiver to the Agreement that owns it.
-// The caller saves the result before offering work or replacing the Agreement.
-func (record storedChangeCard) identifiedActiveWaiver() savedEarlyAgreementReview {
-	waived := record.earlyAgreementReview
-	if waived.ProposalRevision != "" && waived.ReviewID == "" {
-		waived.ReviewID = newSkepticPass(record.draftSeq).ReviewID
-		waived.AgreedRevision = record.agreedRevision()
-		waived.DraftSeq = cmp.Or(record.skepticPass.DraftSeq, record.draftSeq)
-	}
-	return waived
 }
 
 // agreementSkepticFindings reads the design's own findings and every waiver

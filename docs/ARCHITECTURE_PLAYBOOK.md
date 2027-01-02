@@ -1154,6 +1154,14 @@ design check and a refused build start all ask it.
 records contain. Only the records package may name their files, and `archcheck`
 refuses other control-plane code that does.
 
+Every save of a card holds the control plane's write lock, so it can't replace
+an answer that another request stored in the meantime. `archcheck` refuses a
+function that saves a card before it takes that lock, unless its name ends in
+`Locked` because its caller holds it. Read the card under the same lock:
+`archcheck` can't see a card that was read earlier. `archcheck` also refuses
+growth of the `internal/controlplane` package itself. Put new code in its own
+package under `internal/`.
+
 The card also orders edits accepted from the document, an outside editor, or
 a design Decision. The Architect takes the oldest unfinished update and
 publishes the new proposal and the update's result in the same card write.
