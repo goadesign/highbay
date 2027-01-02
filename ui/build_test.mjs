@@ -16429,8 +16429,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.ok(stoppedTerminalMarkup.includes('class="highbay-terminal-empty"'),
     "a confirmed stopped role keeps its terminal empty state");
-  assert.ok(stoppedTerminalMarkup.includes("Builder stopped unexpectedly."),
-    "a confirmed stopped role explains why it is stopped");
+  assert.ok(stoppedTerminalMarkup.includes("Builder stopped before finishing."),
+    "a confirmed stop says the Builder still has work");
   assert.ok(stoppedTerminalMarkup.includes(">Restart Builder<"),
     "an agent that stopped while it owed work offers Restart Builder");
 
