@@ -324,8 +324,14 @@ func (c *ControlPlane) testWriterWorkAt(
 	if err != nil {
 		return testWork, err
 	}
+	return testWork.withStartup(ready), nil
+}
+
+// withStartup selects a startup assignment ahead of test work when the
+// accepted target's setup still needs the Tester's proposal.
+func (s testWriterWorkSnapshot) withStartup(ready verificationReadiness) testWriterWorkSnapshot {
 	if len(ready.inputs.commands) == 0 || ready.approved != nil || ready.pending != nil {
-		return testWork, nil
+		return s
 	}
 	return testWriterWorkSnapshot{
 		kind: genhighbay.TestWriterWorkKindStartup,
@@ -334,7 +340,7 @@ func (c *ControlPlane) testWriterWorkAt(
 			SourceCommit: ready.inputs.sourceCommit, ModuleDirectory: path.Clean(ready.inputs.prefix),
 			Commands: ready.inputs.commands,
 		},
-	}, nil
+	}
 }
 
 // testWriterWork derives the outcome from project build records already read

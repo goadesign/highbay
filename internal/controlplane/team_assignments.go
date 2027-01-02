@@ -137,17 +137,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	var builderOutcomes []AssignmentGeneration
 	if loadErr == nil {
-		prior := lastClosedBuilderBuild(buildState)
-		if prior != nil {
-			owned, err := c.ownsClosedBuilderBuild(prior, c.team.Owner)
-			loadErr = err
-			if !owned {
-				prior = nil
-			}
-		}
-		if loadErr == nil {
-			builderOutcomes, loadErr = c.builderOutcomeGenerations(open, result.Dropped, prior)
-		}
+		builderOutcomes, loadErr = c.ownedBuilderOutcomes(buildState, open, result.Dropped)
 	}
 	c.mu.RUnlock()
 	if loadErr != nil {
@@ -265,35 +255,12 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		if builderWork {
 			result.BuilderHasWork = true
-			if !saved.TestWriterOnly {
-				if len(repairUnread) > 0 {
-					for _, repair := range repairUnread {
-						if !hasBuilderOutcome(builderOutcomes, repair.Handle) {
-							result.addGeneration(repair)
-						}
-					}
-				} else {
-					for _, ws := range saved.WorkerSlots {
-						if hasBuilderOutcome(builderOutcomes, ws.Handle) || buildState.copyUpdate(ws.Slot) != nil {
-							continue
-						}
-						activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
-						if activeIdx >= 0 {
-							if review, held := saved.copyReview(ws.Slot); held {
-								if review.Resumed {
-									result.Unread = append(result.Unread, review.assignmentNotice(saved.ChangeID))
-								}
-								continue
-							}
-							sl := saved.Slices[activeIdx]
-							owed, gErr := studioSliceNotice(saved, sl, ws.Handle)
-							if gErr != nil {
-								return TeamAssignments{}, gErr
-							}
-							result.addGeneration(owed)
-						}
-					}
-				}
+			notices, err := builderWorkNotices(buildState, repairUnread, builderOutcomes)
+			if err != nil {
+				return TeamAssignments{}, err
+			}
+			for _, notice := range notices {
+				result.addGeneration(notice)
 			}
 		}
 		result.TestWriterHasWork = testWork.startup != nil ||
