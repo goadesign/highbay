@@ -1193,32 +1193,28 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
   return { viewportMetrics, captures };
 }
 
-// closeAgentsDock closes the bottom Agents dock cleanly if open so subsequent
-// transitions measure an unobstructed stage.
+// closeAgentsDock waits out an in-progress close before measuring the stage.
+// A phone terminal returns to Activity to expose the dock's close control.
 async function closeAgentsDock(tab) {
-  const isOpen = await evaluate(
-    tab,
-    `(() => {
-      const dock = document.querySelector(".ui-dock");
-      if (!dock) return false;
-      const r = dock.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
-    })()`
-  );
-  if (!isOpen) return;
-  await clickControl(tab, until, 'document.getElementById("highbay-dock-close")', "Close Activity");
-  const dockClosed = await until(
-    tab,
-    `(() => {
-      const dock = document.querySelector(".ui-dock");
-      if (!dock) return true;
-      const r = dock.getBoundingClientRect();
-      return r.width === 0 || r.height === 0;
-    })()`,
-    5000
-  );
-  if (dockClosed.timed_out) {
-    throw new Error("failed to close .ui-dock");
+  const state = `(() => {
+    const dock = document.getElementById("highbay-agents");
+    if (!dock) return "closed";
+    if (dock.dataset.state !== "open") return null;
+    if (dock.hidden) return "hidden";
+    if (dock.inert) return null;
+    return dock.hasAttribute("data-terminal") && matchMedia("(max-width: 600px)").matches ? "phone-terminal" : "open";
+  })()`;
+  let ready = await until(tab, state);
+  if (ready.value === "phone-terminal") {
+    await clickControl(tab, until, 'document.getElementById("highbay-terminal-back")', "All agents");
+    ready = await until(tab, `(() => { const value = ${state}; return value === "phone-terminal" ? null : value; })()`);
+  }
+  if (ready.timed_out) throw new Error("Activity did not become usable or close");
+  if (ready.value === "open") {
+    await clickControl(tab, until, 'document.getElementById("highbay-dock-close")', "Close Activity");
+    if ((await until(tab, `document.getElementById("highbay-agents") === null`)).timed_out) {
+      throw new Error("Activity did not close");
+    }
   }
   await waitForPaint(tab);
 }
@@ -1760,7 +1756,18 @@ async function openTerminalDockFromRespond(tab) {
   if ((await until(tab, `Boolean(${fullTerminal})`)).timed_out) throw new Error("Respond did not offer the full terminal");
   const expanded = await evaluate(tab, `(${fullTerminal}).textContent.trim() === "Open full terminal"`);
   await clickControl(tab, until, fullTerminal, "Open the full terminal from Respond");
-  if (expanded) {
+  if (await evaluate(tab, 'matchMedia("(max-width: 600px)").matches')) {
+    const fits = await until(tab, `(() => {
+      const dock = document.querySelector('#highbay-agents[data-state="open"][data-terminal]:not([hidden], [inert])');
+      if (!dock?.querySelector(".workspace-terminal")) return false;
+      const bounds = dock.getBoundingClientRect();
+      const top = document.querySelector(".workspace-top:has(> .recovery-banner)")?.getBoundingClientRect().bottom ?? 0;
+      const resize = dock.querySelector("[data-terminal-size]");
+      return Math.abs(bounds.top - top) <= 1 && Math.abs(bounds.bottom - innerHeight) <= 1 &&
+        Math.abs(bounds.left) <= 1 && Math.abs(bounds.right - innerWidth) <= 1 && resize?.getClientRects().length === 0;
+    })()`);
+    if (fits.timed_out) throw new Error("The phone terminal did not fill the screen with its resize control hidden");
+  } else if (expanded) {
     if ((await until(tab, `Boolean(${restore})`)).timed_out) throw new Error("The full terminal did not offer Restore terminal");
     await clickControl(tab, until, restore, "Restore terminal");
   }

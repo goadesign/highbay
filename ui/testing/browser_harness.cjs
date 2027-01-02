@@ -7313,6 +7313,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       throw new Error("The healthy Discover footer should stay channel-first instead of showing an Architect terminal shortcut");
     }
     await openWorkspaceOption(tab, "Project channel");
+    await waitOrFail(tab, `(${channelPane})?.contains(document.activeElement)`, "Project channel did not take focus before reopening Project options");
     await openActivityTerminal();
     await switchTerminal("Architect");
     await captureBriefScreens(tab, input.capture_directory, "brief-architect-terminal");
