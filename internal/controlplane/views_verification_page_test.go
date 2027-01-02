@@ -438,7 +438,7 @@ await until(() => activeRow()?.textContent.includes("Build the services"), "the 
 expect(titles().join("|") === "Build the services|Compile the tests|Run the scenarios|Check what the scenarios prove",
   "the progress list did not show the four verification steps");
 expect(page.text(earlier).includes("1 scenario failed"), "the earlier failure disappeared when a new check started");
-expect(activeRow().dataset.animated === "true", "the running step did not show the working indicator");
+expect(activeRow().dataset.currentMark === "working", "the running step did not show the working indicator");
 const request = page.$('[aria-label="In this build"] a');
 const requested = new page.win.URL(request.href);
 expect(requested.searchParams.get("change") === input.change && requested.searchParams.get("version") === "saved",
@@ -465,7 +465,7 @@ await control(origin, "reply", {
   body: {name: "fault", id: "offline", message: "Disconnected.", temporary: false, timeout: false, fault: true},
 });
 await until(() => activeRow()?.textContent.includes("Check what the scenarios prove") &&
-  !activeRow().hasAttribute("data-animated"), "the last observed step kept animating while disconnected");
+  activeRow().dataset.currentMark === "held", "the last observed step kept animating while disconnected");
 await control(origin, "release", {key: "GET /workspace/overview"});
 page.$(earlier + " a").click();
 await until(() => new page.win.URLSearchParams(page.win.location.search).get("run") === input.earlier,

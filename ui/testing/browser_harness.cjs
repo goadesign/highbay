@@ -1491,8 +1491,10 @@ async function runMilestonesScenario(dt, input, facts) {
   await openWorkspaceOption(tab, "Project channel");
   const readReceipt = `(() => {
     const receipt = document.querySelector('.workspace-channel .delivery-status');
+    const indicator = receipt?.querySelector('.delivery-indicator');
     return receipt?.querySelector('.delivery-summary')?.textContent === "Read by Skeptic · Terminal active" &&
-      !receipt.hasAttribute("data-animated");
+      indicator != null && getComputedStyle(indicator).animationName === "none" &&
+      getComputedStyle(indicator, "::after").animationName === "none";
   })()`;
   if ((await until(tab, readReceipt)).timed_out) throw new Error("Project channel did not show the active terminal beside the read receipt");
   facts.milestones.skeptic_terminal_and_read = true;

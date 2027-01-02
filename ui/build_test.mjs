@@ -15707,7 +15707,7 @@ test("build preparation steps stream live progress across initial and successor 
   }));
   assert.ok(html.includes('class="build-list"') && html.includes('class="build-detail"'),
     "preparing build renders List-Detail workspace with Prepare row and detail pane");
-  assert.ok(html.includes('data-status="active" data-animated="true"'), "active setup phase mark is animated");
+  assert.match(html, /class="build-status-mark" data-status="active"/, "active setup phase mark is animated");
   assert.ok(html.includes("Generate service contracts and code"));
   assert.ok(html.includes("Highbay is preparing working copies and build agents automatically."));
 
@@ -15726,7 +15726,8 @@ test("build preparation steps stream live progress across initial and successor 
   }));
   assert.ok(pausedHtml.includes("Build paused") && !pausedHtml.includes("preparing working copies and build agents automatically"),
     "paused preparing build shows the pause in the heading without auto-start wording");
-  assert.equal(pausedHtml.includes('data-animated="true"'), false, "paused preparing build stays motionless");
+  assert.doesNotMatch(pausedHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
+    "paused preparing build stays motionless");
 
   const stoppedHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Build setup stopped",
@@ -15744,7 +15745,8 @@ test("build preparation steps stream live progress across initial and successor 
   assert.ok(stoppedHtml.includes("Setup stopped") && stoppedHtml.includes("git error") && stoppedHtml.includes("Retry setup") &&
     !stoppedHtml.includes("preparing working copies and build agents automatically"),
     "stopped setup keeps its reason and retry without claiming preparation is ongoing");
-  assert.equal(stoppedHtml.includes('data-animated="true"'), false, "stopped setup stays motionless");
+  assert.doesNotMatch(stoppedHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
+    "stopped setup stays motionless");
 });
 
 test("live progress cards, Chorus delivery tracking, and the Project channel shortcut", async (t) => {
@@ -16059,7 +16061,8 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
     const activeReceipt = receiptMarkup(role);
     assert.ok(activeReceipt.includes(`Read by ${name}`));
     assert.ok(activeReceipt.includes("Terminal active"));
-    assert.doesNotMatch(activeReceipt, /data-animated|Working|reply in progress/);
+    assert.match(activeReceipt, /class="delivery-status" data-phase="read"/);
+    assert.doesNotMatch(activeReceipt, /Working|reply in progress/);
     const waitingReceipt = receiptMarkup({ ...role, state: "waiting", agent_state: { type: "idle", value: { session: "waiting" } }, });
     assert.ok(waitingReceipt.includes(`Read by ${name}</strong>`));
     assert.doesNotMatch(waitingReceipt, /Terminal active/);
@@ -16196,7 +16199,8 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
     "Reading a reply must not repeat the Architect's previous work in the delivery receipt");
   const architectTerminalReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: readWhileActive }));
   assert.match(architectTerminalReceipt, /Read by Architect · Terminal active/);
-  assert.doesNotMatch(architectTerminalReceipt, /data-animated|Project work in progress/);
+  assert.match(architectTerminalReceipt, /class="delivery-status" data-phase="read"/);
+  assert.doesNotMatch(architectTerminalReceipt, /Project work in progress/);
   const unreadReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: unread }));
   assert.match(unreadReceipt, /2 messages sent · Waiting to be read/);
   assert.doesNotMatch(unreadReceipt, /Busy|Delivering|Modeling refund approval flow/);
@@ -24727,7 +24731,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     "Build detail pane suppresses progress scoped outside the active build target");
   assert.equal(staleBuildHtml.includes("Running go"), false,
     "Build detail pane suppresses observed-only terminal activity for an unassigned Builder");
-  assert.equal(staleBuildHtml.includes('data-animated="true"'), false,
+  assert.doesNotMatch(staleBuildHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
     "Build stage rows suppress pulsing indicators for out-of-scope or unassigned workers");
 
   const validMemberHtml = renderToStaticMarkup(React.createElement(BuildView, {
@@ -24949,7 +24953,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onNavigate: () => {},
     availability: "available",
   }));
-  assert.equal(offlineHtml.includes('data-animated="true"'), false,
+  assert.doesNotMatch(offlineHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
     "offline BuildView disables pulsing pipeline animation");
 });
 
@@ -25705,7 +25709,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
         label: work.testerStatus?.label,
         summary: window.document.getElementById("build-tab-description-tests")?.textContent ?? "",
         status: testsTab.getAttribute("data-status") ?? "",
-        animated: testsTab.querySelector(".build-status-mark")?.getAttribute("data-animated") === "true",
+        animated: testsTab.querySelector('.build-status-mark[data-status="active"]') !== null,
         selectedRow: panel?.getAttribute("data-build-row") ?? "",
         detail,
         showsNote: note !== undefined && detail.includes(note),
@@ -30034,15 +30038,14 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     onNavigate: () => {},
     availability: "available",
   };
-  assert.ok(
-    renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: false }))
-      .includes('data-status="active" data-animated="true"'),
+  assert.match(
+    renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: false })),
+    /class="build-status-mark" data-status="active"/,
     "Online BuildView animates active preparation mark",
   );
-  assert.equal(
-    renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: true }))
-      .includes('data-animated="true"'),
-    false,
+  assert.doesNotMatch(
+    renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: true })),
+    /class="build-status-mark" data-status="active"|data-current-mark="working"/,
     "Offline BuildView pauses preparation animation",
   );
   const settledWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
@@ -30062,7 +30065,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     testerRole: { ...managedBuilder, role: "test_writer", handle: "tester-1", service_key: undefined },
     offline: false,
   }));
-  assert.equal(settledWorkerHtml.includes('data-animated="true"'), false,
+  assert.doesNotMatch(settledWorkerHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
     "Checked service rows and accepted Tester rows never pulse");
   const activeWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
     ...prepBase,
@@ -30082,7 +30085,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.match(activeWorkerHtml, /id="build-tab-service:orders"[^>]*><span class="build-status-mark" data-status="pending"/,
     "an assigned service has a waiting mark before Highbay observes current work");
-  assert.equal(activeWorkerHtml.includes('data-animated="true"'), false,
+  assert.doesNotMatch(activeWorkerHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
     "the saved Build task stays neutral while the activity panel shows live work");
 
   const idleWaitingHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
@@ -30098,7 +30101,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     testerStatus: { state: "assigned", label: "Waiting for the test report", ready: false, active: false, attention: false },
     offline: false,
   }));
-  assert.equal(idleWaitingHtml.includes('data-animated="true"'), false,
+  assert.doesNotMatch(idleWaitingHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
     "BuildView stays motionless while waiting for workers");
   assert.ok(idleWaitingHtml.includes("Between steps"),
     "an observed turn pause is distinguishable from live work");
@@ -30113,7 +30116,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     testerRole: { ...attachedBuilder, role: "test_writer", handle: "tester-attached", service_key: undefined },
     offline: false,
   }));
-  assert.equal(attachedWorkerHtml.includes('data-animated="true"'), false,
+  assert.doesNotMatch(attachedWorkerHtml, /class="build-status-mark" data-status="active"|data-current-mark="working"/,
     "Attached external workers stay motionless on Build");
 
   const reportedTestsHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
@@ -30124,7 +30127,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     testerStatus: { state: "reported", label: "Checking submitted tests", ready: false, active: true, attention: false },
     offline: false,
   }));
-  assert.ok(reportedTestsHtml.includes('data-status="active" data-animated="true"'),
+  assert.match(reportedTestsHtml, /class="build-status-mark" data-status="active"/,
     "Server-owned submitted-test checking pulses Acceptance tests mark");
 
   assert.equal(
