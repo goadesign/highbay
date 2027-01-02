@@ -184,6 +184,11 @@
   overscroll-behavior: contain;
 }
 
+.activity-panel-details > .discarded-notice {
+  margin-inline: var(--s3);
+  max-inline-size: calc(100% - 2 * var(--s3));
+}
+
 .activity-panel-overflow {
   display: flex;
   flex: none;
@@ -358,6 +363,8 @@
 
 .activity-panel-composer { margin-block-start: 8px; }
 
+.activity-panel-composer > .discarded-notice { margin-block-start: 8px; }
+
 .activity-panel-composer > p:first-child {
   margin: 0 0 4px;
   color: var(--muted);
@@ -443,10 +450,11 @@
 }
 
 @container agents-panel (max-width: 600px) {
-  .activity-panel-question .activity-panel-reply-row {
+  .activity-panel-reply-row {
+    align-items: center;
     flex-wrap: wrap;
     justify-content: flex-end;
   }
 
-  .activity-panel-question .activity-panel-reply-row > .ui-textarea { flex-basis: 100%; }
+  .activity-panel-reply-row > .ui-textarea { flex-basis: 100%; }
 }

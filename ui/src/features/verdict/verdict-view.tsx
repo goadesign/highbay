@@ -446,7 +446,7 @@ export function VerdictView({
         <StageLead>
           <section className="verification-progress-card surface-card" aria-label="Current check">
             <span className="highbay-visually-hidden" role="status">{checklist.currentLabel}</span>
-            <ProgressChecklist steps={checklist.steps} animate={!offline} />
+            <ProgressChecklist steps={checklist.steps} currentMark={offline ? "held" : "working"} />
           </section>
           {earlier === undefined ? null : (
             <section className="verification-record" aria-label="Previous run">

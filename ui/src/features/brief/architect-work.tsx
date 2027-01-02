@@ -1,6 +1,7 @@
 // The request and design overviews show Architect work for their own change.
 import React from "react";
 import { agentReportHeading, agentReportLabel, agentReportStep, agentReportStepLine } from "../../domain/activity";
+import { agentChecklistMark } from "../../domain/roles";
 import type { CurrentAgentActivity } from "../../types";
 import { Button, ProgressChecklist, RoleAvatar } from "../../ui";
 import type { GuideStageWork } from "../../workspace-stage-activity";
@@ -13,7 +14,6 @@ export function ArchitectWork({ work, showChecklist = false, onMessage, onTermin
   onMessage?: { disabled: boolean; open: () => void };
   onTerminal?: { open: boolean; disabled: boolean; toggle: (trigger: HTMLButtonElement) => void };
 }) {
-  const working = work.role.agent_state.type === "working";
   const steps = work.state.type === "reported" ? work.state.value.last_report.steps : work.state.value.steps;
   return (
     <section className="architect-work" aria-label="Architect activity">
@@ -26,7 +26,8 @@ export function ArchitectWork({ work, showChecklist = false, onMessage, onTermin
       </div>
       <p>{architectStep(work, showChecklist)}</p>
       {showChecklist ? (
-        <ProgressChecklist steps={steps} milestones={work.role.milestones} label="Architect checklist" animate={working} />
+        <ProgressChecklist steps={steps} milestones={work.role.milestones} label="Architect checklist"
+          currentMark={agentChecklistMark(work.role.agent_state)} />
       ) : null}
       {onTerminal === undefined ? null : (
         <div className="workspace-actions">
