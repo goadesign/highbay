@@ -26,13 +26,8 @@ func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (
 
 // decodeCardFile reads the on-disk shape before projecting a workflow record.
 func decodeCardFile(label string, data []byte) (cardFile, error) {
-	return decodeCardReader(label, bytes.NewReader(data))
-}
-
-// decodeCardReader also serves conversion, which streams from the previous-format file.
-func decodeCardReader(label string, input io.Reader) (cardFile, error) {
 	var f cardFile
-	dec := json.NewDecoder(input)
+	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&f); err != nil {
 		return cardFile{}, fmt.Errorf("decode change card %q: %w", label, err)
 	}
@@ -55,22 +50,8 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	if hex.EncodeToString(sum[:])+".json" != fileName {
 		return storedChangeCard{}, fmt.Errorf("change card file for %q does not hold that card", label)
 	}
-	if err := validateEvaluationFields(f.SystemEval, f.Evaluation, f.BaselineEval, f.BaselineEvaluation); err != nil {
+	if err := validateEvaluationReferences(f.Evaluation, f.BaselineEvaluation); err != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q: %w", label, err)
-	}
-	currentEvaluation := evaluationBinding{ref: f.Evaluation}
-	// A recorded review pass was admitted against the proposal's scope.
-	// Older records without a pass use the saved evaluation's eligibility.
-	if (f.SystemEval != nil || f.Evaluation != nil) &&
-		f.SkepticPass.DraftSeq == 0 && !currentEvaluation.reviewable(f.SystemEval) {
-		if f.SkepticStatus == skepticStatusPending || f.SkepticStatus == skepticStatusRunning {
-			f.SkepticStatus = skepticStatusDidNotRun
-		}
-		f.RevisionTargets = maps.Clone(f.RevisionTargets)
-		delete(f.RevisionTargets, f.Card.RequestRevision)
-		if len(f.RevisionTargets) == 0 {
-			f.RevisionTargets = nil
-		}
 	}
 	if err := validateRevisionMetadata(f.Architecture, f.ArchitectureDigest, f.DesignCommit, f.MadeFrom, f.Evaluation); err != nil {
 		return storedChangeCard{}, fmt.Errorf("change card %q metadata: %w", label, err)
@@ -111,12 +92,10 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		stories:                  stories,
 		architecture:             f.Architecture,
 		architectureDigest:       f.ArchitectureDigest,
-		systemEval:               f.SystemEval,
-		evaluation:               currentEvaluation,
+		evaluation:               evaluationBinding{ref: f.Evaluation},
 		madeFrom:                 f.MadeFrom,
 		baselineCommit:           f.BaselineCommit,
 		baselineDesignCommit:     f.BaselineDesignCommit,
-		baselineEval:             f.BaselineEval,
 		baselineEvaluation:       evaluationBinding{ref: f.BaselineEvaluation},
 		architectureReview:       f.ArchitectureReview,
 		skepticStatus:            f.SkepticStatus,
@@ -159,21 +138,8 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	if f.Proposed.Card == nil || f.Proposed.Card.ChangeID != card.ChangeID {
 		return storedChangeCard{}, fmt.Errorf("change card %q has a proposed revision of another change", label)
 	}
-	if err := validateEvaluationFields(
-		f.Proposed.SystemEval, f.Proposed.Evaluation, f.Proposed.BaselineEval, f.Proposed.BaselineEvaluation,
-	); err != nil {
+	if err := validateEvaluationReferences(f.Proposed.Evaluation, f.Proposed.BaselineEvaluation); err != nil {
 		return storedChangeCard{}, fmt.Errorf("proposed revision of change card %q: %w", label, err)
-	}
-	proposedEvaluation := evaluationBinding{ref: f.Proposed.Evaluation}
-	if (f.Proposed.SystemEval != nil || f.Proposed.Evaluation != nil) && f.Proposed.SkepticPass.DraftSeq == 0 &&
-		!proposedEvaluation.reviewable(f.Proposed.SystemEval) {
-		if f.Proposed.SkepticStatus == skepticStatusPending || f.Proposed.SkepticStatus == skepticStatusRunning {
-			f.Proposed.SkepticStatus = skepticStatusDidNotRun
-		}
-		delete(record.revisionTargets, f.Proposed.Card.RequestRevision)
-		if len(record.revisionTargets) == 0 {
-			record.revisionTargets = nil
-		}
 	}
 	if err := validateRevisionMetadata(
 		f.Proposed.Architecture, f.Proposed.ArchitectureDigest, f.Proposed.DesignCommit, f.Proposed.MadeFrom, f.Proposed.Evaluation,
@@ -186,12 +152,12 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 	// The writer omits a shared baseline. Verify the proposal's provenance
 	// before using the revision in force's saved evaluation.
 	baselineCommit := f.Proposed.BaselineCommit
-	baselineSource, baselineEval := f.Proposed.BaselineDesignCommit, f.Proposed.BaselineEval
+	baselineSource := f.Proposed.BaselineDesignCommit
 	baselineReference := f.Proposed.BaselineEvaluation
 	if baselineCommit == "" && record.baselineCommit != "" &&
 		baselineCommitMatchesDraft(record.baselineCommit, f.Proposed.MadeFrom) {
 		baselineCommit = record.baselineCommit
-		baselineSource, baselineEval = record.baselineDesignCommit, record.baselineEval
+		baselineSource = record.baselineDesignCommit
 		baselineReference = f.BaselineEvaluation
 	}
 	if err := f.Proposed.ArchitectureReview.validate(baselineCommit, f.Proposed.Card.Status); err != nil {
@@ -218,12 +184,10 @@ func cardFromFile(label, fileName string, requireExactID bool, f cardFile) (stor
 		stories:              proposalStories,
 		architecture:         f.Proposed.Architecture,
 		architectureDigest:   f.Proposed.ArchitectureDigest,
-		systemEval:           f.Proposed.SystemEval,
-		evaluation:           proposedEvaluation,
+		evaluation:           evaluationBinding{ref: f.Proposed.Evaluation},
 		madeFrom:             f.Proposed.MadeFrom,
 		baselineCommit:       baselineCommit,
 		baselineDesignCommit: baselineSource,
-		baselineEval:         baselineEval,
 		baselineEvaluation:   evaluationBinding{ref: baselineReference},
 		architectureReview:   f.Proposed.ArchitectureReview,
 		skepticStatus:        f.Proposed.SkepticStatus,

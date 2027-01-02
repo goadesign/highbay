@@ -11,6 +11,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/testchange"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -77,6 +78,10 @@ func TestRevisionMetadataStrictDecode(t *testing.T) {
 		{name: "missing architecture", want: "must be present together", change: func(v map[string]any) { delete(v, "architecture") }},
 		{name: "missing design commit", want: "must be present together", change: func(v map[string]any) { delete(v, "design_commit") }},
 		{name: "missing provenance", want: "must be present together", change: func(v map[string]any) { delete(v, "made_from") }},
+		{name: "missing evaluation", want: "does not name its evaluation", change: func(v map[string]any) { delete(v, "evaluation") }},
+		{name: "two architectures", want: "either in full or in its design evaluation", change: func(v map[string]any) {
+			v["architecture_digest"] = strings.Repeat("a", 64)
+		}},
 		{name: "invalid digest", want: "invalid design digest", change: func(v map[string]any) {
 			v["architecture"].(map[string]any)["design_digest"] = "not-a-digest"
 		}},
@@ -210,6 +215,7 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			mustPropose(t, cp, guide, "chg", "Keep refunds bounded", refundAnalysis("Keep refunds bounded"))
 			record := loadMetadataRecord(t, cp, "chg")
 			setMetadataFixture(t, cp, &record, "a")
+			setAgreeableDesign(t, cp, &record, "refund")
 			saveMetadataRecord(t, cp, record)
 			if confirmed {
 				_, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
@@ -268,8 +274,10 @@ func TestRevisionMetadataSurvivesMechanicalTransitions(t *testing.T) {
 			_, err = cp.saveRevision(t.Context(), trace.SpanFromContext(t.Context()),
 				Principal{ID: "alice@example.com", Kind: CallerGuide}, payload, next, snapshot, prepared, preparedDesignCommit{}, nil)
 			require.NoError(t, err)
+			makeAgreeable(t, cp, "chg", "exchange")
+			waiting := loadMetadataRecord(t, cp, "chg").proposed.card
 			_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
-				ChangeID: "chg", RequestRevision: next.card.RequestRevision, Examples: next.card.Examples,
+				ChangeID: "chg", RequestRevision: waiting.RequestRevision, Examples: waiting.Examples,
 				Answers: map[string]string{},
 			})
 			require.NoError(t, err)
@@ -365,10 +373,21 @@ func metadataFixture(t *testing.T, cp *ControlPlane, mark string) (*savedArchite
 		&madeFromSnapshot{Start: madeFromStart{Write: 1}, Entries: map[string][]madeFromVersion{}}
 }
 
+// evaluationFixture is the evaluation of a design without flows, for tests
+// that save a design and don't look at what its evaluation says. Its system
+// name differs from the fixtures' architecture, so that the saved file keeps
+// that architecture in full and tests can read it back.
+func evaluationFixture() *designeval.SystemEvaluation {
+	return &designeval.SystemEvaluation{
+		Result: designeval.Result{SystemName: "Evaluated design"}, Outcome: designeval.OutcomeSucceeded,
+	}
+}
+
 // setMetadataFixture binds a separately recorded design to the fixture's revision.
 func setMetadataFixture(t *testing.T, cp *ControlPlane, record *storedChangeCard, mark string) {
 	t.Helper()
 	record.architecture, record.designCommit, record.madeFrom = metadataFixture(t, cp, mark)
+	record.systemEval, record.evaluation = evaluationFixture(), evaluationBinding{}
 	revision, err := computeCanonicalRevisionWithDeps(record.card, record.owner, record.designCommit, record.designDeps)
 	require.NoError(t, err)
 	record.card.RequestRevision = revision
@@ -411,6 +430,6 @@ func nextMetadataRevision(t *testing.T, cp *ControlPlane, record storedChangeCar
 	card.RequestRevision = revision
 	return storedRevision{
 		card: &card, designCommit: commit, stories: record.stories,
-		architecture: architecture, madeFrom: madeFrom,
+		architecture: architecture, systemEval: evaluationFixture(), madeFrom: madeFrom,
 	}
 }

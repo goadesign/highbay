@@ -183,6 +183,7 @@ func TestEachRequestDesignsUnderItsOwnStartUntilAChangeLands(t *testing.T) {
 	stored := storedChangeCard{
 		card: card, owner: team.Owner, designCommit: source,
 		architecture: &savedArchitecture{DesignDigest: designeval.SnapshotDigest(files)},
+		systemEval:   evaluationFixture(),
 		madeFrom:     fixtureStoryProvenance(t, cp),
 	}
 	cp.mu.Lock()

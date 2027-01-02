@@ -14,6 +14,7 @@ import {
   serviceCheckStep, shortCommit, continueError, type AdoptionService, type AdoptionStrategy, type BoundaryChoice,
   type BriefProgress, type SavedBriefProgress, type StartState,
 } from "./domain/adoption";
+import type { WorkspaceAddress } from "./domain/journey";
 import { designStartNotice } from "./domain/start-notice";
 import { migrationHoldsComposer } from "./domain/migration";
 import { checkoutOwnerStep, checkRecoveryOffered } from "./domain/checkout-recovery";
@@ -214,6 +215,15 @@ function planDeliveryAnnouncement(
     case undefined:
       return created ? "Request saved." : undefined;
   }
+}
+
+// openRequestForm opens Work with the cursor in the form for a new request.
+export function openRequestForm(onNavigate: (address: WorkspaceAddress) => void) {
+  onNavigate({ kind: "project" });
+  window.requestAnimationFrame(() => {
+    const field = document.querySelector("textarea[name=brief]");
+    if (field instanceof HTMLTextAreaElement) field.focus();
+  });
 }
 
 export function createBriefController(host: BriefControllerHost) {

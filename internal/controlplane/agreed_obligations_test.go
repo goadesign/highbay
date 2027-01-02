@@ -479,11 +479,11 @@ func assertProposalGateRefuses(
 	assert.Contains(t, err.Error(), "Needs you")
 }
 
-// acceptAllObligations settles every acceptance-example and preserved-
-// behavior review on changeID's waiting proposal: it accepts each review,
-// applies the queued responses with the proposal's own example table and
-// preserved behaviors unchanged, and repeats until no review remains. It
-// returns the change as last reported.
+// acceptAllObligations settles the review of every removed question, changed
+// acceptance example and changed preserved behavior on changeID's waiting
+// proposal: it accepts each review, applies the queued responses with the
+// proposal's own example table and preserved behaviors unchanged, and repeats
+// until no review remains. It returns the change as last reported.
 func acceptAllObligations(
 	t *testing.T, cp *ControlPlane, ctx context.Context, changeID string,
 ) *genhighbay.ChangeCard {
@@ -495,6 +495,16 @@ func acceptAllObligations(
 			return current
 		}
 		var submissions []*genhighbay.DecisionSubmission
+		for _, review := range proposal.EarlierAnswerReviews {
+			if review.Change != "removed" {
+				continue
+			}
+			submissions = append(submissions, &genhighbay.DecisionSubmission{
+				DecisionKey: review.Previous.QuestionID,
+				Answer: genhighbay.NewDecisionChoiceResolveRemoval(
+					&genhighbay.DecisionChoiceBranchResolveRemoval{Action: "remove"}),
+			})
+		}
 		for _, review := range proposal.EarlierExampleReviews {
 			submissions = append(submissions, &genhighbay.DecisionSubmission{
 				DecisionKey: review.Previous.ExampleID,
@@ -531,7 +541,7 @@ func acceptAllObligations(
 		updateID := work.UpdateID
 		_, err = cp.ReviseChange(ctx, &genhighbay.ReviseChangePayload{
 			ChangeID: changeID, RequestRevision: work.RequestRevision, Prompt: proposal.Prompt,
-			RevisionNote:   "Apply the accepted example and preserved-behavior changes.",
+			RevisionNote:   "Apply the accepted question, example and preserved-behavior changes.",
 			DesignUpdateID: &updateID,
 			Analysis: &genhighbay.CP1RevisionAnalysis{
 				Summary: proposal.Summary, QuestionEdits: []*genhighbay.AmbiguityEdit{},
@@ -541,7 +551,7 @@ func acceptAllObligations(
 		})
 		require.NoError(t, err)
 	}
-	t.Fatal("example and preserved-behavior reviews did not settle")
+	t.Fatal("question, example and preserved-behavior reviews did not settle")
 	return nil
 }
 

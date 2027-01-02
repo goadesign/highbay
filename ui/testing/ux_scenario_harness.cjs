@@ -3045,8 +3045,8 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
   }, tab.sessionId);
   await tab.dt.send("Runtime.releaseObject", { objectId }, tab.sessionId);
   const name = accessibleLink?.name?.value;
-  if (!trayCopy.title || accessibleLink?.role?.value !== "link" || name !== `Review ${trayCopy.title} · ${trayDetail}`) {
-    throw new Error(`verify-repair-recovery: Needs you link must announce Validate, the request, and the passed result, got ${JSON.stringify(name)}`);
+  if (!teamCopy.title || accessibleLink?.role?.value !== "link" || name !== `Review result for ${teamCopy.title} · Ready to merge`) {
+    throw new Error(`verify-repair-recovery: the Team link must name the action, request, and passed result, got ${JSON.stringify(name)}`);
   }
 
   const activeThemes = captureDir ? themes : [themes[0]];

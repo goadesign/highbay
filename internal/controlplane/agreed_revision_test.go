@@ -44,8 +44,8 @@ var (
 // revises a confirmed and approved change and checks that the agreed
 // revision is still read, previewed (its revision check passes and preview
 // checks the saved architecture), verified and approved at its revision
-// while the proposal waits, with its answers, confirmation, approval, Story
-// and source untouched on disk. After the user adopts the proposal, the open
+// while the proposal waits, with its confirmation, approval, Story and source
+// untouched on disk. After the user adopts the proposal, the open
 // build keeps its own revision: its Builder still previews, verifies and
 // starts it, and the page shows the run at that revision. Once the build holds
 // the newer revision, the earlier candidate and approval are refused.
@@ -55,11 +55,11 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	target := &pageTarget{artifacts: spec.Artifacts}
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{Verification: verificationConfig(t), ResolvePromotionTarget: target.resolve}))
 	proposed := saveProposedCardFixture(t, cp, agreedOwner, "chg", "Refunds up to $50 are instant.",
-		refundAnalysis("Refunds up to $50 are instant.", refundTaxQuestion()))
+		refundAnalysis("Refunds up to $50 are instant."))
 	proposed = attachBuildSnapshot(t, cp, "chg")
 	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: proposed.RequestRevision,
-		Answers: map[string]string{"chg-ambiguity-01": "with_tax"}, Examples: proposed.Examples,
+		Answers: map[string]string{}, Examples: proposed.Examples,
 	})
 	require.NoError(t, err)
 	saveStoredBuildFixture(t, cp, agreed)
@@ -75,7 +75,6 @@ func TestARevisionOfAnAgreedChangeWaitsAndTheAgreedRevisionStaysInForce(t *testi
 	revised := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.")
 	assert.Equal(t, StatusConfirmed, revised.Status, "the agreed revision stays in force")
 	assert.Equal(t, agreed.RequestRevision, revised.RequestRevision)
-	assert.Equal(t, agreed.Answers, revised.Answers)
 	require.NotNil(t, revised.ConfirmedBy)
 	require.NotNil(t, revised.Approval, "the agreed revision keeps its approval")
 	require.NotNil(t, revised.ProposedRevision)
@@ -244,10 +243,35 @@ func TestOpenSavedDesignReportsWhichReadToRetry(t *testing.T) {
 	assert.Equal(t, revision, detail.Card.ProposedRevision.RequestRevision)
 }
 
+// TestAdoptingNeedsEveryAnswer adopts a proposal that asks a question. A
+// missing answer refuses the adoption and changes nothing; the answered
+// proposal is the revision in force and keeps its answer.
+func TestAdoptingNeedsEveryAnswer(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	agreed := mustPropose(t, cp, agreedGuide, "chg", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: "chg", RequestRevision: agreed.RequestRevision, Answers: map[string]string{}, Examples: agreed.Examples,
+	})
+	require.NoError(t, err)
+	proposal := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
+	require.Len(t, proposal.Ambiguities, 1)
+
+	saved := savedFile(t, cp, "chg")
+	_, err = cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: "chg", RequestRevision: proposal.RequestRevision, Answers: map[string]string{}, Examples: proposal.Examples,
+	})
+	assertServiceError(t, err, "unprocessable")
+	assert.Equal(t, saved, savedFile(t, cp, "chg"), "an adoption missing an answer changed the file")
+
+	adopted := adoptProposal(t, cp, "chg", proposal)
+	assert.Equal(t, map[string]string{proposal.Ambiguities[0].ID: "with_tax"}, adopted.Answers)
+}
+
 // TestAdoptingMakesTheProposalTheRevisionInForce adopts a proposal of an
-// approved change: the proposal, answered and confirmed by the user, is the
-// revision in force under a new request_revision, the slot is empty, and no
-// approval carries over. A missing answer refuses the adoption.
+// approved change: the proposal, confirmed by the user, is the revision in
+// force under a new request_revision, the slot is empty, and no approval
+// carries over.
 func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, buildFixtureOptions(t, Options{Verification: verificationConfig(t)}))
@@ -259,19 +283,11 @@ func TestAdoptingMakesTheProposalTheRevisionInForce(t *testing.T) {
 	agreed := mustGetChange(t, cp, agreedUser, "chg")
 	proposal := proposeRevision(t, cp, "chg", agreed.RequestRevision, "Refunds up to $60 are instant.").ProposedRevision
 
-	saved := savedFile(t, cp, "chg")
-	_, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
-		ChangeID: "chg", RequestRevision: proposal.RequestRevision, Answers: map[string]string{}, Examples: proposal.Examples,
-	})
-	assertServiceError(t, err, "unprocessable")
-	assert.Equal(t, saved, savedFile(t, cp, "chg"), "an adoption missing an answer changed the file")
-
 	adopted := adoptProposal(t, cp, "chg", proposal)
 	assert.Equal(t, StatusConfirmed, adopted.Status)
 	assert.Equal(t, "Refunds up to $60 are instant.", adopted.Summary)
 	require.NotNil(t, adopted.ConfirmedBy)
 	assert.Equal(t, agreedOwner, *adopted.ConfirmedBy, "the user's session confirmed it")
-	assert.Equal(t, map[string]string{"chg-ambiguity-01": "with_tax"}, adopted.Answers)
 	assert.NotEqual(t, agreed.RequestRevision, adopted.RequestRevision)
 	assert.NotEqual(t, proposal.RequestRevision, adopted.RequestRevision, "confirming mints the confirmed revision")
 	assert.Nil(t, adopted.Approval)
@@ -487,7 +503,7 @@ func TestACardFileWithAProposalIsCheckedOnLoad(t *testing.T) {
 			raw, err := json.Marshal(file)
 			require.NoError(t, err)
 			require.NoError(t, os.WriteFile(cp.cards.path("chg"), raw, 0o600))
-			_, err = cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			_, _, err = cp.cards.loadWorkflow("chg")
 			assert.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -507,6 +523,7 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	cp := newControlPlane(t, Options{WorkspaceDir: ws})
 	agreedOp := seedStoryRefreshForTest(t, cp, agreedOwner, storyRefreshStateSucceeded, sampleAdoptedStories(), "")
 	proposeWithStory(t, cp, agreedGuide, "chg", agreedOp)
+	makeAgreeable(t, cp, "chg", "instant-refund")
 	proposed := mustGetChange(t, cp, agreedUser, "chg")
 	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg", RequestRevision: proposed.RequestRevision, Answers: map[string]string{}, Examples: proposed.Examples,
@@ -545,10 +562,11 @@ func TestAProposalKeepsItsOwnStoryAndDesignSource(t *testing.T) {
 	altered, err := json.Marshal(file)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), altered, 0o600))
-	_, err = cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
+	_, _, err = cp.cards.loadWorkflow("chg")
 	assert.ErrorContains(t, err, "does not match its request_revision", "a proposal whose design source was altered is refused")
 	require.NoError(t, os.WriteFile(cp.cards.path("chg"), []byte(valid), 0o600))
 
+	makeAgreeable(t, cp, "chg", "exchange")
 	adopted := adoptProposal(t, cp, "chg", second.ProposedRevision)
 	assert.Equal(t, flowKeys(storySummaryItems(pageStories())), flowKeys(adopted.Stories), "the adopted revision has the proposal's Story")
 	stored = loadChange(t, cp, "chg")
@@ -672,7 +690,7 @@ func TestAProposalThatIsNotAwaitingConfirmationIsRefusedOnLoad(t *testing.T) {
 			proposal.RequestRevision = rev
 			record.proposed = &storedRevision{card: &proposal, designCommit: record.proposed.designCommit, stories: record.proposed.stories}
 			require.NoError(t, cp.cards.save(record))
-			_, err = cp.GetChange(agreedUser, &genhighbay.GetChangePayload{ChangeID: "chg"})
+			_, _, err = cp.cards.loadWorkflow("chg")
 			assert.ErrorContains(t, err, "not awaiting confirmation")
 		})
 	}
@@ -699,7 +717,10 @@ func TestAWaitingProposalsDesignFilesBlockInitialization(t *testing.T) {
 	architecture, source, madeFrom := metadataFixture(t, cp, "b")
 	proposed.RequestRevision, err = computeCanonicalRevision(&proposed, stored.owner, source)
 	require.NoError(t, err)
-	stored.proposed = &storedRevision{card: &proposed, designCommit: source, architecture: architecture, madeFrom: madeFrom}
+	stored.proposed = &storedRevision{
+		card: &proposed, designCommit: source, architecture: architecture,
+		systemEval: evaluationFixture(), madeFrom: madeFrom,
+	}
 	saveMetadataRecord(t, cp, stored)
 	require.Empty(t, stored.designCommit)
 	require.NotEmpty(t, stored.proposed.designCommit)
@@ -830,9 +851,10 @@ func agreeChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.Ch
 	return confirmed
 }
 
-// proposeRevision revises changeID as the guide, naming rev, with summary and
-// one open question, keeping the first example of the revision rev names and
-// the agreed preserved behaviors; it returns the change.
+// proposeRevision revises changeID as the guide, naming rev, with summary,
+// keeping the first example of the revision rev names and the agreed preserved
+// behaviors; it returns the change. A change without a design gets one open
+// question. A design's revision finishes another flow, so the owner can agree.
 func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary string) *genhighbay.ChangeCard {
 	t.Helper()
 	change := mustGetChange(t, cp, agreedGuide, changeID)
@@ -844,11 +866,16 @@ func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary stri
 	}
 	payload := revisionPayload(changeID, rev, summary, examples[0].ID)
 	payload.Analysis.PreservedBehaviors = change.PreservedBehaviors
-	if len(questions) == 0 {
+	hasDesign := loadMetadataRecord(t, cp, changeID).latest().systemEval != nil
+	if len(questions) == 0 && !hasDesign {
 		payload.Analysis.QuestionEdits = append(payload.Analysis.QuestionEdits, addQuestionEdit(refundTaxQuestion()))
 	}
 	revised, err := testchange.OpenedDesignCard(cp.ReviseChange(agreedGuide, payload))
 	require.NoError(t, err)
+	if hasDesign {
+		makeAgreeable(t, cp, changeID, "refund-"+rev[:8])
+		revised = mustGetChange(t, cp, agreedGuide, changeID)
+	}
 	return revised
 }
 
@@ -871,9 +898,24 @@ func revisionPayload(changeID, rev, summary, kept string) *genhighbay.ReviseChan
 	}
 }
 
-// adoptProposal accepts the earlier examples and preserved behaviors the
-// proposal changes, then confirms it with each saved answer. It chooses the
-// first option for questions that do not have a saved answer.
+// agreeToExample agrees to a later revision of card that changes what its
+// first example expects. It returns the change with that revision in force.
+func agreeToExample(t *testing.T, cp *ControlPlane, card *genhighbay.ChangeCard, outcome string) *genhighbay.ChangeCard {
+	t.Helper()
+	payload := revisionPayload(card.ChangeID, card.RequestRevision, card.Summary, card.Examples[0].ID)
+	payload.Analysis.Examples[0].ExpectedOutcome = outcome
+	payload.Analysis.PreservedBehaviors = card.PreservedBehaviors
+	_, err := cp.ReviseChange(agreedGuide, payload)
+	require.NoError(t, err)
+	makeAgreeable(t, cp, card.ChangeID, "refund-"+card.RequestRevision[:8])
+	adopted := adoptProposal(t, cp, card.ChangeID, mustGetChange(t, cp, agreedUser, card.ChangeID).ProposedRevision)
+	require.NotEqual(t, card.RequestRevision, adopted.RequestRevision)
+	return adopted
+}
+
+// adoptProposal accepts the earlier answers, examples and preserved behaviors
+// the proposal drops or changes, then confirms it with each saved answer. It
+// chooses the first option for questions that do not have a saved answer.
 func adoptProposal(t *testing.T, cp *ControlPlane, changeID string, proposal *genhighbay.ProposedRevision) *genhighbay.ChangeCard {
 	t.Helper()
 	current := acceptAllObligations(t, cp, agreedUser, changeID).ProposedRevision

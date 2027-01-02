@@ -109,6 +109,7 @@ func TestRemakeRestoresExactRevisionHistory(t *testing.T) {
 	record := loadMetadataRecord(t, f.cp, "saved")
 	record.designCommit = source
 	record.architecture = selected.architecture
+	record.systemEval = evaluationFixture()
 	record.madeFrom = selected.madeFrom
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, source)
 	require.NoError(t, err)

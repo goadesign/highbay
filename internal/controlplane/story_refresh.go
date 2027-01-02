@@ -285,9 +285,11 @@ func (c *ControlPlane) refreshStory(
 	var showDropNote bool
 	var order []draftDesignRevision
 	if target == nil {
-		showDropNote, err = c.draftDropNote(madeFrom.Start)
+		// The order names an unreadable request and its recovery, so it is
+		// read before the note, which needs the same requests.
+		order, err = c.draftRevisionOrder(ctx, principal.ID, madeFrom)
 		if err == nil {
-			order, err = c.draftRevisionOrder(ctx, principal.ID, madeFrom)
+			showDropNote, err = c.draftDropNote(madeFrom.Start)
 		}
 	} else {
 		order, err = c.assignedStoryOrder(ctx, key, assignedSource)

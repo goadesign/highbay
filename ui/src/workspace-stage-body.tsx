@@ -54,7 +54,8 @@ import { changeRevisionKey, isProposalOverview, type DesignPosition, type Verdic
 import { proposalWalkFlows } from "./domain/design-path";
 import { earlierRequestStates, unavailableEarlierRequests } from "./domain/earlier-requests";
 import type { StoredProposalAnswer, SubmittedAnswerDraft } from "./domain/proposal-answer-storage";
-import { subjectReadNotice, type designReloadNotice, type SubjectReadError } from "./domain/subject-read";
+import { subjectReadNotice, unreadDesignRequest, type designReloadNotice, type SubjectReadError } from "./domain/subject-read";
+import { openRequestForm } from "./workspace-brief-controller";
 import type { BuildAgreement, ChangeRevision, Operations, RoleAgentModel, StudioSnapshot, TestFindings, WorkspaceOverview } from "./types";
 import type { Outcome, Transport } from "./transport";
 import type { VerdictReplyRecovery } from "./workspace-verdict-actions";
@@ -314,7 +315,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         discardedRepairs={<WorkspaceDiscardedRepairs workspace={workspace} adoption={adoption} disabled={disabled} />}
         mergeChecks={mergeChecks}
         mergeCheckNotice={buildPress?.operation === "run_checks_again" ? pressNoticeText(buildPress, agreementRow) : undefined}
-        onRetry={onRefresh}
+        onRetry={onRefresh} onNewRequest={() => openRequestForm(onNavigate)}
       />
     );
   }
@@ -989,6 +990,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         ? unavailableEarlierRequests(subjectError.failure.basedOn, workspace) : undefined}
       onNavigate={onNavigate} onRetry={subjectError === null || disabled ? undefined : onRefresh}
       openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
-      onAsk={subjectNotice === null ? undefined : () => agents.askArchitect(subjectNotice.architectRequest)} />
+      onAsk={subjectError === null ? undefined : () => agents.askArchitect(unreadDesignRequest)}
+      onNewRequest={() => openRequestForm(onNavigate)} />
   );
 }

@@ -385,6 +385,12 @@ func (r storedChangeCard) latest() storedRevision {
 	return r.revisionInForce()
 }
 
+// withoutDesign reports that neither the revision in force nor a waiting
+// proposal has a saved design.
+func (r storedChangeCard) withoutDesign() bool {
+	return r.designCommit == "" && r.latest().designCommit == ""
+}
+
 // revisionInForce returns the complete saved revision without a waiting proposal.
 func (r storedChangeCard) revisionInForce() storedRevision {
 	return storedRevision{

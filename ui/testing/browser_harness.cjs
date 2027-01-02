@@ -812,15 +812,13 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       // window travels its top flush under the app bar through the CSS
       // scroll timeline on top (no scroll listener runs); resizing and
       // toggling the dock re-record the resting top through the pane's
-      // ResizeObserver. Its bottom stays flush above the surfaces below it.
+      // ResizeObserver. The rail reserves the sticky bar's height at every step.
       await setViewport(geometryTab, 1280, 820, false);
       const paneGeometry = () => evaluate(geometryTab, `(() => {
         const pane = document.querySelector(".dp")?.getBoundingClientRect();
         const tabs = document.querySelector(".overview-tabs")?.getBoundingClientRect();
-        const below = [...document.querySelectorAll('.workspace-team-bar, .ui-dock[data-state="open"]')]
-          .filter(surface => surface.getClientRects().length > 0 &&
-            getComputedStyle(surface).getPropertyValue("--dock-place").trim() !== "right");
-        const paneEnd = Math.min(innerHeight, ...below.map(surface => surface.getBoundingClientRect().top));
+        const bar = document.querySelector(".workspace-team-bar");
+        const paneEnd = innerHeight - (bar?.offsetHeight ?? 0);
         const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
         return { top: pane.top, bottom: pane.bottom, tabsBottom: tabs.bottom, topbarH, paneEnd };
       })()`);
@@ -831,7 +829,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
           throw new Error(name + ": " + label + " pane top " + g.top + " is not flush below the tabs (tabs bottom " + g.tabsBottom + ")");
         }
         if (Math.abs(g.bottom - g.paneEnd) > 2) {
-          throw new Error(name + ": " + label + " pane bottom " + g.bottom + " left a gap at " + g.paneEnd);
+          throw new Error(name + ": " + label + " pane bottom " + g.bottom + " should be " + g.paneEnd);
         }
       };
       const atScrolled = async (label) => {
@@ -840,7 +838,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
           throw new Error(name + ": " + label + " scrolled pane top " + g.top + " is not flush under the app bar " + g.topbarH);
         }
         if (Math.abs(g.bottom - g.paneEnd) > 2) {
-          throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " left a gap at " + g.paneEnd);
+          throw new Error(name + ": " + label + " scrolled pane bottom " + g.bottom + " should be " + g.paneEnd);
         }
       };
       await evaluate(geometryTab, "document.body.scrollTop = 0, true");

@@ -334,11 +334,13 @@ func briefMethods() {
 		})
 		Result(SubmittedBrief)
 		Error("not_found", ErrorResult, "The caller has no saved brief with this change identifier.")
+		Error("saved_state_unreadable", UnreadableSavedState, "The request's text, or its Change Card when the text is lost, could not be read.")
 		HTTP(func() {
 			GET("/changes/briefs/{change_id}")
 			Param("correction_details")
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
+			Response("saved_state_unreadable", StatusInternalServerError)
 		})
 	})
 	Method("send_brief_to_architect", func() {

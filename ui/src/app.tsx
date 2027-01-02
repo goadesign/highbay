@@ -30,7 +30,7 @@ import { replyUnconfirmed } from "./transport";
 import { createAdoptionController, workspaceAfterDiscard } from "./workspace-adoption-controller";
 import { createAgentSurfaces } from "./workspace-agent-surfaces";
 import { createSetAsideController } from "./workspace-set-aside-controller";
-import { createBriefController } from "./workspace-brief-controller";
+import { createBriefController, openRequestForm } from "./workspace-brief-controller";
 import { createProposalAgreement } from "./workspace-agreement-review";
 import { createProposalReplyChecks } from "./workspace-proposal-replies";
 import { admissionNotice, buildErrorNotice, designBuildRecovery, visibleAddition, type BuildAdmissionNotice, type BuildErrorNotice, type ProposalActionNotice } from "./workspace-build-admission";
@@ -376,6 +376,8 @@ function openWorkspace(
         announceProposalUpdate(selected, read.selected);
         if (read.selected !== undefined) { selected = read.selected; refreshedCard = read.selected.card !== undefined; }
         subjectError = read.subjectError;
+        // Unreadable saved state shows its notice even if the design was open.
+        if (subjectError?.failure?.kind === "unreadable") selected = null;
         if (read.followAddress !== undefined) {
           address = read.followAddress;
           if (refreshRequest?.controller === controller) refreshRequest.address = address;
@@ -770,13 +772,7 @@ function openWorkspace(
           onNavigate={navigate} onSupport={companion.openSupport}
           onActivity={agents.openActivity} onProjectChannel={agents.openChannelFrom} onModels={agents.openModels}
           onReference={() => { adoption.closeEvidence(); companion.state.referenceOpen = true; render(); }}
-          onNewChange={() => {
-            navigate({ kind: "project" });
-            window.requestAnimationFrame(() => {
-              const field = document.querySelector("textarea[name=brief]");
-              if (field instanceof HTMLTextAreaElement) field.focus();
-            });
-          }}
+          onNewChange={() => openRequestForm(navigate)}
         />
         {!showChangeHeader || stage === undefined ? null : (
           <ChangeHeader
@@ -911,7 +907,7 @@ function openWorkspace(
         <WorkspaceTeam surfaces={agentSurfaces} workspace={workspace} address={address}
           designRevision={stage === "Design" ? selected?.design?.revision.request_revision : undefined}
           changes={changes} serviceTitles={serviceTitles} disabled={disabled || disconnected || sessionState.buildChanged}
-          draftScope={draftScope} returnTo={stage ?? "Work"} onNavigate={navigate} onRefresh={() => void refresh()} />
+          draftScope={draftScope} returnTo={stage ?? "Work"} onNavigate={navigate} onRefresh={refresh} />
         <WorkspaceOverlays
           address={address}
           displayedChangeID={subject === undefined ? null : current}

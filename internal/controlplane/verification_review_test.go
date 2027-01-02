@@ -237,7 +237,7 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 	require.NoError(t, err)
 	requestFile := filepath.Join(f.cfg.RunsDir, f.req.RunID, "request.json")
 	require.NoError(t, os.WriteFile(requestFile, raw, 0o600))
-	changeReviewAgreement(t, f)
+	agreeToExample(t, f.cp, f.card, "Manager reviews the refund")
 	require.NoError(t, f.cp.Close())
 	f.cp = newControlPlane(t, Options{
 		CardsDir: f.cp.cards.dir, WorkspaceDir: f.cp.currentWorkspaceDir(),
@@ -716,16 +716,4 @@ func TestListTargetVerificationsKeepsCurrentVerdictWhenEarlierTargetIsDamaged(t 
 		TargetID: t2Run.TargetID,
 	})
 	assertRefusalSays(t, err, "unavailable", "Highbay could not read or start verification for this build.")
-}
-
-// changeReviewAgreement changes a real confirmed example while retaining identity.
-func changeReviewAgreement(t *testing.T, f reviewFixture) {
-	t.Helper()
-	example := *f.card.Examples[0]
-	example.ExpectedOutcome = "Manager reviews the refund"
-	_, err := f.cp.ConfirmIntent(asCaller("alice@example.com", CallerUser), &genhighbay.ConfirmIntentPayload{
-		ChangeID: f.card.ChangeID, RequestRevision: f.card.RequestRevision,
-		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{&example},
-	})
-	require.NoError(t, err)
 }

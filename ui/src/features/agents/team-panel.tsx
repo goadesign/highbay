@@ -62,7 +62,8 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
   const storageKey = draftKey(draftScope, "team-request");
   const [selection, setSelection] = useState(() => ({ storageKey, key: storedValue(storageKey) }));
   const selected = selection.storageKey === storageKey ? selection.key : storedValue(storageKey);
-  const ordered = orderTeamRequests(waiting);
+  const requests = orderTeamRequests(waiting);
+  const ordered = unreadable == null ? requests : [{ key: "unreadable", notice: unreadable }, ...requests];
   const count = waiting.length;
   const index = Math.max(0, ordered.findIndex((entry) => entry.key === selected));
   const entry = ordered[index];
@@ -73,30 +74,31 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
 
   const counts = [count > 0 ? `Needs you ${count}` : "", workingCount > 0 ? `${workingCount} working` : ""];
   const toggleLabel = counts.filter(Boolean).join(" · ") || "Team";
-  const onlyDesignQuestions = count > 0 && waiting.every((request) => request.shownOn === "design_question");
+  const onlyDesignQuestions = unreadable == null && count > 0 &&
+    waiting.every((request) => request.shownOn === "design_question");
   const restingAgent = onlyDesignQuestions ? undefined : resting;
   const restingDetail = onlyDesignQuestions
     ? `${count} Design ${count === 1 ? "question" : "questions"} on this page`
     : resting?.detail;
   const move = (offset: number) => {
-    const key = ordered[(index + offset + count) % count].key;
+    const key = ordered[(index + offset + ordered.length) % ordered.length].key;
     setSelection({ storageKey, key });
     saveStoredValue(storageKey, key);
   };
 
   return <footer className="workspace-team-bar" data-pane-open={paneOpen || undefined} aria-label="Workspace activity">
-    {!paneOpen && !onlyDesignQuestions && count > 1 ? (
-      <div className="workspace-team-bar-pager" role="group" aria-label="Waiting requests">
+    {!paneOpen && !onlyDesignQuestions && ordered.length > 1 ? (
+      <div className="workspace-team-bar-pager" role="group" aria-label={unreadable == null ? "Waiting requests" : "Workspace notices"}>
         <Button variant="ghost" aria-label="Previous request" onClick={() => move(-1)}>
           <span className="workspace-team-previous"><Icon name="chevron" /></span>
         </Button>
-        <span>{index + 1} of {count}</span>
+        <span>{index + 1} of {ordered.length}</span>
         <Button variant="ghost" aria-label="Next request" onClick={() => move(1)}><Icon name="chevron" /></Button>
       </div>
     ) : null}
     <div className="workspace-team-bar-notice">
-      {paneOpen ? null : entry === undefined || onlyDesignQuestions ? (
-        unreadable ?? <div className="workspace-team-bar-copy" aria-live="polite">
+      {paneOpen ? null : entry !== undefined && "notice" in entry ? entry.notice : entry === undefined || onlyDesignQuestions ? (
+        <div className="workspace-team-bar-copy" aria-live="polite">
           <TeamEntryTitle title={restingAgent?.title ?? "No agent is waiting"} agentState={restingAgent?.agentState} />
           {restingDetail === undefined ? null : <span className="workspace-team-bar-detail">{restingDetail}</span>}
         </div>

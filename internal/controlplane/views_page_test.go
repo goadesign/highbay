@@ -1304,28 +1304,45 @@ func TestViewsPageReportsUnreadableWorkspace(t *testing.T) {
 		"readable": first.ChangeID, "revision": first.RequestRevision, "unreadable": second.ChangeID,
 	}, `
 const page = await openPage(origin, { link: input.link });
-const count = () => page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1];
+const toggle = () => page.$('#highbay-team-toggle[data-has-requests]');
+const count = () => toggle()?.textContent.match(/Needs you (\d+)/)?.[1];
+const waiting = () => page.$$('#highbay-workspace-team-panel [data-tone="waiting"] li');
+const notice = "Could not read one request.";
 await until(() => count() === "2", "the bar did not show both proposals");
-page.$('#highbay-team-toggle[data-has-requests]').click();
-await until(() => page.$$('#highbay-workspace-team-panel [data-tone="waiting"] li').length === 2,
-  "the displayed requests disagreed with the bar");
+toggle().click();
+await until(() => waiting().length === 2, "the displayed requests disagreed with the bar");
 await control(origin, "act", { key: "damage-card" });
-await until(() => count() === "1" && page.$$('#highbay-workspace-team-panel [data-tone="waiting"] li').length === 1,
-  "the warning replaced readable requests");
-expect(page.text("#highbay-workspace-team-panel").includes("Cap refunds") &&
-  page.text("#highbay-workspace-team-panel").includes("Couldn’t read a request."),
-  "the workspace omitted a readable proposal or the warning");
-page.$('#highbay-workspace-team-panel a[href="/views?change=' + input.unreadable + '"]').click();
-const damaged = "Highbay couldn’t read the saved request “Record credits”.";
-await until(() => page.text("main h1") === damaged && page.text("main [role=alert]") === damaged,
-  "the damaged request did not open a recovery view that names and announces it");
-expect(page.$$("main button").some((button) => button.textContent === "Ask the Architect"), "no route to the Architect");
+await until(() => count() === "1" && waiting().length === 1 &&
+  page.text("#highbay-workspace-team-panel").includes(notice), "the warning replaced a readable request or lost its own notice");
+expect(waiting()[0].textContent.includes("Cap refunds"), "Team omitted the readable proposal");
+expect(!page.$$("#highbay-workspace-team-panel button").some((button) => button.textContent.trim() === "Retry now"),
+  "Team offered Retry for a damaged file");
+page.$('#highbay-workspace-team-panel [aria-label="Close Team"]').click();
+const barNotice = () => page.$(".workspace-team-bar .workspace-team-unreadable");
+await until(() => barNotice()?.textContent.includes(notice), "the bottom bar did not offer to open Project for the damaged request");
+expect(barNotice().querySelector("a")?.getAttribute("href") === "/views" && !barNotice().querySelector("button"),
+  "the bottom bar must link to Project and omit Retry for a damaged file");
+page.$('.workspace-team-bar [aria-label="Next request"]').click();
+await until(() => page.text(".workspace-team-bar-notice").includes("Cap refunds") && count() === "1",
+  "the notice hid the readable proposal or changed the server count");
+toggle().click();
+const damagedLink = await until(() => page.$('#highbay-workspace-team-panel a[href="/views?change=' + input.unreadable + '"]'),
+  "Team did not link to the named damaged request");
+damagedLink.click();
+const damaged = "Highbay can’t read “Record credits”";
+const showsNotice = () => page.text("main h1") === damaged && page.text("main [role=alert]") === damaged &&
+  page.text("main pre") === "highbay reset" &&
+  page.$$("main button").map((button) => button.textContent).join() === "Copy";
+await until(showsNotice, "the damaged request did not name the reset as its only step");
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
-page.$('#highbay-team-toggle[data-has-requests]').click();
+await control(origin, "act", { key: "damage-card" });
+await until(showsNotice, "damage under an open design did not show the same notice");
+await control(origin, "act", { key: "repair-card" });
+await until(() => count() === "2" && page.text("main h1") === "Record credits", "the second repair did not restore the design");
+toggle().click();
 await until(() => page.$('#highbay-workspace-team-panel a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') &&
-  page.$$('#highbay-workspace-team-panel [data-tone="waiting"] li').length === 2,
-  "the workspace lost the other change after repair");
+  waiting().length === 2, "the workspace lost the other change after repair");
 page.close();
 `)
 }

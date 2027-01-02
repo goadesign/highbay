@@ -1078,7 +1078,7 @@ func TestRestoredAgreementKeepsEarlierChoiceRemovals(t *testing.T) {
 				require.Len(t, damaged.decisionChanges, 1)
 				damaged.decisionChanges[0].AuthorizedDraft--
 				saveMetadataRecord(t, f.cp, damaged)
-				_, err = f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: fresh.ChangeID})
+				_, _, err = f.cp.cards.loadWorkflow(fresh.ChangeID)
 				assert.ErrorContains(t, err, "does not match its request_revision")
 
 				damaged.decisionChanges[0] = record.decisionChanges[0]
@@ -1090,7 +1090,7 @@ func TestRestoredAgreementKeepsEarlierChoiceRemovals(t *testing.T) {
 				require.NoError(t, err)
 				damaged.card = &card
 				saveMetadataRecord(t, f.cp, damaged)
-				_, err = f.cp.GetChange(f.user, &genhighbay.GetChangePayload{ChangeID: fresh.ChangeID})
+				_, _, err = f.cp.cards.loadWorkflow(fresh.ChangeID)
 				assert.ErrorContains(t, err, "names an invalid source")
 
 				damaged = record

@@ -11,6 +11,13 @@ body:has(.workspace-team-bar) {
   gap: 8px;
 }
 
+.workspace-team-unreadable-list {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .workspace-team-bar {
   margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w)));
 }

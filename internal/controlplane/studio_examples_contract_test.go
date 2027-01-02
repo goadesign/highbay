@@ -430,10 +430,10 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 	}
 }
 
-// TestStudioExamplesTransitionsAndValidation verifies Legacy->Studio and
-// Studio->Legacy revision transitions, example changes through reviewed
-// proposals, blank/duplicate flow ExampleIDs rejection, and zero-service
-// Studio agreement rejection.
+// TestStudioExamplesTransitionsAndValidation verifies moving an example from
+// the card into a flow, example changes through reviewed proposals,
+// blank/duplicate flow ExampleIDs rejection, and zero-service Studio agreement
+// rejection.
 func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -459,41 +459,16 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		return agreed
 	}
 
-	// 1. Legacy card transitions to Studio via story_refresh_op_id and retires
-	// check_01, then transitions back to a legacy refresh where examples: [] is
-	// rejected again until a card-level example is provided.
-	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
-	seedLegacyOp := func(opID, tag string) string {
-		provenance := fixtureStoryProvenance(t, cp)
-		cp.storyRefreshMu.Lock()
-		if cp.storyRefreshes == nil {
-			cp.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
-		}
-		cp.storyRefreshes[storyRefreshKey{
-			owner:        "alice@example.com",
-			workspaceDir: wsDir,
-			workspaceDev: wsDev,
-			workspaceIno: wsIno,
-		}] = &storyRefreshOp{
-			id:             opID,
-			state:          storyRefreshStateSucceeded,
-			evalOutcome:    designeval.OutcomeSucceeded,
-			snapshotDigest: "snap-legacy-" + tag,
-			files:          map[string]string{"design/design.go": "package design\n", "go.mod": "module example.com/studio\n"},
-			architecture:   &savedArchitecture{DesignDigest: strings.Repeat("a", 64)}, madeFrom: provenance,
-			systemEval: nil,
-		}
-		cp.storyRefreshMu.Unlock()
-		return opID
-	}
-	legacyOp := seedLegacyOp("op-trans-legacy-1", "1")
-	legacy, err := proposeWithBriefFixture(t, cp, userCtx, "Transition from legacy to Studio and back", &genhighbay.ProposeChangePayload{
+	// 1. The first design has no flows, so its example is on the card. The next
+	// design covers the case in a flow and retires check_01.
+	firstOp := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-first", "trans-first", evaluationFixture())
+	first, err := proposeWithBriefFixture(t, cp, userCtx, "Move an example into a flow", &genhighbay.ProposeChangePayload{
 		ChangeID:         "transition-card",
-		StoryRefreshOpID: &legacyOp,
+		StoryRefreshOpID: &firstOp,
 		Analysis:         studioCP1Analysis(),
 	})
 	require.NoError(t, err)
-	require.Len(t, legacy.Examples, 1)
+	require.Len(t, first.Examples, 1)
 
 	sysEval := baseStudioSystemEval()
 	sysEval.Decisions = []*genhighbay.StudioDecision{}
@@ -506,13 +481,13 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	}}
 	studioOp := seedStudioRefreshOp(t, cp, "alice@example.com", "op-trans-studio", "trans-studio", sysEval)
 	toStudio, err := testchange.OpenedDesignCard(cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
-		ChangeID:         legacy.ChangeID,
-		RequestRevision:  legacy.RequestRevision,
-		Prompt:           legacy.Prompt,
-		RevisionNote:     "Adopt 4-layer Studio snapshot and retire legacy card example",
+		ChangeID:         first.ChangeID,
+		RequestRevision:  first.RequestRevision,
+		Prompt:           first.Prompt,
+		RevisionNote:     "Cover the card's example in a flow",
 		StoryRefreshOpID: &studioOp,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:            legacy.Summary,
+			Summary:            first.Summary,
 			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{"check_01"},
@@ -521,24 +496,6 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	}))
 	require.NoError(t, err)
 	assert.Empty(t, toStudio.Examples)
-
-	// Studio -> Legacy refresh re-enforces >= 1 card-level example.
-	backToLegacyOp := seedLegacyOp("op-trans-legacy-2", "2")
-	_, err = cp.ReviseChange(userCtx, &genhighbay.ReviseChangePayload{
-		ChangeID:         toStudio.ChangeID,
-		RequestRevision:  toStudio.RequestRevision,
-		Prompt:           toStudio.Prompt,
-		RevisionNote:     "Drop back to non-Studio without card examples",
-		StoryRefreshOpID: &backToLegacyOp,
-		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:            toStudio.Summary,
-			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
-			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
-			RemovedExampleIds:  []string{},
-			PreservedBehaviors: []string{},
-		},
-	})
-	require.ErrorContains(t, err, "at least one example is required")
 
 	// Confirm, propose a Studio revision adding a Flow Example beside the
 	// confirmed card, and adopt it with empty card-level examples [].

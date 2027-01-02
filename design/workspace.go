@@ -49,11 +49,36 @@ var MergedChange = Type("MergedChange", func() {
 	Required("change_id", "request_revision", "summary", "target_id", "run_id")
 })
 
+// UnreadableSubject names the kind of saved state Highbay could not read.
+var UnreadableSubject = Type("UnreadableSubject", String, func() {
+	Description("The saved state Highbay could not read. request: one saved request, with its text and its design. build_history: the project's one record of open, merged and set aside builds.")
+	Enum("request", "build_history")
+})
+
+// UnreadableRecovery names the one way to go on without the unreadable state.
+var UnreadableRecovery = Type("UnreadableRecovery", String, func() {
+	Description("What the project owner can do about saved state Highbay could not read. retry: a file could not be opened this time and may open later, so read it again; nothing was removed. reset_project: a saved design, the text of a request that has a design, or the build history is damaged, missing or saved by another Highbay version, and it can stop later design checks and builds until the owner runs highbay reset in the project folder. new_request: the submitted text of a request without a design is damaged or missing, and only that request is lost, so send it again as a new request.")
+	Enum("retry", "reset_project", "new_request")
+})
+
 // UnreadableWorkspaceChange reports saved state that could not be read.
 var UnreadableWorkspaceChange = Type("UnreadableWorkspaceChange", func() {
-	Description("A saved Change Card, pending brief, or the project's saved build history could not be read. A change's identity is included when the project owner's readable brief proves it; the build-history row names no change and says what starting the next build will do.")
-	Attribute("change_id", String, "Identifier of the owner's matching brief, when it can be established.")
-	Attribute("summary", String, "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.")
+	Description("A saved request or the project's build history that Highbay could not read, with the way to go on. A request is named when the project owner's readable brief or its Change Card proves which one it is; the build history names no request.")
+	Attribute("subject", UnreadableSubject, "What could not be read.")
+	Attribute("recovery", UnreadableRecovery, "What the project owner can do about it.")
+	Attribute("change_id", String, "Identifier of the unreadable request, when its brief or Change Card establishes it.")
+	Attribute("summary", String, "First line of the request's submitted text, when that text can be read.")
+	Required("subject", "recovery")
+})
+
+// UnreadableSavedState is the error of a read that one unreadable saved file
+// keeps closed. It names the file and its step as the workspace does.
+var UnreadableSavedState = Type("UnreadableSavedState", func() {
+	Description("Highbay could not read a saved file that this read needs. Nothing was changed.")
+	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
+	Attribute("message", String, "What could not be read and what to do about it.")
+	Attribute("state", UnreadableWorkspaceChange, "The saved request or build history that could not be read, with the way to go on.")
+	Required("name", "message", "state")
 })
 
 // WorkspaceOpenBuild identifies the open build and its accepted target.
@@ -387,7 +412,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("has_current_design", Boolean, "Offers Current design after the first merge or when a committed Golden Path design already declares services.")
 	Attribute("current_design_source", CurrentDesignSource, "Source read by Current design when the checked-out workspace has a commit.")
 	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.")
-	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
+	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved requests, and the project's build history, that could not be read. While the build history is listed here, ready_agreements is empty: Highbay can't tell which agreements are already built.")
 	Attribute("open_build", WorkspaceOpenBuild, "The build that currently accepts work, including its newest target.")
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")
 	Attribute("target_branch_commit", String, "Commit at the tip of the checked-out branch in this workspace read. Send it when approving or retrying a merge.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })

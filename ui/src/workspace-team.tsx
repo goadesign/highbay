@@ -8,10 +8,13 @@ import {
   copyReviewTitle, describeRoleChip, formatRecentClockTime, formatSenderName, isConfigurableAgentRole,
   ROLE_TITLES, uncommittedCopyFiles,
 } from "./domain/roles";
+import { hasOwnPage, unreadableSummary } from "./domain/unreadable-state";
 import { hasSavedQuestionDraft } from "./features/agents/message-draft";
 import { TeamBar, TeamPanel, type TeamEntry } from "./features/agents/team-panel";
 import type { AgentLaunchBlocked, TeamRoleState, WorkspaceOverview } from "./types";
-import { Button, DropdownItem, DropdownMenu, Icon, isVisibleTarget, renderProseWithMentions, useDetailOpen, WorkspaceLink } from "./ui";
+import {
+  Button, DropdownItem, DropdownMenu, Icon, isVisibleTarget, renderProseWithMentions, RetryReadButton, useDetailOpen, WorkspaceLink,
+} from "./ui";
 import type { createAgentSurfaces } from "./workspace-agent-surfaces";
 import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import { proposalReviewArrival, showsOpenBuild, type SelectedChangeContent } from "./workspace-route";
@@ -27,7 +30,7 @@ interface WorkspaceTeamProps {
   draftScope: string;
   returnTo: string;
   onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null, options?: WorkspaceNavigationOptions) => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<unknown>;
 }
 
 const launchBlockedText: Record<AgentLaunchBlocked["reason"], string> = {
@@ -249,15 +252,22 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
       menu: roleMenu(role),
     };
   });
-  const unreadable = workspace.unreadable.length === 0 ? undefined : <div className="workspace-team-unreadable">
-    <span>Couldn’t read {workspace.unreadable.length === 1 ? "a request" : "some requests"}.</span>
-    {surfaces.teamOpen() ? <ul>{workspace.unreadable.map(({ change_id, summary }, index) => <li key={change_id ?? index}>
-      {change_id === undefined || summary === undefined ? "Couldn’t read this request."
-        : <WorkspaceLink address={{ kind: "change", id: change_id }} onNavigate={(next) => open(next)}>{summary}</WorkspaceLink>}
-    </li>)}</ul> : null}
-    <Button disabled={disabled} variant="secondary" onClick={onRefresh}>Retry now</Button>
-  </div>;
   const teamOpen = surfaces.teamOpen();
+  const project: WorkspaceAddress = { kind: "project" };
+  const unreadable = workspace.unreadable.length === 0 ? undefined : <div className="workspace-team-unreadable">
+    <span role="status">{unreadableSummary(workspace.unreadable)}</span>
+    {teamOpen ? <ul className="workspace-team-unreadable-list">{workspace.unreadable.map((state, index) => (
+      <li key={state.change_id ?? index}>
+        <WorkspaceLink address={hasOwnPage(state) ? { kind: "change", id: state.change_id } : project}
+          onNavigate={(next) => open(next)}>
+          {state.summary ?? (state.subject === "build_history" ? "Build history" : "A saved request")}
+        </WorkspaceLink>
+      </li>
+    ))}</ul> : <WorkspaceLink address={project} onNavigate={(next) => open(next)}>Open Project</WorkspaceLink>}
+    {workspace.unreadable.some((state) => state.recovery === "retry") ? (
+      <RetryReadButton variant="ghost" label="Retry now" disabled={disabled} onRetry={onRefresh} />
+    ) : null}
+  </div>;
   const paneOpen = detailOpen || teamOpen || agents.state.open || response.current() !== undefined;
   return <>
     <TeamBar draftScope={draftScope} waiting={waiting} agents={active} unreadable={unreadable}

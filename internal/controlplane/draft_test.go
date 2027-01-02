@@ -559,7 +559,10 @@ func TestMissingDraftRestoresTheLatestEligibleRevision(t *testing.T) {
 				proposal.Prompt = "Keep refunds bounded with review"
 				proposal.RequestRevision, err = computeCanonicalRevision(&proposal, record.owner, source)
 				require.NoError(t, err)
-				record.proposed = &storedRevision{card: &proposal, designCommit: source, architecture: selected.architecture, madeFrom: selected.madeFrom}
+				record.proposed = &storedRevision{
+					card: &proposal, designCommit: source, architecture: selected.architecture,
+					systemEval: evaluationFixture(), madeFrom: selected.madeFrom,
+				}
 				saveMetadataRecord(t, cp, record)
 				if state == "declined" {
 					_, err = cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{ChangeID: "chg", RequestRevision: proposal.RequestRevision})
@@ -620,8 +623,7 @@ func saveCompleteRemakeCard(t *testing.T, cp *ControlPlane, id string) {
 	record.designCommit = source
 	record.architecture = selected.architecture
 	record.madeFrom = selected.madeFrom
-	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, source)
-	require.NoError(t, err)
+	setAgreeableDesign(t, cp, &record, "refund")
 	saveMetadataRecord(t, cp, record)
 }
 
@@ -838,7 +840,7 @@ func readDraftForTest(t *testing.T, cp *ControlPlane) (map[string]string, madeFr
 	return snapshot.files, madeFromSnapshot{Start: snapshot.saved.Start, Entries: snapshot.saved.Entries}
 }
 
-// saveDraftSourceCardFixture supplies an explicit legacy design for draft/card
+// saveDraftSourceCardFixture saves an explicit design for draft and card
 // recovery consumers; it does not claim a workspace proposal was evaluated.
 func saveDraftSourceCardFixture(
 	t *testing.T, cp *ControlPlane, changeID string, design map[string]string,
@@ -848,6 +850,7 @@ func saveDraftSourceCardFixture(
 	record := loadMetadataRecord(t, cp, changeID)
 	record.designCommit = saveDesignFixture(t, cp, design)
 	record.architecture = &savedArchitecture{DesignDigest: designeval.SnapshotDigest(design)}
+	record.systemEval, record.evaluation = evaluationFixture(), evaluationBinding{}
 	record.madeFrom = &madeFromSnapshot{Start: madeFromStart{Write: 1}}
 	var err error
 	record.card.RequestRevision, err = computeCanonicalRevision(record.card, record.owner, record.designCommit)
