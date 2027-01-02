@@ -10,10 +10,9 @@ const view = `
   import React, { act } from "react";
   import { createRoot } from "react-dom/client";
   import { createAgentsController } from "./src/workspace-agents-controller";
-  import { ActivityDetails } from "./src/ui/activity-panel";
+  import { WorkspaceActivity } from "./src/workspace-activity";
   import { TeamBar, TeamPanel } from "./src/features/agents/team-panel";
   import { ModalDialog } from "./src/ui/dialog";
-  import { Dock } from "./src/ui/dock";
   import { TerminalPane } from "./src/ui/terminal";
 
   const root = createRoot(document.getElementById("highbay-workspace-view"));
@@ -27,28 +26,45 @@ const view = `
     }}>Answer</a>,
   }];
   const role = {
-    handle: "architect", role: "guide", availability: "stopped", state: "error",
-    attention: "none", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, assignment: "unread",
-    agent_state: { type: "recovery", value: { reason: "session_failed" } }, launch_action: { type: "restart", value: {} },
+    handle: "architect", role: "guide", availability: "running", state: "working",
+    attention: "none", has_terminal: true, managed_terminal_ids: [], terminal_managed: false, assignment: "unread",
+    agent_state: { type: "working", value: {} }, launch_action: { type: "none", value: {} },
   };
   const alternateRole = { ...role, handle: "skeptic", role: "skeptic" };
   const idle = () => {};
   export let selectedDecision;
-  let modelsButtonVisible = true;
+  let activityViewKey = 0;
+  let disconnected = false;
   let teamOpen = false;
   const teamButton = { current: null };
-  const activityReading = { top: 0, left: 0 };
+  const activity = [{
+    subject: { type: "project", value: {} },
+    work: [{ actor: { type: "agent", value: { handle: role.handle,
+      state: { type: "current", value: { status: "working", steps: [] } } } } }],
+  }];
+  const workspace = { activity, waiting: [],
+    team: { team: "fixture", channel: "#fixture", roles: [role, alternateRole], recent_messages: [] } };
+  let holdVisiblePanel;
+
   const agents = createAgentsController({
     draftScope: "sibling-focus-fixture",
     request: async (operation) => {
-      if (operation !== "list_team_agent_options") throw new Error("Unexpected request: " + operation);
-      return { ok: false, kind: "server", status: 500, message: "Fixture has no model discovery" };
+      if (operation !== "list_team_agent_options" && operation !== "create_terminal_ticket") {
+        throw new Error("Unexpected request: " + operation);
+      }
+      return { ok: false, kind: "server", status: 500, message: "Fixture does not connect to a server" };
     },
     refresh: async () => true,
     render,
     canAct: () => true,
     isSessionActive: () => true,
   });
+
+  const focusVisiblePanel = agents.focusVisibleActivity;
+  agents.focusVisibleActivity = (tab) => {
+    if (holdVisiblePanel === undefined) focusVisiblePanel(tab);
+    else holdVisiblePanel(tab);
+  };
 
   export function render() {
     const { state } = agents;
@@ -67,13 +83,12 @@ const view = `
         ) ?? document.getElementById("project-activity")}>
         <p>Model settings</p>
       </ModalDialog>
-      <Dock open={state.open} expanded={false} hidden={false}
-        terminal={state.terminal !== null} label="Agents" value={state.tab}
-        onChange={idle} onClose={() => agents.close()}
-        headerExtra={modelsButtonVisible ? <button id="models-opener"
-          onClick={(event) => agents.openModels(event.currentTarget)}>Models</button> : undefined}
-        tabs={[{ id: "activity", label: "Activity", content: state.terminal !== null
-          ? <section className="workspace-terminal">
+      <WorkspaceActivity key={activityViewKey} workspace={workspace} observed={activity} stageAgents={[]}
+        address={{ kind: "project" }} displayedChangeID={null} working={new Set([role.handle])}
+        changes={[]} serviceTitles={new Map()} agents={agents} canOfferActivity={false}
+        disabled={disconnected} disconnected={disconnected} onNavigate={idle}
+        terminals={state.terminal === null ? null :
+          <section className="workspace-terminal">
             <TerminalPane key={state.terminal.handle} role={state.terminal.role} roleState={state.terminal} working={false}
               changes={[]} autoFocus={false} restartSeq={0} disabled={false}
               restarting={false} showPaneLabel labelledByTab={false}
@@ -88,23 +103,24 @@ const view = `
               onConsumeAutoFocus={idle} onCreateTicket={agents.createTerminalTicket}
               onFocusEscape={idle} />
           </section>
-          : <ActivityDetails active={state.open} hidden={false} focusHandle={null} reading={activityReading}
-            onFocusHandled={idle} cards={[{ subjectID: "project", role: {
-              handle: role.handle, title: "Architect",
-              onOpen: state.selectedAgentActivity === undefined ? (event) =>
-                agents.openAgentActivity({ role, subject: { type: "project", value: {} } }, event.currentTarget) : undefined,
-              onBack: state.selectedAgentActivity === undefined ? undefined : agents.showAllActivity,
-              actions: [{ id: "terminal", label: "Open terminal", onClick: (event) =>
-                agents.openTerminal(role, event.currentTarget) }],
-            } }]} /> }]}
+        }
       />
     </>);
   }
 
   export { act };
   export function unmount() { root.unmount(); }
-  export function hideModelsOpener() { modelsButtonVisible = false; render(); }
+  export function hideModelsOpener() { activityViewKey++; render(); }
   export function collapseAgents() { agents.collapse(); }
+  export function disconnect() { disconnected = true; render(); }
+  export function deferVisiblePanel() {
+    let visible;
+    holdVisiblePanel = (tab) => { visible = tab; };
+    return () => {
+      holdVisiblePanel = undefined;
+      if (visible !== undefined) focusVisiblePanel(visible);
+    };
+  }
 
 `;
 
@@ -117,17 +133,17 @@ async function testAgentsFocus(t) {
   });
   const agents = "#project-activity";
   const tab = '#highbay-agents [role="tab"][aria-selected="true"]';
-  const terminal = ".activity-panel-actions button";
+  const terminal = ".activity-panel-details:not([hidden]) .activity-panel-actions button:not([data-activity-compose])";
+  const roleOpener = ".activity-panel-details:not([hidden]) .activity-panel-role-title strong button";
+  const models = ".ui-dock-extra button";
   const cases = [
     { name: "open Activity", action: agents, destination: tab },
     { name: "collapse Activity", setup: [agents], action: "#highbay-dock-close", destination: agents },
-    { name: "return to all Activity", setup: [agents, ".activity-panel-role-title strong button"],
-      action: "[data-activity-back]", destination: tab },
-    { name: "close Models", setup: [agents, "#models-opener"], action: "#fixture-models-close",
-      destination: "#models-opener" },
-    { name: "open terminal recovery", deferredOpener: agents, action: terminal, destination: "#highbay-terminal-back" },
-    { name: "return from a terminal", setup: [agents, terminal], action: "#highbay-terminal-back",
-      destination: tab },
+    { name: "return to all Activity", setup: [agents, roleOpener],
+      action: "[data-activity-back]", destination: roleOpener },
+    { name: "close Models", setup: [agents, models], action: "#fixture-models-close", destination: models },
+    { name: "view an attached terminal", setup: [agents], action: terminal, destination: "#highbay-terminal-back" },
+    { name: "return from a terminal", setup: [agents, terminal], action: "#highbay-terminal-back", destination: terminal },
   ];
   for (const scenario of cases) {
     await t.test(scenario.name + " yields to the newer Team interaction", () =>
@@ -136,9 +152,9 @@ async function testAgentsFocus(t) {
         await fixture.act(async () => activate(find("#highbay-team-toggle")));
         const tray = find("#highbay-workspace-team-panel");
         const decision = find("#highbay-workspace-team-panel a[href*=decision]");
-        assert.equal(win.document.activeElement, tray.querySelector("h2"));
+        assert.ok(win.document.activeElement === tray.querySelector("h2"), "Team should take focus");
         await fixture.act(runFocus);
-        assert.equal(win.document.activeElement, tray.querySelector("h2"), "the older focus callback moved focus");
+        assert.ok(win.document.activeElement === tray.querySelector("h2"), "the older focus callback moved focus");
         assert.equal(decision.isConnected, true, "the question link disappeared");
         assert.equal(find("#highbay-team-toggle").getAttribute("aria-expanded"), "true");
         await fixture.act(() => decision.click());
@@ -153,17 +169,29 @@ async function testAgentsFocus(t) {
           `focus should reach the destination of the action (focused ${active?.id || active?.getAttribute("role") || active?.tagName})`);
       }));
   }
-  await t.test("switching terminal before recovery focus leaves the new terminal in control", () =>
+  await t.test("switching terminals before focus arrives leaves the new terminal in control", () =>
     withView(outputFiles[0].text, async ({ win, fixture, find }) => {
-      const runRecovery = await interleaveAgentsAction(win, fixture, find, { deferredOpener: agents, action: terminal });
+      const deliverEarlierFocus = await interleaveAgentsAction(win, fixture, find, { setup: [agents], action: terminal });
       await fixture.act(async () => activate(find("#fixture-switch-terminal")));
       find('.workspace-terminal [data-role="skeptic"]');
       const switcher = find("#fixture-switch-terminal");
       switcher.focus();
-      await fixture.act(runRecovery);
+      await fixture.act(deliverEarlierFocus);
       assert.ok(win.document.activeElement === switcher, "older focus callbacks should leave the new terminal alone");
       await fixture.act(await interleaveAgentsAction(win, fixture, find, { action: "#highbay-terminal-back" }));
-      assert.ok(win.document.activeElement === find(tab), "Back from the switched terminal should return to Activity");
+      assert.ok(win.document.activeElement === find(terminal), "Back from the switched terminal returns to the original opener");
+    }));
+  await t.test("return from a terminal whose opener is disabled", () =>
+    withView(outputFiles[0].text, async ({ win, fixture, find }) => {
+      await fixture.act(async () => activate(find(agents)));
+      const opener = find(terminal);
+      await fixture.act(async () => activate(opener));
+      await fixture.act(fixture.disconnect);
+      assert.equal(opener.disabled, true);
+      const focus = await interleaveAgentsAction(win, fixture, find, { action: "#highbay-terminal-back" });
+      await fixture.act(focus);
+      assert.ok(find(terminal) === opener, "the disabled opener stayed mounted");
+      assert.ok(win.document.activeElement === find(tab), "the Activity tab takes focus when the opener is disabled");
     }));
   for (const [description, makeOpenerUnavailable, expected] of [
     ["its opener unmounts", "hideModelsOpener", tab],
@@ -172,7 +200,7 @@ async function testAgentsFocus(t) {
     await t.test("close Models after " + description, () =>
       withView(outputFiles[0].text, async ({ win, fixture, find }) => {
         await fixture.act(async () => activate(find(agents)));
-        await fixture.act(async () => activate(find("#models-opener")));
+        await fixture.act(async () => activate(find(models)));
         await fixture.act(async () => fixture[makeOpenerUnavailable]());
         const runFocus = await interleaveAgentsAction(win, fixture, find, { action: "#fixture-models-close" });
         await fixture.act(runFocus);
@@ -186,7 +214,7 @@ async function testAgentsFocus(t) {
     await t.test("close Models when " + description, () =>
       withView(outputFiles[0].text, async ({ win, fixture, find }) => {
         await fixture.act(async () => activate(find(agents)));
-        const opener = find("#models-opener");
+        const opener = find(models);
         await fixture.act(async () => activate(opener));
         // jsdom does not lay out the responsive dock. Reproduce the browser's
         // failed focus attempt, with and without a newer focus destination.
@@ -204,27 +232,19 @@ async function testAgentsFocus(t) {
       await fixture.act(async () => activate(find(agents)));
       await fixture.act(async () => {
         find("#highbay-team-toggle").focus();
-        find("#models-opener").click();
+        find(models).click();
       });
       const runFocus = await interleaveAgentsAction(win, fixture, find, { action: "#fixture-models-close" });
       await fixture.act(runFocus);
-      assert.equal(win.document.activeElement.id, "models-opener");
+      assert.ok(win.document.activeElement === find(models), "Models should return focus to its opener");
     }));
 }
 
-// Hold only the controller's frame while the real React and Radix effects run.
-async function interleaveAgentsAction(win, fixture, find, { setup = [], deferredOpener, action }) {
-  for (const selector of setup) {
-    if (selector === ".activity-panel-actions button") {
-      await fixture.act(await interleaveAgentsAction(win, fixture, find, { action: selector }));
-    } else {
-      await fixture.act(async () => activate(find(selector)));
-    }
-  }
-  // Hold the opener's earlier transfer through the next render. Then run
-  // both callbacks in the order the browser queued them for the frame.
-  const runOpenerFocus = deferredOpener === undefined ? undefined
-    : await interleaveAgentsAction(win, fixture, find, { action: deferredOpener });
+// Delay the dock's notification and any legacy close frame until the caller
+// has had a chance to use another control.
+async function interleaveAgentsAction(win, fixture, find, { setup = [], action }) {
+  for (const selector of setup) await fixture.act(async () => activate(find(selector)));
+  const deliverVisiblePanel = fixture.deferVisiblePanel();
   const control = find(action);
   const callbacks = [];
   await fixture.act(async () => {
@@ -237,13 +257,11 @@ async function interleaveAgentsAction(win, fixture, find, { setup = [], deferred
       win.requestAnimationFrame = raf;
     }
   });
-  assert.ok(callbacks.length <= 1, "the action should queue at most one focus transfer");
-  if (action !== "#fixture-models-close") assert.equal(callbacks.length, 1);
   // jsdom does not blur a newly inert node as browsers do.
   if (control.closest("[inert]") !== null && control === win.document.activeElement) control.blur();
   return () => {
-    runOpenerFocus?.();
-    callbacks[0]?.(win.performance.now());
+    deliverVisiblePanel();
+    for (const callback of callbacks) callback(win.performance.now());
   };
 }
 

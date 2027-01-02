@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { Tabs } from "radix-ui";
 import { saveStoredValue, storedValue } from "../browser-storage";
 import { Icon } from "./icon";
+import { isVisibleTarget } from "./focus-on-removal";
 import { usePresence } from "./motion";
 import { reportAgentsDocked, useAgentsWaiting, useSetAsideDetail, type SetAsideDetail } from "./pane-slot";
 import { workspaceScrollReset } from "./stage";
@@ -169,6 +170,7 @@ interface DockProps<T extends string> {
   // its changing length never moves a tab or a header control.
   status?: React.ReactNode;
   headerExtra?: React.ReactNode;
+  onVisiblePanel?: (tab: HTMLElement) => void;
   onChange: (tab: T) => void;
   onClose: () => void;
 }
@@ -273,7 +275,7 @@ function useStageScroll(docked: boolean) {
 
 // DockPanel owns the current panel's dimensions and tab interactions.
 function DockPanel<T extends string>({
-  open, expanded, terminal, hidden, label, value, tabs, status, headerExtra, onChange, onClose, pane, state, preferred,
+  open, expanded, terminal, hidden, label, value, tabs, status, headerExtra, onVisiblePanel, onChange, onClose, pane, state, preferred,
   onSizeChange,
 }: DockProps<T> & {
   pane: React.RefObject<HTMLElement | null>;
@@ -284,6 +286,12 @@ function DockPanel<T extends string>({
   const [drag, setDrag] = useState<{ pointerID: number; origin: number; axis: DockAxis; startPixels: number }>();
   const [dragTarget, setDragTarget] = useState<number>();
   const [size, setSize] = useState<DockSize>();
+  const selectedTab = useRef<HTMLButtonElement>(null);
+  // A phone terminal hides the tab strip, but its toolbar can receive focus.
+  useIsomorphicLayoutEffect(() => {
+    const tab = selectedTab.current;
+    if (state === "open" && isVisibleTarget(pane.current) && tab !== null) onVisiblePanel?.(tab);
+  });
   const canResize = open && !expanded && !hidden && size !== undefined;
   const right = size?.axis === "width";
   // Pointer capture alone leaves the fitted layout in place. Only a size
@@ -433,6 +441,7 @@ function DockPanel<T extends string>({
         <header className="ui-dock-header">
           <Tabs.List aria-label={label} className="ui-dock-tab-list">
             {tabs.map((tab) => <Tabs.Trigger key={tab.id} value={tab.id} className="ui-dock-tab"
+              ref={tab.id === value ? selectedTab : undefined}
               aria-describedby={status === undefined ? undefined : statusID}>{tab.label}</Tabs.Trigger>)}
           </Tabs.List>
           {status === undefined ? null : <p className="ui-dock-status" id={statusID}>{status}</p>}

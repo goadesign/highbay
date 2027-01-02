@@ -118,7 +118,7 @@ export function RespondPane(props: RespondPaneProps) {
   }, [controller, agents]);
 
   function openFullTerminal(role: TeamRoleState) {
-    controller.close();
+    // Opening the terminal closes Respond through the shared pane handoff.
     agents.openTerminal(role);
     if (role.terminal_managed) {
       fullTerminal.current = role.handle;
