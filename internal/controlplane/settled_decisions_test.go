@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 )
 
 // TestReopenedDeclinedVersionKeepsItsDecisions reads one version just before
@@ -866,9 +867,9 @@ func TestDraftNumbersStayAboveSavedVersions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, uint64(7), next)
 
-	closed := &ControlPlane{cards: &cardStore{}}
+	closed := &ControlPlane{cards: &cardStore{files: &records.Store{}}}
 	_, err = closed.nextDraftSeqLocked(record)
-	assert.ErrorIs(t, err, errCardsClosed)
+	assert.ErrorIs(t, err, records.ErrClosed)
 }
 
 // TestSavedSettledDecisionsMatchTheirSources covers each refused record.

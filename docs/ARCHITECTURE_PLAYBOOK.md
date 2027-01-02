@@ -1125,8 +1125,10 @@ Architect saves a proposal evaluated on its commit.
 ### Change Cards and builds
 
 The control plane keeps Change Cards in its cards directory. Its internal
-[records package](../internal/controlplane/internal/records) owns the directory’s
-writer lock and lets a replacement server inherit it. The control plane uses
+[records package](../internal/controlplane/internal/records) owns the files of
+saved cards and evaluations: their names, how each is written and read, and the
+directory’s writer lock, which a replacement server can inherit. The control
+plane decides what a card says and when to save it. It uses
 one write lock within the running server to keep an operation’s reads, checks,
 and save together. It saves the authored design and module manifests in a
 private Git repository under that folder. The card, its
@@ -1148,7 +1150,9 @@ what the owner can do about either: read it again, submit the request again, or
 reset the project. The workspace, a failed read of one request, a refused
 design check and a refused build start all ask it.
 [`cards.go`](../internal/controlplane/cards.go) and
-[`card_evidence.go`](../internal/controlplane/card_evidence.go) own these records.
+[`card_evidence.go`](../internal/controlplane/card_evidence.go) decide what these
+records contain. Only the records package may name their files, and `archcheck`
+refuses other control-plane code that does.
 
 The card also orders edits accepted from the document, an outside editor, or
 a design Decision. The Architect takes the oldest unfinished update and

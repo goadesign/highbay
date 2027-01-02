@@ -288,7 +288,7 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	const owner = "owner"
 	cards, err := openCardStore(t.TempDir())
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	t.Cleanup(func() { assert.NoError(t, cards.files.Close()) })
 	f := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{Role: "builder"}}}}
 	cp := &ControlPlane{cards: cards, team: TeamBinding{Owner: owner, Service: f}}
 	targetID, err := newStudioAttemptID()
@@ -350,7 +350,7 @@ func TestTesterAssignmentReadShowsOnlyItsWait(t *testing.T) {
 	const owner = "owner"
 	cards, err := openCardStore(t.TempDir())
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, cards.close()) })
+	t.Cleanup(func() { assert.NoError(t, cards.files.Close()) })
 	build := codecOpenBuild()
 	build.TargetSetup = buildTargetSetup{State: "ready"}
 	require.NoError(t, cards.saveOpenBuild(build))

@@ -171,7 +171,7 @@ func TestMadeFromRecordReloadAndFailedSave(t *testing.T) {
 	dir := t.TempDir()
 	store, err := openCardStore(dir)
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	t.Cleanup(func() { assert.NoError(t, store.files.Close()) })
 	_, found, err := store.loadMadeFrom()
 	require.NoError(t, err)
 	assert.False(t, found)
@@ -190,10 +190,10 @@ func TestMadeFromRecordReloadAndFailedSave(t *testing.T) {
 	guardText, err := os.ReadFile(guard)
 	require.NoError(t, err)
 	assert.Equal(t, "untouched", string(guardText))
-	require.NoError(t, store.close())
+	require.NoError(t, store.files.Close())
 	reopened, err := openCardStore(dir)
 	require.NoError(t, err)
-	defer func() { assert.NoError(t, reopened.close()) }()
+	defer func() { assert.NoError(t, reopened.files.Close()) }()
 	actual, found, err := reopened.loadMadeFrom()
 	require.NoError(t, err)
 	assert.True(t, found)
@@ -211,7 +211,7 @@ func TestDesignVersionStorage(t *testing.T) {
 	dir := t.TempDir()
 	store, err := openCardStore(dir)
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	t.Cleanup(func() { assert.NoError(t, store.files.Close()) })
 	text := "package design\n\ntype Value string\n"
 	version, err := store.saveDesignVersion(text)
 	require.NoError(t, err)
@@ -232,10 +232,10 @@ func TestDesignVersionStorage(t *testing.T) {
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	_, _, err = store.loadDesignVersion("../outside")
 	assert.Error(t, err)
-	require.NoError(t, store.close())
+	require.NoError(t, store.files.Close())
 	reopened, err := openCardStore(dir)
 	require.NoError(t, err)
-	defer func() { assert.NoError(t, reopened.close()) }()
+	defer func() { assert.NoError(t, reopened.files.Close()) }()
 	actual, present, err := reopened.loadDesignVersion(version)
 	require.NoError(t, err)
 	assert.True(t, present)
@@ -255,7 +255,7 @@ func TestDesignVersionRefusesLinks(t *testing.T) {
 	t.Run("directory", func(t *testing.T) {
 		store, err := openCardStore(t.TempDir())
 		require.NoError(t, err)
-		defer func() { assert.NoError(t, store.close()) }()
+		defer func() { assert.NoError(t, store.files.Close()) }()
 		outside := t.TempDir()
 		require.NoError(t, os.Symlink(outside, filepath.Join(store.dir, designVersionsDirectory)))
 		_, err = store.saveDesignVersion("package design\n")
@@ -267,7 +267,7 @@ func TestDesignVersionRefusesLinks(t *testing.T) {
 	t.Run("blob and staging", func(t *testing.T) {
 		store, err := openCardStore(t.TempDir())
 		require.NoError(t, err)
-		defer func() { assert.NoError(t, store.close()) }()
+		defer func() { assert.NoError(t, store.files.Close()) }()
 		text := "package design\n"
 		version, err := store.saveDesignVersion(text)
 		require.NoError(t, err)
@@ -308,7 +308,7 @@ func TestDesignVersionAndRecordFIFOStaging(t *testing.T) {
 				require.NoError(t, store.saveMadeFrom(provenance))
 				version, err := store.saveDesignVersion(text)
 				require.NoError(t, err)
-				require.NoError(t, store.close())
+				require.NoError(t, store.files.Close())
 				staging := map[string]string{
 					"build":      filepath.Join(dir, openBuildStagingFile),
 					"provenance": filepath.Join(dir, madeFromStagingFile),
@@ -340,7 +340,7 @@ func TestDesignVersionAndRecordFIFOStaging(t *testing.T) {
 				}
 				reopened, err := openCardStore(dir)
 				require.NoError(t, err)
-				defer func() { assert.NoError(t, reopened.close()) }()
+				defer func() { assert.NoError(t, reopened.files.Close()) }()
 				actualBuild, found, err := reopened.loadOpenBuild()
 				require.NoError(t, err)
 				assert.True(t, found)
@@ -368,7 +368,7 @@ func TestRecordStagingFIFOHelper(t *testing.T) {
 	}
 	store, err := openCardStore(dir)
 	require.NoError(t, err)
-	defer func() { assert.NoError(t, store.close()) }()
+	defer func() { assert.NoError(t, store.files.Close()) }()
 	switch os.Getenv("HIGHBAY_TEST_RECORD_STAGING_KIND") {
 	case "build":
 		build := codecOpenBuild()

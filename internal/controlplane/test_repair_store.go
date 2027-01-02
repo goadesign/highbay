@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"golang.org/x/sys/unix"
 )
 
@@ -45,8 +46,8 @@ func IsTestRepairFolder(name string) bool {
 
 // loadTestRepair reads the saved repair under the caller's card lock.
 func (s *cardStore) loadTestRepair() (testRepairRecord, bool, error) {
-	if s.lock == nil {
-		return testRepairRecord{}, false, errCardsClosed
+	if s.files.Closed() {
+		return testRepairRecord{}, false, records.ErrClosed
 	}
 	raw, err := os.ReadFile(filepath.Join(s.dir, testRepairFile))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -86,8 +87,8 @@ func (s *cardStore) loadTestRepair() (testRepairRecord, bool, error) {
 // operation can start. An unflushed save has already replaced the record.
 // The caller holds the card write lock.
 func (s *cardStore) saveTestRepair(repair testRepairRecord) error {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	if err := repair.validateStartingPoint(); err != nil {
 		return err

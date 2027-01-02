@@ -582,7 +582,7 @@ func TestChangedDesignPathsNamesAddedRemovedAndChangedFiles(t *testing.T) {
 	t.Parallel()
 	store, err := openCardStore(t.TempDir())
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	t.Cleanup(func() { assert.NoError(t, store.files.Close()) })
 	cp := &ControlPlane{cards: store}
 	cases := []struct {
 		name             string

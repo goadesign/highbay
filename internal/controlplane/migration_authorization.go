@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 )
 
 type (
@@ -47,6 +48,8 @@ type (
 )
 
 // migrationAuthorizationsDirectory holds standalone starts in the card store.
+// Each start has the file name its change's card will have
+// (records.CardFileName).
 const migrationAuthorizationsDirectory = "migration-authorizations"
 
 // migrationAuthorizations reads joint and standalone starts under the card
@@ -190,7 +193,7 @@ func (m migrationAuthorization) canStop(framed bool) bool {
 
 // loadStandaloneMigration resolves a submitted identity inside the card store.
 func (s *cardStore) loadStandaloneMigration(changeID string) (*standaloneMigration, error) {
-	start, err := s.readStandaloneMigration(briefDirectoryName(changeID) + ".json")
+	start, err := s.readStandaloneMigration(records.CardFileName(changeID))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -199,8 +202,8 @@ func (s *cardStore) loadStandaloneMigration(changeID string) (*standaloneMigrati
 
 // readStandaloneMigration validates the binding before it can authorize work.
 func (s *cardStore) readStandaloneMigration(name string) (*standaloneMigration, error) {
-	if s.lock == nil {
-		return nil, errCardsClosed
+	if s.files.Closed() {
+		return nil, records.ErrClosed
 	}
 	data, err := os.ReadFile(filepath.Join(s.dir, migrationAuthorizationsDirectory, name))
 	if err != nil {
@@ -210,7 +213,7 @@ func (s *cardStore) readStandaloneMigration(name string) (*standaloneMigration, 
 	if err := json.Unmarshal(data, &start); err != nil {
 		return nil, fmt.Errorf("decode migration authorization: %w", err)
 	}
-	if start.Owner == "" || start.ChangeID == "" || briefDirectoryName(start.ChangeID)+".json" != name ||
+	if start.Owner == "" || start.ChangeID == "" || records.CardFileName(start.ChangeID) != name ||
 		start.ImportCheck != "" && !opIDPattern.MatchString(start.ImportCheck) ||
 		start.Stopped && (start.Migration.Notice == "sending" || start.Migration.Cleanup != nil) {
 		return nil, errors.New("saved migration authorization does not match its identity or stage")
@@ -231,8 +234,8 @@ func (s *cardStore) readStandaloneMigration(name string) (*standaloneMigration, 
 // saveStandaloneMigration atomically publishes the owner-authorized start or
 // its next state. The caller keeps the card lock through publication.
 func (s *cardStore) saveStandaloneMigration(start standaloneMigration, create bool) error {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	data, err := json.Marshal(start)
 	if err != nil {
@@ -248,7 +251,7 @@ func (s *cardStore) saveStandaloneMigration(start standaloneMigration, create bo
 	if err != nil {
 		return err
 	}
-	_, err = writeAtomic(int(dir.Fd()), briefDirectoryName(start.ChangeID)+".json", data, create)
+	_, err = writeAtomic(int(dir.Fd()), records.CardFileName(start.ChangeID), data, create)
 	if err := errors.Join(err, dir.Close()); err != nil {
 		return err
 	}

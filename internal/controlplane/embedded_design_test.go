@@ -45,7 +45,7 @@ var _ = Story("Orders", func() {
 	linked := strings.Replace(original, "\t\tOption(", "\t\tAddressesFinding(\"review-finding\")\n\t\tOption(", 1)
 	store, err := openCardStore(t.TempDir())
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, store.close()) })
+	t.Cleanup(func() { require.NoError(t, store.files.Close()) })
 	folder := t.TempDir()
 	writeWorkspaceFiles(t, folder, map[string]string{policy: "Original policy"})
 	root, err := os.OpenRoot(folder)

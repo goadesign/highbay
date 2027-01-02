@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 )
 
 // draftWorkspace identifies the bound workspace and, during first use, the
@@ -61,7 +62,7 @@ func (c *ControlPlane) requireDraftCheckout(
 	defer func() {
 		var history *buildHistoryReadError
 		switch {
-		case errors.Is(err, errCardsClosed):
+		case errors.Is(err, records.ErrClosed):
 			err = genhighbay.MakeUnavailable(errors.New("the control plane is shutting down"))
 		case errors.As(err, &history):
 			err = refuseDesignWithoutHistory(ctx, history.cause)

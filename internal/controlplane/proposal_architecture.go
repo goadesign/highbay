@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 )
@@ -27,7 +28,7 @@ type (
 		// Inherited is absent if the check could not establish the committed findings.
 		Inherited *proposalImportEvidence `json:"inherited,omitempty"`
 		// OriginalRules names the normalized scan input for this original design.
-		OriginalRules *evidenceReference `json:"original_rules,omitempty"`
+		OriginalRules *records.EvidenceReference `json:"original_rules,omitempty"`
 		// Kept records the owner's explicit Agreement to keep this architecture with the feature.
 		Kept bool `json:"kept,omitempty"`
 	}
@@ -38,7 +39,7 @@ type (
 		// Occurrences is the complete number of findings, including repeats.
 		Occurrences int `json:"occurrences"`
 		// Issues references the ordered issue identities the owner can inspect.
-		Issues evidenceReference `json:"issues"`
+		Issues records.EvidenceReference `json:"issues"`
 	}
 
 	// architectureRevisionIdentity describes the exact architecture choice that
@@ -109,13 +110,10 @@ func (review *proposalArchitectureReview) validate(commit, status string) error 
 	if err := validateSavedTarget(review.Target); err != nil {
 		return err
 	}
-	if review.Inherited != nil {
-		issues := review.Inherited.Issues
-		if review.Inherited.Occurrences < 0 || issues.Size <= 0 || !cardFileDigestPattern.MatchString(issues.Digest) {
-			return errors.New("the architecture review has invalid committed source evidence")
-		}
+	if found := review.Inherited; found != nil && (found.Occurrences < 0 || !found.Issues.Valid()) {
+		return errors.New("the architecture review has invalid committed source evidence")
 	}
-	if ref := review.OriginalRules; ref != nil && (ref.Size <= 0 || !cardFileDigestPattern.MatchString(ref.Digest)) {
+	if ref := review.OriginalRules; ref != nil && !ref.Valid() {
 		return errors.New("the architecture review has invalid original service rules")
 	}
 	if review.Kept && !review.offersKeep() || status == StatusConfirmed && review.blocker() != nil {
@@ -170,7 +168,7 @@ func (c *ControlPlane) prepareProposalArchitecture(
 	var err error
 	if previous != nil && previous.OriginalRules != nil {
 		prepared.review.OriginalRules = previous.OriginalRules
-		original, err = readEvidence[importguard.ServiceSourceLayout](c.cards, *previous.OriginalRules)
+		original, err = records.ReadEvidence[importguard.ServiceSourceLayout](c.cards.files, *previous.OriginalRules)
 		if err != nil {
 			return nil, fmt.Errorf("read the original service rules: %w", err)
 		}
@@ -269,14 +267,14 @@ func (s *cardStore) saveProposalArchitecture(prepared *preparedProposalArchitect
 	}
 	review := prepared.review
 	if prepared.original != nil {
-		ref, err := s.saveEvidence(prepared.original)
+		ref, err := s.files.SaveEvidence(prepared.original)
 		if err != nil {
 			return nil, err
 		}
 		review.OriginalRules = &ref
 	}
 	if prepared.comparison != nil {
-		ref, err := s.saveEvidence(prepared.comparison.issues)
+		ref, err := s.files.SaveEvidence(prepared.comparison.issues)
 		if err != nil {
 			return nil, err
 		}

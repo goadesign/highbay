@@ -89,7 +89,6 @@ run_group server run_selected ./internal/controlplane \
   TestWorkspaceWALReconciliationStates \
   TestBuildDesignDoesNotWriteThroughHardLinks \
   TestBuildDesignRefusesLinksAndNestedModules \
-  TestStagingDoesNotFollowLinks \
   TestDesignVersionRefusesLinks \
   TestDesignVersionAndRecordFIFOStaging \
   TestDraftTakeWaitsForDirectoryDurability \

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"golang.org/x/sys/unix"
 )
 
@@ -91,8 +92,8 @@ func (record discardedRepair) validate(id string) error {
 // loadDiscardedRepair reads one attempt under the card lock. A missing record
 // means the attempt has never been retained.
 func (s *cardStore) loadDiscardedRepair(id string) (discardedRepair, bool, error) {
-	if s.lock == nil {
-		return discardedRepair{}, false, errCardsClosed
+	if s.files.Closed() {
+		return discardedRepair{}, false, records.ErrClosed
 	}
 	if !opIDPattern.MatchString(id) {
 		return discardedRepair{}, false, errors.New("invalid discarded repair ID")
@@ -116,8 +117,8 @@ func (s *cardStore) loadDiscardedRepair(id string) (discardedRepair, bool, error
 
 // discardedRepairs reads the durable attempt records under the card lock.
 func (s *cardStore) discardedRepairs() ([]discardedRepair, error) {
-	if s.lock == nil {
-		return nil, errCardsClosed
+	if s.files.Closed() {
+		return nil, records.ErrClosed
 	}
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
@@ -144,8 +145,8 @@ func (s *cardStore) discardedRepairs() ([]discardedRepair, error) {
 // saveDiscardedRepair flushes the new snapshot before replacing the prior
 // phase. Callers hold the card write lock through the dependent action.
 func (s *cardStore) saveDiscardedRepair(record discardedRepair) error {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	id := record.id()
 	if err := record.validate(id); err != nil {
@@ -181,8 +182,8 @@ func (s *cardStore) discardedRepairPath(id string) string {
 // removeDiscardedRepair removes only the row already loaded under the card
 // write lock. It never reads or changes the recorded working copy.
 func (s *cardStore) removeDiscardedRepair(record discardedRepair) error {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	if err := os.Remove(s.discardedRepairPath(record.id())); err != nil {
 		return fmt.Errorf("remove discarded repair entry: %w", err)

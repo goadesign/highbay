@@ -64,7 +64,7 @@ func TestTestRepairAssignmentReturnsPendingProgress(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				cards, err := openCardStore(t.TempDir())
 				require.NoError(t, err)
-				t.Cleanup(func() { assert.NoError(t, cards.close()) })
+				t.Cleanup(func() { assert.NoError(t, cards.files.Close()) })
 				serverCtx, stopServer := context.WithCancel(t.Context())
 				cp := &ControlPlane{
 					cards: cards, team: *testTeamBinding(), serverCtx: serverCtx, assignmentWait: wait,

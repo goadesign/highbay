@@ -196,7 +196,7 @@ func TestStudioBaseReplayKeepsCheckedSlice(t *testing.T) {
 			manifestPath := filepath.Join(copy.Project(), "go.mod")
 			cards, err := openCardStore(realTempDir(t))
 			require.NoError(t, err)
-			t.Cleanup(func() { assert.NoError(t, cards.close()) })
+			t.Cleanup(func() { assert.NoError(t, cards.files.Close()) })
 			require.NoError(t, cards.saveOpenBuild(saved))
 			cp := &ControlPlane{
 				cards: cards, activeWorkspaceDir: repo, checkWorkDir: realTempDir(t),
