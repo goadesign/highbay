@@ -26,7 +26,7 @@ import type {
 import type { DesignNoteDraft, WorkspaceActionAvailability } from "../../workspace-route";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 import { rowCorrection, type CorrectionRow, type CorrectionVersion, type DiscoverCorrectionTarget } from "../../domain/corrections";
-import { designNoteSaveNotice, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
+import { designNoteSaveNotice, type DiscardPendingDesignNoteAttempt, type PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import { ArchitectWork } from "./architect-work";
 import { BriefCorrectionReceipt, briefCorrectionReceiptID, briefWordingExcerpt, isLongBriefWording, useBriefSwitchSlot } from "./brief-feedback";
 import { BriefStartActions, MissedPlanRetryCard } from "./brief-start-actions";
@@ -98,7 +98,7 @@ interface BriefViewProps {
   onDraftNote: (words: string) => void;
   onCancelNote: (action?: "confirm" | "keep") => boolean | void;
   onSendNote: (options?: { attempt?: PendingDesignNoteAttempt; allowUnbacked?: boolean }) => Promise<string | undefined>;
-  onDismissNoteAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissNoteAttempt?: DiscardPendingDesignNoteAttempt;
   onCancelUnbackedNote?: () => void;
   onRefresh?: () => void;
 }

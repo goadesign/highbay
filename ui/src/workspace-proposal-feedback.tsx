@@ -62,6 +62,7 @@ export function workspaceProposalRecovery(
       error: notice?.error ?? null,
       errorHint: notice?.errorHint,
       pendingAttempts: companion.pendingProposalRefreshAttempts(changeID, revision, source),
+      refreshDraftKey: key,
       unbackedConfirm: notice?.unbackedConfirm,
       promptTick: notice?.promptTick,
       onRequestUpdatedProposal: () => void companion.requestProposalRefresh(changeID, revision, source),

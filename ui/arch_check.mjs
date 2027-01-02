@@ -35,10 +35,6 @@ const discardsWithoutUndo = new Map([
   ["features/proposal/proposal-decline.tsx", "its dialog asks first, and Highbay keeps the proposal"],
   // Remove each of these when its discard gets Undo.
   ["features/agents/activity-reply-recovery.tsx", "Activity has no Undo yet"],
-  ["features/inspect/inspect-view.tsx", "the diagram has no Undo yet"],
-  ["features/proposal/proposal-dependency-review.tsx", "unconfirmed requests have no Undo yet"],
-  ["ui/design-review.tsx", "unconfirmed requests have no Undo yet"],
-  ["ui/saved-verification-reply.tsx", "saved verification replies have no Undo yet"],
 ]);
 
 // checkWorkspaceArchitecture checks source imports and styles against the browser guide.

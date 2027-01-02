@@ -1,5 +1,6 @@
 // Unsaved arrangements of the repository's current design, bound to the commit
 // and the diagram they were made on. diagram-layout-storage.ts keeps them.
+import type { StoredValueRestore } from "../browser-storage";
 import { isRecord } from "./model-items";
 
 // ArrangedDiagram is one diagram of one commit.
@@ -38,6 +39,13 @@ export interface DiagramArrangements {
   readonly listed: boolean;
 }
 
+// DiagramLayoutDiscard retains the removed arrangement only after the browser
+// confirms the discard. Its original base still decides whether Undo conflicts.
+export type DiagramLayoutDiscard = "blocked" | "changed" | {
+  readonly draft: DiagramLayoutDraft;
+  readonly restore: () => StoredValueRestore;
+};
+
 // LayoutRefusal is the server's reason for not saving a diagram's arrangement.
 export interface LayoutRefusal {
   readonly diagram: ArrangedDiagram;
@@ -66,7 +74,7 @@ export interface DiagramLayoutEditor {
   onChange: (drawn: DrawnArrangement, baseDigest: string, layout: string) => void;
   onChoose: (diagram: ArrangedDiagram, draft: DiagramLayoutDraft | null) => number;
   onSave: (drawn: DrawnArrangement, layoutDigest: string) => void;
-  onDiscard: (drawn: DrawnArrangement) => void;
+  onDiscard: (drawn: DrawnArrangement) => DiagramLayoutDiscard;
   onMatched: (drawn: DrawnArrangement) => void;
   saving: () => ArrangedDiagram | null;
   refusals: (diagram: ArrangedDiagram) => readonly LayoutRefusal[];

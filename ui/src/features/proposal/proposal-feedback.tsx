@@ -1,7 +1,7 @@
 // ProposalFeedback keeps the two ways to respond with the design the person
 // was reading. Only a change request goes into the proposal's update queue.
 import React, { useRef } from "react";
-import type { PendingDesignNoteAttempt } from "../../domain/design-note-storage";
+import type { DiscardPendingDesignNoteAttempt, PendingDesignNoteAttempt } from "../../domain/design-note-storage";
 import type { proposalQuestionThreads } from "../../domain/proposal-feedback";
 import { Button, LinkButton, RowRequest, renderMessageMarkdown } from "../../ui";
 import type { DesignNoteCloseGuardState, UnbackedDesignNoteSend, WorkspaceActionAvailability } from "../../workspace-route";
@@ -30,7 +30,7 @@ interface ProposalFeedbackProps {
   onCancel: (action?: "confirm" | "keep") => boolean | void;
   onSend: () => void;
   onRetryAttempt?: (attempt: PendingDesignNoteAttempt) => void;
-  onDismissAttempt?: (attempt: PendingDesignNoteAttempt) => void;
+  onDismissAttempt?: DiscardPendingDesignNoteAttempt;
   onSendUnbacked?: () => void;
   onCancelUnbacked?: () => void;
   onHistory: (id?: string, opener?: HTMLElement) => void;

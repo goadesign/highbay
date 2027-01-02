@@ -2591,13 +2591,7 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
     if ((await until(tab, `document.activeElement === (${openSaved})`)).timed_out) throw new Error("closing recovery did not focus its opener");
     await openRecovery(recoveredWords);
     const discard = action(row, "Discard draft");
-    const keep = action(row, "Keep draft");
-    const confirm = action(row, "Discard saved reply");
-    await pressEnterOn(tab, discard);
-    await pressEnterOn(tab, keep);
-    if ((await until(tab, `document.activeElement === (${discard}) && (${editor})?.value === ${JSON.stringify(recoveredWords)}`)).timed_out) {
-      throw new Error("canceling discard did not keep the draft or return focus");
-    }
+    const undo = action(row, "Undo");
 
     // A second tab still sees the original Builder and saves new words. A
     // confirmed discard in the reader must leave that newer revision alone.
@@ -2620,24 +2614,129 @@ async function checkFailedReplyInterruption(buildTab, captureDir, viewports, the
       await send("Page.bringToFront", {});
     }
     await pressEnterOn(tab, discard);
-    await pressEnterOn(tab, confirm);
     if ((await until(tab, `(${row}).querySelector('[role="alert"]')?.textContent.includes('Another tab changed this reply') &&
-        (${editor})?.value === ${JSON.stringify(recoveredWords)} && Boolean(${download})`)).timed_out) {
+        (${editor})?.value === ${JSON.stringify(recoveredWords)} && Boolean(${download}) && !(${undo})`)).timed_out) {
       throw new Error("a conflicting discard did not preserve the reader’s words and file");
     }
     await reloadWorkspace(tab);
     await openVerify();
     await openRecovery(recoveredWords + extra);
     await pressEnterOn(tab, discard);
-    await pressEnterOn(tab, confirm);
-    const newReply = action(row, "Reply");
-    if ((await until(tab, `document.activeElement === (${newReply}) && !(${editor})`)).timed_out) {
-      throw new Error("a confirmed discard did not return focus to Reply for the current Builder");
+    if ((await until(tab, `Boolean(${undo}) && document.activeElement === (${undo}) && !(${editor})`)).timed_out) {
+      throw new Error("discarding the saved reply did not close it and focus Undo in Build");
     }
+    const newReply = action(row, "Reply");
+    // Hold the real IndexedDB open before the restore can start its transaction.
+    await evaluate(tab, `(() => {
+      const open = indexedDB.open;
+      indexedDB.open = function(name, version) {
+        const request = open.call(this, name, version);
+        if (name !== 'highbay-verification-replies') return request;
+        indexedDB.open = open;
+        request.addEventListener('success', event => {
+          const resume = request.onsuccess;
+          request.onsuccess = null;
+          window.releaseVerificationUndo = () => resume.call(request, event);
+        }, { once: true });
+        return request;
+      };
+    })()`);
+    await pressEnterOn(tab, undo);
+    if ((await until(tab, `Boolean(window.releaseVerificationUndo)`)).timed_out) {
+      throw new Error("the Undo transaction did not reach the IndexedDB gate");
+    }
+    try {
+      await pressEnterOn(tab, newReply);
+      if (await evaluate(tab, `Boolean(${editor})`)) {
+        throw new Error("Reply opened a composer while Undo was still restoring the previous Builder’s draft");
+      }
+    } finally {
+      await evaluate(tab, `window.releaseVerificationUndo(); delete window.releaseVerificationUndo`);
+    }
+    if ((await until(tab, `Boolean(${openSaved}) && document.activeElement === (${openSaved})`)).timed_out) {
+      throw new Error("Undo did not return focus to the saved reply opener in Build");
+    }
+    await openRecovery(recoveredWords + extra);
+    await checkVerificationReplyDownload(tab, download, fileName, fileBytes, testDirectory);
+    // Let the displayed assignment change while Discard still reads the file.
+    await evaluate(tab, `(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function() {
+        File.prototype.arrayBuffer = read;
+        return new Promise((resolve, reject) => {
+          window.releaseVerificationDiscard = () => read.call(this).then(resolve, reject);
+        });
+      };
+    })()`);
+    await pressEnterOn(tab, discard);
+    if ((await until(tab, `Boolean(window.releaseVerificationDiscard)`)).timed_out) {
+      throw new Error("Discard did not reach the attachment read gate");
+    }
+    const assignmentUnavailable = `(${row})?.textContent.includes('The original Builder assignment is no longer available')`;
+    try {
+      await evaluate(tab, `sessionStorage.removeItem('test-reply-assignment'); document.dispatchEvent(new Event('visibilitychange'))`);
+      if ((await until(tab, `!(${assignmentUnavailable})`)).timed_out) {
+        throw new Error("the workspace did not show the assignment that owns the saved reply");
+      }
+      if (!(await evaluate(tab, `(${editor})?.readOnly && !(${submit}) && Boolean(${download})`))) {
+        throw new Error("a returning Builder opened the composer while Discard was still reading the old attachment");
+      }
+    } finally {
+      await evaluate(tab, `sessionStorage.setItem('test-reply-assignment', ${JSON.stringify(config)});
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.releaseVerificationDiscard(); delete window.releaseVerificationDiscard`);
+    }
+    if ((await until(tab, `Boolean(${undo}) && Boolean(${newReply}) && !(${editor})`)).timed_out) {
+      throw new Error("discarding again did not offer Undo and Reply for the current Builder");
+    }
+
+    // Another tab saves a newer reply while this one offers Undo. The old
+    // words and file stay available without replacing the newer reply.
+    const newTab = await openTab(tab.dt);
+    const newerWords = "Another tab is already working on this check.";
+    try {
+      await navigate(newTab, buildURL);
+      await openVerify(newTab);
+      if ((await until(newTab, `Boolean(${newReply})`)).timed_out) throw new Error("the second tab could not start a fresh reply");
+      await pressEnterOn(newTab, newReply);
+      await newTab.dt.send("Input.insertText", { text: newerWords }, newTab.sessionId);
+      await requireSavedVerificationReply(newTab, newerWords);
+    } finally {
+      await closeTab(newTab);
+      await send("Page.bringToFront", {});
+    }
+    await pressEnterOn(tab, undo);
+    const notice = `(${row})?.querySelector('.discarded-notice')`;
+    const copy = action(row, "Copy discarded draft");
+    if ((await until(tab, `(${notice})?.textContent.includes('You can still copy its words or download its files below.') &&
+        Boolean(${copy}) && document.activeElement === (${copy}) && Boolean(${download})`)).timed_out) {
+      throw new Error("Undo did not leave the discarded words and attachment available after a newer reply was saved");
+    }
+    await requireSavedVerificationReply(tab, newerWords);
+    await setViewportAndTheme(tab, viewports.find(viewport => viewport.name === "phone"), "light");
+    await evaluate(tab, `(${notice}).scrollIntoView({ block: 'center' })`);
+    await waitForPaint(tab);
+    if (!(await evaluate(tab, `(() => {
+      const row = ${row};
+      const notice = ${notice};
+      return notice.getBoundingClientRect().width >= row.clientWidth - 24 &&
+        notice.scrollWidth <= notice.clientWidth;
+    })()`))) throw new Error("the recovery notice or attachment does not fit the phone’s failed check row");
+    const recoveryCapture = process.env.HIGHBAY_TEST_UNDO_RECOVERY_CAPTURE;
+    if (recoveryCapture) await capturePNG(tab, recoveryCapture);
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+    await checkVerificationReplyDownload(tab, download, fileName, fileBytes, testDirectory);
+    if ((await until(tab, `Boolean(${openSaved})`)).timed_out) throw new Error("the newer saved reply’s opener did not appear");
+    await pressEnterOn(tab, openSaved);
+    if ((await until(tab, `(${editor})?.readOnly && (${editor}).value === ${JSON.stringify(newerWords)}`)).timed_out) {
+      throw new Error("the newer reply did not reopen after the refused Undo");
+    }
+    await pressEnterOn(tab, discard);
+    if ((await until(tab, `Boolean(${newReply}) && !(${editor})`)).timed_out) throw new Error("the check did not return to Reply");
     await pressEnterOn(tab, newReply);
     const freshWords = "A fresh reply for the current Builder.";
     if ((await until(tab, `document.activeElement === (${editor}) && (${editor}).value === "" &&
-        !(${row}).querySelector('[aria-label="Attached files"]')`)).timed_out) {
+        !(${row}).querySelector('[aria-label="Attached files"]') && !(${undo})`)).timed_out) {
       throw new Error("the replacement Builder’s composer contained words or files from the previous assignment");
     }
     await send("Input.insertText", { text: freshWords });
@@ -2741,23 +2840,28 @@ async function checkSavedReplyLine(tab, reply, captureDir, viewports, themes) {
       throw new Error(`Evidence did not reopen the saved reply for ${expectedRecipient}: ${JSON.stringify(observed)}`);
     }
     await captureVerificationReplyViews(reader, savedReply, captureDir, "earlier-check-saved-reply", viewports, themes);
-    await evaluate(reader, `(${button("Discard draft")}).click()`);
-    if ((await until(reader, `Boolean(${button("Keep draft")})`)).timed_out) {
-      throw new Error("Evidence did not ask before discarding the saved reply");
-    }
-    await evaluate(reader, `(${button("Keep draft")}).click()`);
-    if (!(await evaluate(reader, `(${savedReply}).querySelector('textarea').value === ${JSON.stringify(reply.savedWords)}`))) {
-      throw new Error("canceling discard lost the saved reply");
-    }
-    await evaluate(reader, `(${button("Discard draft")}).click()`);
-    if ((await until(reader, `Boolean(${button("Discard saved reply")})`)).timed_out) {
-      throw new Error("Evidence did not expose the explicit discard action");
-    }
-    await evaluate(reader, `(${button("Discard saved reply")}).focus(), (${button("Discard saved reply")}).click()`);
-    const removed = await until(reader, `document.activeElement === (${selected}) && !Boolean(${button("Open saved reply")})`);
+    const discard = button("Discard draft");
+    const undo = button("Undo");
+    const opener = button("Open saved reply");
+    await pressEnterOn(reader, discard);
+    const removed = await until(reader, `Boolean(${undo}) && document.activeElement === (${undo}) && !(${opener}) &&
+      !(${savedReply})?.querySelector('textarea')`);
     if (removed.timed_out || reader.sentMessageRequests !== sentBefore) {
       throw new Error("discarding the saved reply lost the original check or posted a message");
     }
+    const reviewSizes = viewports.filter(({ name }) => name === "desktop" || name === "phone");
+    await captureVerificationReplyViews(reader, savedReply, captureDir, "saved-reply-before-undo", reviewSizes, themes);
+    await pressEnterOn(reader, undo);
+    if ((await until(reader, `Boolean(${opener}) && document.activeElement === (${opener})`)).timed_out) {
+      throw new Error("Undo did not restore focus to the Evidence reply opener");
+    }
+    await pressEnterOn(reader, opener);
+    if ((await until(reader, `(() => { const state = ${recovery}; return state.wordsMatch && state.fileMatches; })()`)).timed_out) {
+      throw new Error("Undo did not restore the saved reply’s words and file on its original check");
+    }
+    await captureVerificationReplyViews(reader, savedReply, captureDir, "saved-reply-after-undo", reviewSizes, themes);
+    await pressEnterOn(reader, discard);
+    if ((await until(reader, `Boolean(${undo})`)).timed_out) throw new Error("Evidence did not discard the restored reply");
     await navigate(reader, reply.reference);
     if ((await until(reader, `Boolean(${selected}) && !Boolean(${button("Open saved reply")})`)).timed_out) {
       throw new Error("reopening Evidence did not keep the explicit discard");
