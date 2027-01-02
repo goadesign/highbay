@@ -1257,7 +1257,10 @@ var _ = Service("orders", func() {
 	emptyStories := *adoptedZero
 	emptyStories.Stories = []*genhighbay.StorySummary{}
 	savedZero := loadMetadataRecord(t, cp, adoptedZero.ChangeID)
-	emptyRevision, err := computeCanonicalRevision(&emptyStories, savedZero.owner, savedZero.designCommit)
+	emptyRevision, err := computeCanonicalRevisionWithEvidence(
+		&emptyStories, savedZero.owner, savedZero.designCommit, nil,
+		canonicalStorySummariesFromItems(emptyStories.Stories), nil, nil, savedZero.dependencyReview, nil, nil,
+	)
 	require.NoError(t, err)
 	assert.Equal(t, emptyRevision, adoptedZero.RequestRevision)
 }
