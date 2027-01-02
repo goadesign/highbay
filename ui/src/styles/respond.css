@@ -132,6 +132,7 @@
 }
 
 .response-question .activity-panel-reply-row {
+  align-items: center;
   flex-wrap: wrap;
 }
 
@@ -153,8 +154,19 @@
     order: 2;
   }
 
-  .response-prompt-line :is(time, span:not([class])) {
+  .response-prompt-meta {
     order: 3;
+  }
+
+  .response-pane .highbay-terminal-pane:has(.terminal-response-keys) {
+    border: 0;
+    background: transparent;
+  }
+
+  .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-viewport-wrap {
+    border: 1px solid var(--term-border);
+    border-radius: var(--r-md);
+    background: var(--term-bg);
   }
 
   .terminal-response-keys {

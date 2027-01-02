@@ -2499,7 +2499,7 @@ async function runRespondScenario(dt, input) {
       (${terminal})?.dataset.status === 'connected' &&
       Boolean(document.activeElement?.closest('.xterm'))`, "Respond did not focus the Architect terminal");
     await ready(`(${pane})?.textContent.includes('Needs permission') && (${pane})?.textContent.includes('Read the working copy') &&
-      (${pane})?.querySelector('.response-prompt-line time')?.textContent.startsWith('· Waiting since ') &&
+      (${pane})?.querySelector('.response-prompt-meta')?.textContent.startsWith('Codex · Waiting since ') &&
       (${terminal})?.querySelector('.xterm-rows')?.textContent.includes('Allow once')`,
       "Respond did not show the terminal's permission prompt");
     await capture("respond-permission");

@@ -8291,6 +8291,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-radius: var(--r-md);
   }
   .response-question .activity-panel-reply-row {
+    align-items: center;
     flex-wrap: wrap;
   }
   .response-question .activity-panel-reply-row :is(textarea, .brief-files) {
@@ -8307,8 +8308,17 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       flex-basis: 100%;
       order: 2;
     }
-    .response-prompt-line :is(time, span:not([class])) {
+    .response-prompt-meta {
       order: 3;
+    }
+    .response-pane .highbay-terminal-pane:has(.terminal-response-keys) {
+      border: 0;
+      background: transparent;
+    }
+    .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-viewport-wrap {
+      border: 1px solid var(--term-border);
+      border-radius: var(--r-md);
+      background: var(--term-bg);
     }
     .terminal-response-keys {
       display: grid;
@@ -134234,7 +134244,7 @@ count3
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Button, { variant: "ghost", "aria-label": "Next agent", title: "Next agent", onClick: () => controller.move(1), children: /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Icon, { name: "arrow" }) })
 ] }),
 menu
-] }), prompt = terminal?.prompt, reason = prompt?.reason, label = confirmation === "working" ? "Working" : confirmation === "answered" ? "Answered" : reason === void 0 ? "Needs your answer" : describeRoleAttention(reason === "unspecified" ? "unknown" : reason), when = prompt?.since ?? question?.asked_at;
+] }), prompt = terminal?.prompt, reason = prompt?.reason, label = confirmation === "working" ? "Working" : confirmation === "answered" ? "Answered" : reason === void 0 ? "Needs your answer" : describeRoleAttention(reason === "unspecified" ? "unknown" : reason), when = prompt?.since ?? question?.asked_at, launched = terminal?.role.launched, client = launched === void 0 ? void 0 : clientNames[launched.client];
 function nameFor(candidate) {
 let who = candidate.kind === "terminal" ? candidate.role : candidate.question;
 return formatSenderName(who.role, who.service_key, serviceTitles, singleServiceKey);
@@ -134257,11 +134267,13 @@ children: /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "re
 /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("div", { className: "response-prompt-line", children: [
 /* @__PURE__ */ (0, import_jsx_runtime73.jsx)(Badge, { variant: confirmation === void 0 ? "warning" : "success", children: label }),
 prompt?.title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("strong", { children: prompt.title }),
-terminal?.role.launched === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { children: clientNames[terminal.role.launched.client] }),
+client === void 0 && when === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("span", { className: "response-prompt-meta", children: [
+client,
+client !== void 0 && when !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { "aria-hidden": "true", children: " \xB7 " }) : null,
 when === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsxs)("time", { dateTime: when, children: [
-terminal?.role.launched === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("span", { "aria-hidden": "true", children: "\xB7 " }),
 terminal === void 0 ? "" : "Waiting since ",
 formatShortDateTime(when)
+] })
 ] })
 ] }),
 prompt?.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime73.jsx)("p", { className: "response-prompt-text", children: prompt.message }),

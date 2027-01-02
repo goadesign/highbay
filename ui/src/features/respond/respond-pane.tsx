@@ -214,6 +214,8 @@ export function RespondPane(props: RespondPaneProps) {
   const label = confirmation === "working" ? "Working" : confirmation === "answered" ? "Answered"
     : reason === undefined ? "Needs your answer" : describeRoleAttention(reason === "unspecified" ? "unknown" : reason);
   const when = prompt?.since ?? question?.asked_at;
+  const launched = terminal?.role.launched;
+  const client = launched === undefined ? undefined : clientNames[launched.client];
 
   function nameFor(candidate: ResponseItem): string {
     const who = candidate.kind === "terminal" ? candidate.role : candidate.question;
@@ -232,11 +234,13 @@ export function RespondPane(props: RespondPaneProps) {
       <div className="response-prompt-line">
         <Badge variant={confirmation === undefined ? "warning" : "success"}>{label}</Badge>
         {prompt?.title === undefined ? null : <strong>{prompt.title}</strong>}
-        {terminal?.role.launched === undefined ? null : <span>{clientNames[terminal.role.launched.client]}</span>}
-        {when === undefined ? null : <time dateTime={when}>
-          {terminal?.role.launched === undefined ? null : <span aria-hidden="true">· </span>}
-          {terminal === undefined ? "" : "Waiting since "}{formatShortDateTime(when)}
-        </time>}
+        {client === undefined && when === undefined ? null : <span className="response-prompt-meta">
+          {client}
+          {client !== undefined && when !== undefined ? <span aria-hidden="true"> · </span> : null}
+          {when === undefined ? null : <time dateTime={when}>
+            {terminal === undefined ? "" : "Waiting since "}{formatShortDateTime(when)}
+          </time>}
+        </span>}
       </div>
       {prompt?.message === undefined ? null : <p className="response-prompt-text">{prompt.message}</p>}
       {confirmation === undefined ? null : <div className="response-confirmation" data-response-advancing={advancing || undefined}
