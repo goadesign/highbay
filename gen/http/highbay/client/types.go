@@ -19492,8 +19492,7 @@ type VerificationPreparationResponseBody struct {
 type VerificationScenariosResponseBody struct {
 	// Current work after reading the scenario declaration.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
 }
 
@@ -19789,16 +19788,16 @@ type VerificationCompletedResponseBody struct {
 	SuiteID *string `form:"suite_id,omitempty" json:"suite_id,omitempty" xml:"suite_id,omitempty"`
 	// Dependency profile the suite ran the candidate with, such as sim.
 	Environment *string `form:"environment,omitempty" json:"environment,omitempty" xml:"environment,omitempty"`
-	// The builder view of the report.
-	Report *BuilderVerificationReportResponseBody `form:"report,omitempty" json:"report,omitempty" xml:"report,omitempty"`
-	// Finished Story flows whose required public scenarios the suite did not
-	// declare. Empty when no known requirement is missing.
+	// The verdict, the counts and every declared scenario.
+	Report *VerificationReportResponseBody `form:"report,omitempty" json:"report,omitempty" xml:"report,omitempty"`
+	// Finished Story flows whose required scenarios the suite did not declare.
+	// Empty when no known requirement is missing.
 	MissingRequiredTests []*MissingStoryTestResponseBody `form:"missing_required_tests,omitempty" json:"missing_required_tests,omitempty" xml:"missing_required_tests,omitempty"`
 }
 
-// BuilderVerificationReportResponseBody is used to define fields on response
-// body types.
-type BuilderVerificationReportResponseBody struct {
+// VerificationReportResponseBody is used to define fields on response body
+// types.
+type VerificationReportResponseBody struct {
 	// SHA-256 digest of the full report the evaluator saved; approve_merge and
 	// highbay approve take this digest.
 	ReportDigest *string `form:"report_digest,omitempty" json:"report_digest,omitempty" xml:"report_digest,omitempty"`
@@ -19831,13 +19830,14 @@ type VerificationCountsResponseBody struct {
 // VerificationScenarioResponseBody is used to define fields on response body
 // types.
 type VerificationScenarioResponseBody struct {
-	// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+	// Name the suite declares the scenario with.
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// How the scenario ended.
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
-	// The repair scenario's checks; empty for holdouts.
+	// The scenario's checks in the order it ran them; empty when it ran none.
 	Checks []*VerificationCheckResponseBody `form:"checks,omitempty" json:"checks,omitempty" xml:"checks,omitempty"`
-	// The repair scenario's environment error; empty for holdouts.
+	// Why the scenario could not be evaluated. Omitted when its checks alone
+	// explain the outcome.
 	Error *string `form:"error,omitempty" json:"error,omitempty" xml:"error,omitempty"`
 }
 
@@ -21565,9 +21565,8 @@ type VerificationAttemptResponseBody struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons,omitempty" json:"failure_reasons,omitempty" xml:"failure_reasons,omitempty"`
-	// Number of required public Story scenarios the suite did not declare.
-	// Returned only when the completed report omitted one or more known
-	// requirements.
+	// Number of required Story scenarios the suite did not declare. Returned only
+	// when the completed report omitted one or more known requirements.
 	MissingRequiredTestCount *int `form:"missing_required_test_count,omitempty" json:"missing_required_test_count,omitempty" xml:"missing_required_test_count,omitempty"`
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
@@ -21605,8 +21604,7 @@ type VerificationFailureResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Agreed service checked by the failure, when the run records an exact match.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Check represented by this row, when the reason comes from one public
-	// assertion.
+	// Check represented by this row, when the reason comes from one assertion.
 	Check *VerificationCheckLocationResponseBody `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
 	// Builder who can receive a reply about this check. Omitted when there is no
 	// single current repair assignment.
@@ -21616,7 +21614,7 @@ type VerificationFailureResponseBody struct {
 // VerificationCheckLocationResponseBody is used to define fields on response
 // body types.
 type VerificationCheckLocationResponseBody struct {
-	// Identifier of the public scenario that ran the check.
+	// Identifier of the scenario that ran the check.
 	ScenarioID *string `form:"scenario_id,omitempty" json:"scenario_id,omitempty" xml:"scenario_id,omitempty"`
 	// Zero-based position in the saved scenario's complete, unfiltered check list.
 	CheckIndex *int `form:"check_index,omitempty" json:"check_index,omitempty" xml:"check_index,omitempty"`
@@ -23462,7 +23460,7 @@ type BuilderCommitmentResponseBody struct {
 
 // BuilderRepairResponseBody is used to define fields on response body types.
 type BuilderRepairResponseBody struct {
-	// Material for the repair, including the Builder-safe verification findings.
+	// Material for the repair, including the verification findings.
 	Assignment *BuilderAssignmentResponseBody `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
 }
 
@@ -25404,7 +25402,7 @@ type VerificationFailureReplyRequestBody struct {
 // VerificationCheckLocationRequestBody is used to define fields on request
 // body types.
 type VerificationCheckLocationRequestBody struct {
-	// Identifier of the public scenario that ran the check.
+	// Identifier of the scenario that ran the check.
 	ScenarioID string `form:"scenario_id" json:"scenario_id" xml:"scenario_id"`
 	// Zero-based position in the saved scenario's complete, unfiltered check list.
 	CheckIndex int `form:"check_index" json:"check_index" xml:"check_index"`
@@ -101955,7 +101953,7 @@ func ValidateVerificationCompletedResponseBody(body *VerificationCompletedRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
 	}
 	if body.Report != nil {
-		if err2 := validateBuilderVerificationReportResponseBody(body.Report, "body.report"); err2 != nil {
+		if err2 := validateVerificationReportResponseBody(body.Report, "body.report"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -101985,7 +101983,7 @@ func validateVerificationCompletedResponseBody(body *VerificationCompletedRespon
 		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", path))
 	}
 	if body.Report != nil {
-		if err2 := validateBuilderVerificationReportResponseBody(body.Report, path+".report"); err2 != nil {
+		if err2 := validateVerificationReportResponseBody(body.Report, path+".report"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -101999,9 +101997,9 @@ func validateVerificationCompletedResponseBody(body *VerificationCompletedRespon
 	return
 }
 
-// ValidateBuilderVerificationReportResponseBody runs the validations defined
-// on BuilderVerificationReport
-func ValidateBuilderVerificationReportResponseBody(body *BuilderVerificationReportResponseBody) (err error) {
+// ValidateVerificationReportResponseBody runs the validations defined on
+// VerificationReport
+func ValidateVerificationReportResponseBody(body *VerificationReportResponseBody) (err error) {
 	if body.ReportDigest == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
 	}
@@ -102032,10 +102030,9 @@ func ValidateBuilderVerificationReportResponseBody(body *BuilderVerificationRepo
 	return
 }
 
-// validateBuilderVerificationReportResponseBody checks
-// BuilderVerificationReport and reports errors using the path supplied by its
-// caller
-func validateBuilderVerificationReportResponseBody(body *BuilderVerificationReportResponseBody, path string) (err error) {
+// validateVerificationReportResponseBody checks VerificationReport and reports
+// errors using the path supplied by its caller
+func validateVerificationReportResponseBody(body *VerificationReportResponseBody, path string) (err error) {
 	if body.ReportDigest == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", path))
 	}

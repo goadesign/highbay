@@ -48,8 +48,8 @@ evidence.
 - Always state the concrete caller/input, owner action (downstream calls and
   state changes), and observable/returned result (and error meaning) before any
   category label or abstraction.
-- Define domain terms (`Change Card`, `request_revision`, `holdout`, `run
-  directory`) on first use. For example, `get_change` reads the Change Card for
+- Define domain terms (`Change Card`, `request_revision`, `run directory`) on
+  first use. For example, `get_change` reads the Change Card for
   the caller's `change_id` and returns it only to its creator.
 - Never rely on unexplained session shorthand or metaphors (`CAS`, `sidecar`,
   `fence`, `receipt`, `aggregate`, `shell`, `hydration`, `projection`, `bridge`,
@@ -208,9 +208,10 @@ evidence.
   through `verify/candidate` (digest-pinned, explicit environment, isolated
   state directory) inside a supervised process group owned and stopped by the
   operation. These are ordinary OS processes with the user's file and network
-  access; never describe them as sandboxed or confined. Builder-facing output
-  always goes through `Report.ForBuilders()`, never exposing holdout scenario
-  names, checks, or logs to coding agents.
+  access; never describe them as sandboxed or confined. A report names every
+  test, with the reason for each failure, to the user and to agents alike. Raw
+  command output can hold passwords and local paths, so it stays in private
+  evidence files.
 - **Service-lifetime loops, fault isolation, and replay keys:** Long-lived
   supervision and observation loops (`hc` event subscriptions, Chorus watchers)
   retry transient downstream failures for the server's lifetime rather than

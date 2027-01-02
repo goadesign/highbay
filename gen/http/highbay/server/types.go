@@ -19492,8 +19492,7 @@ type VerificationPreparationResponseBody struct {
 type VerificationScenariosResponseBody struct {
 	// Current work after reading the scenario declaration.
 	Stage string `form:"stage" json:"stage" xml:"stage"`
-	// Number of declared scenarios, including hidden scenarios. This count does
-	// not identify any scenario.
+	// Number of declared scenarios.
 	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
 }
 
@@ -19789,16 +19788,16 @@ type VerificationCompletedResponseBody struct {
 	SuiteID string `form:"suite_id" json:"suite_id" xml:"suite_id"`
 	// Dependency profile the suite ran the candidate with, such as sim.
 	Environment string `form:"environment" json:"environment" xml:"environment"`
-	// The builder view of the report.
-	Report *BuilderVerificationReportResponseBody `form:"report" json:"report" xml:"report"`
-	// Finished Story flows whose required public scenarios the suite did not
-	// declare. Empty when no known requirement is missing.
+	// The verdict, the counts and every declared scenario.
+	Report *VerificationReportResponseBody `form:"report" json:"report" xml:"report"`
+	// Finished Story flows whose required scenarios the suite did not declare.
+	// Empty when no known requirement is missing.
 	MissingRequiredTests []*MissingStoryTestResponseBody `form:"missing_required_tests" json:"missing_required_tests" xml:"missing_required_tests"`
 }
 
-// BuilderVerificationReportResponseBody is used to define fields on response
-// body types.
-type BuilderVerificationReportResponseBody struct {
+// VerificationReportResponseBody is used to define fields on response body
+// types.
+type VerificationReportResponseBody struct {
 	// SHA-256 digest of the full report the evaluator saved; approve_merge and
 	// highbay approve take this digest.
 	ReportDigest string `form:"report_digest" json:"report_digest" xml:"report_digest"`
@@ -19831,13 +19830,14 @@ type VerificationCountsResponseBody struct {
 // VerificationScenarioResponseBody is used to define fields on response body
 // types.
 type VerificationScenarioResponseBody struct {
-	// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+	// Name the suite declares the scenario with.
 	ID string `form:"id" json:"id" xml:"id"`
 	// How the scenario ended.
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
-	// The repair scenario's checks; empty for holdouts.
+	// The scenario's checks in the order it ran them; empty when it ran none.
 	Checks []*VerificationCheckResponseBody `form:"checks,omitempty" json:"checks,omitempty" xml:"checks,omitempty"`
-	// The repair scenario's environment error; empty for holdouts.
+	// Why the scenario could not be evaluated. Omitted when its checks alone
+	// explain the outcome.
 	Error *string `form:"error,omitempty" json:"error,omitempty" xml:"error,omitempty"`
 }
 
@@ -21565,9 +21565,8 @@ type VerificationAttemptResponseBody struct {
 	// A bounded summary for a failed or unfinished attempt. Open the result for
 	// the full report.
 	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons" json:"failure_reasons" xml:"failure_reasons"`
-	// Number of required public Story scenarios the suite did not declare.
-	// Returned only when the completed report omitted one or more known
-	// requirements.
+	// Number of required Story scenarios the suite did not declare. Returned only
+	// when the completed report omitted one or more known requirements.
 	MissingRequiredTestCount *int `form:"missing_required_test_count,omitempty" json:"missing_required_test_count,omitempty" xml:"missing_required_test_count,omitempty"`
 	// The approved service or local dependency the person needs to address before
 	// retrying startup.
@@ -21605,8 +21604,7 @@ type VerificationFailureResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Agreed service checked by the failure, when the run records an exact match.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Check represented by this row, when the reason comes from one public
-	// assertion.
+	// Check represented by this row, when the reason comes from one assertion.
 	Check *VerificationCheckLocationResponseBody `form:"check,omitempty" json:"check,omitempty" xml:"check,omitempty"`
 	// Builder who can receive a reply about this check. Omitted when there is no
 	// single current repair assignment.
@@ -21616,7 +21614,7 @@ type VerificationFailureResponseBody struct {
 // VerificationCheckLocationResponseBody is used to define fields on response
 // body types.
 type VerificationCheckLocationResponseBody struct {
-	// Identifier of the public scenario that ran the check.
+	// Identifier of the scenario that ran the check.
 	ScenarioID string `form:"scenario_id" json:"scenario_id" xml:"scenario_id"`
 	// Zero-based position in the saved scenario's complete, unfiltered check list.
 	CheckIndex int `form:"check_index" json:"check_index" xml:"check_index"`
@@ -23462,7 +23460,7 @@ type BuilderCommitmentResponseBody struct {
 
 // BuilderRepairResponseBody is used to define fields on response body types.
 type BuilderRepairResponseBody struct {
-	// Material for the repair, including the Builder-safe verification findings.
+	// Material for the repair, including the verification findings.
 	Assignment *BuilderAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
 }
 
@@ -25404,7 +25402,7 @@ type VerificationFailureReplyRequestBody struct {
 // VerificationCheckLocationRequestBody is used to define fields on request
 // body types.
 type VerificationCheckLocationRequestBody struct {
-	// Identifier of the public scenario that ran the check.
+	// Identifier of the scenario that ran the check.
 	ScenarioID *string `form:"scenario_id,omitempty" json:"scenario_id,omitempty" xml:"scenario_id,omitempty"`
 	// Zero-based position in the saved scenario's complete, unfiltered check list.
 	CheckIndex *int `form:"check_index,omitempty" json:"check_index,omitempty" xml:"check_index,omitempty"`

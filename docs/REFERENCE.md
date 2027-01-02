@@ -43,7 +43,6 @@ an operation, who may call it, what it returns and how it refuses.
 | **Tests commit** | The commit at which Highbay accepted a build's tests, or the evaluator commit named in stored verification settings. Verification runs those tests. |
 | **Stored verification settings** | An evaluator the user stores with `highbay verification set`. With them, every change verifies with that evaluator and builds add no Tester. |
 | **Live target** | A running copy of the application, built from a commit by the server, on which the Builder tries prompt wording. Highbay never changes an application the user runs or deployed. |
-| **Hidden scenario** | A scenario whose name, inputs, checks and logs are never shown to the Builder. An evaluator marks it with the tag `holdout`; the Builder sees it only as `holdout-N`. Tests written by the Tester may not use the tag. |
 | **Run directory** | The private folder that holds one verification run: its request, its state, its report digest and its full output (`executor.log`). |
 | **`CP1` – `CP5`** | The checkpoint labels used in operation descriptions and the server's status lines: **CP1** agreeing the change, **CP2** previewing the architecture, **CP3** trying prompt wording on a live target, **CP4** verification, and **CP5** approval. |
 | **`input_binding`** | For one tool an agent in the application uses: its generated input schemas and the fields the compiler marks as injected. It describes the declared choices, not what the running application installed. |
@@ -1142,10 +1141,9 @@ committed application and evaluator into a private work folder, builds the
 application's binaries and the evaluator's program, runs
 the evaluator with the caller's shell environment (unlike
 [`verify_change`](#verify_change) on written tests, which gives only `PATH`,
-`TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR`), writes the full report to `<report-dir>/<digest>.json`, and
-prints the Builder view of the report (hidden scenarios shown only as
-`holdout-N`) to standard output. Then it writes one summary line to standard
-error, such as
+`TMPDIR` and `HIGHBAY_BUILD_TOOLS_DIR`), writes the report to `<report-dir>/<digest>.json`, and
+prints the same report to standard output. Then it writes one summary line to
+standard error, such as
 `highbay: verification report did not pass: 1/3 scenarios passed; failed: 1, not run: 1, harness errors: 0; not passing: "production_rollback_requires_approval", "staging_rollback_succeeds" (report 4f2c…)`.
 It exits 0 when the report completed and passed, and 1 otherwise.
 A report that did not pass is written and printed before the command exits
@@ -1167,7 +1165,7 @@ highbay verify \
   -binary correlator=./services/correlator/cmd/correlator \
   -binary commander=./services/commander/cmd/commander \
   -suite-repo . -suite-commit "$(git rev-parse HEAD)" -suite-module eval -suite-command ./gen/cmd/incidents-evals \
-  -request-revision starter -work-dir "$WORK_DIR" -report-dir "$REPORT_DIR" -builder-view
+  -request-revision starter -work-dir "$WORK_DIR" -report-dir "$REPORT_DIR"
 ```
 
 A system whose design declares Goa-AI agents also needs a Temporal
@@ -1198,10 +1196,9 @@ flag per candidate binary).
 | `-suite-module <dir>` | Evaluator module folder (default `.`; `eval` for a Highbay test module). |
 | `-suite-command <package>` *(required)* | The evaluator program's package, such as `./gen/cmd/incidents-evals` for a Highbay test module. |
 | `-request-revision <digest>` *(required)* | The `request_revision` recorded in the report. Without a Change Card, any label works if `highbay approve` gets the same one. |
-| `-work-dir <path>` *(required)* | A missing or empty operator-owned folder for this operation's checkouts, scratch, outputs, evidence and Go build cache. It is kept after the run, so retrying or running again requires a new or emptied `-work-dir`. Suite evidence can name hidden scenarios: keep this folder separate from builders' working copies and do not show it to builders. Programs running as you retain your file access. Relative paths resolve from the caller's directory. |
-| `-report-dir <path>` *(required)* | Where the full report is written; keep it from the Builder when scenarios are hidden. |
+| `-work-dir <path>` *(required)* | A missing or empty operator-owned folder for this operation's checkouts, scratch, outputs, evidence and Go build cache. It is kept after the run, so retrying or running again requires a new or emptied `-work-dir`. Keep this folder private: its logs can contain passwords and paths from your computer. Programs running as you retain your file access. Relative paths resolve from the caller's directory. |
+| `-report-dir <path>` *(required)* | Where the report is written. |
 | `-timeout <duration>` | Limit for the run (default `0`, no limit). A stopped run prints any partial report the evaluator saved and exits non-zero; a partial report can pass. |
-| `-builder-view` | Default `true`. `-builder-view=false` prints the full report and names hidden scenarios in the summary. Failures go to standard error in either view; do not show them to the Builder. |
 
 When a run ends without completing (`checkout`, `build`, `describe`, `suite`,
 `report` or `supervise`), `highbay verify` writes
@@ -1253,11 +1250,10 @@ services.
      "environment": "sim",
      "scenarios": [
        {"id": "auto_triage_and_rollback", "tags": ["repair"]},
-       {"id": "a_hidden_scenario", "tags": ["holdout"]}
+       {"id": "unauthorized_rollback_blocked"}
      ]
    }
    ```
-   A scenario tagged `holdout` is hidden in every builder view.
 2. **`--artifact <name>=<path> ...`.** One flag per bound binary. The program
    checks the flags against `Binaries`, pins each binary into a read-only
    store with [`candidate.Pin`](../verify/candidate/candidate.go), runs the
@@ -1267,11 +1263,10 @@ services.
    attaches the evidence of every binary it used, such as
    `pinned["intake"].Evidence("intake")`, which `highbay verify` compares with the
    digest it measured; missing or different evidence makes the scenario a
-   `harness_error`. The Builder view then says in one fixed sentence which
-   check failed; the names and digests the scenario reported stay in the
-   saved report. Exit codes: `0` all passed; `1` the suite ran and a
-   scenario failed; `2` the suite could not run or finish cleanly. The program
-   also accepts `--scenario <id>`, or `--tag <tag>`, and `--max-concurrency <n>`
+   `harness_error`, and the report gives the first difference as the reason,
+   such as `it did not record running "intake"`. Exit codes: `0` all passed;
+   `1` the suite ran and a scenario failed; `2` the suite could not run or
+   finish cleanly. The program also accepts `--scenario <id>`, or `--tag <tag>`, and `--max-concurrency <n>`
    for direct runs.
 3. **`--live --artifact <name>=<path> ...`** *(optional)*. Starts the
    application for a live target and is never used by verification. The
@@ -3370,7 +3365,7 @@ release binaries cannot be read, `unverified_approval` carries the saved
 approval and the reason. Publish the binaries from the original run to the
 commit's release folder and read the approval again. The read records why on
 its `controlplane.check_approval` span through the
-event `approval.hidden_tests_changed` when the tests changed, and the error
+event `approval.tests_changed` when the tests changed, and the error
 when the release binaries cannot be read.
 
 #### `propose_change`
@@ -5942,12 +5937,12 @@ Reads one run, whatever happened to the card since. It returns
 | `state.type` | Fields of `state.value` |
 | --- | --- |
 | `running` | `started_at` and `progress` |
-| `completed` | `suite_id`, `environment` and the Builder view of the `report`, in which hidden scenarios appear only as `holdout-N` |
+| `completed` | `suite_id`, `environment` and the `report`, which lists every scenario with its outcome, its checks and, when it could not be judged, the reason. The run's logs stay in the run directory. |
 | `not_completed` | `kind` (`execution_failed` or `interrupted`), `stage` (a verification stage below or `supervise` if the run's processes stopped) and a `summary`. The full output stays in the run directory's `executor.log`. |
 
 The running `progress` has a `type` and a `value`. The value carries the
 current `stage`. Once the suite declares its scenarios, the value also includes
-`scenario_total`, which counts every scenario, including hidden ones.
+`scenario_total`, which counts every scenario.
 
 | `progress.type` | `stage` | Work in progress |
 | --- | --- | --- |
@@ -5983,7 +5978,7 @@ report with `inputs_current: false`. Unreadable current records fail the read
 instead of returning a false match.
 
 For a completed project-suite run with a recorded Story, `missing_required_tests`
-lists any required public scenarios the suite omitted. Each item identifies
+lists any required scenarios the suite omitted. Each item identifies
 the Story and flow. An empty list records no known omission. The saved
 `report` describes the cases the suite declared. Highbay refuses approval for
 the incomplete verification even when the suite's reported cases passed.
@@ -5995,7 +5990,7 @@ suite exercised. The Tester describes how the checks cover individual examples.
 `GET /verifications/{run_id}/review`. **Output:** `VerificationReviewResult`.
 Only the user may call this read; agents use `get_verification`.
 
-Returns the same run status and builder-safe report fields as
+Returns the same run status and report fields as
 [`get_verification`](#get_verification), plus two required fields. `app_id`
 identifies the app that [`start_result`](#start_result) runs for this run, as
 [`get_live_target`](#get_live_target) names it. `review` holds:
@@ -6660,15 +6655,13 @@ of a Git error, that slice stays `active` and its Builder's next
 
 **Repairs after a failed verification.** When a verification of the
 assembled commit fails, the next `get_builder_assignment` reopens slices for
-repair, judging only from the Builder view of the report (hidden scenarios
-appear as `holdout-N`). A Story scenario's failure reopens the services of
-its flow and the services they depend on through the C4 model and Pulse. The
-design saved with the build's `request_revision` names those services, also
+repair, judging from the report's failed scenarios. A Story scenario's failure
+reopens the services of its flow and the services they depend on through the C4
+model and Pulse. The design saved with the build's `request_revision` names those services, also
 after the user agrees to a newer one. A failure whose checks name only
 `services/<svc>/` paths reopens those services. Any failure that cannot be
-attributed, a scenario that did not run or a harness error, or a failure of
-hidden scenarios only reopens every slice. Highbay wakes only the Builders of
-the services to reopen.
+attributed, a scenario that did not run, or a harness error reopens every
+slice. Highbay wakes only the Builders of the services to reopen.
 
 A reopened slice keeps its branch's commits and waits in the
 queue if its Builder already holds another service. If a newer base arrives
@@ -7045,9 +7038,8 @@ against the build's saved Story:
 4. Its verdict replaces `reported` and marks the Tester's assignment
    unread:
    - `needs_changes`, with findings, such as a missing hook method, a file
-     changed outside the test module, a scenario tagged `holdout`, a module
-     that does not declare exactly one evaluation suite, or a build or
-     listing that ran out of time (when building hits the 10-minute limit, the
+     changed outside the test module, a module that does not declare exactly
+     one evaluation suite, or a build or listing that ran out of time (when building hits the 10-minute limit, the
      finding says `The test program did not finish building within 10 minutes. Report again: the retained build cache can reuse compilation that completed. If it still does not finish, make the test module build faster, for example with fewer or smaller dependencies.`);
    - `accepted`: Highbay commits the tests on `highbay/tests-<n>` and starts
      verification once the candidate is assembled;
@@ -7618,7 +7610,7 @@ include answers (`revise_answers`), identify the subject of a design note
 contexts and the design note require `to: "guide"`. The architecture
 and flow contexts can go to any recipient. Use `live_target` with `to: "builder"`
 to ask a Builder to start or exercise a specific build. A `verification_failure`
-context addresses the Builder assigned to a public failed check. A successful
+context addresses the Builder assigned to a failed check. A successful
 request returns the posted message.
 An invalid selection or context returns `422`, such as `service_key targets
 only a builder worker` or `multiple service-scoped builders are registered;
@@ -8285,9 +8277,8 @@ three-service system built in the Studio layout:
 
 Its design, C4 model and design doc are in `design/`, `diagram/` and
 `docs/design/`, and its test module in `examples/incidents/eval` runs the
-Story's flow, four contract and recovery scenarios and one hidden scenario
-against all
-three services.
+Story's flow and five contract and recovery scenarios against all three
+services.
 
 ### Repository checks
 
@@ -8628,7 +8619,7 @@ go test -race -count=1 -timeout 5m -tags browser \
 │   ├── controlplane/            # Change Cards, the Studio, builds and slices, judging reports, checks, live target, verification, approval, operation policy, views page
 │   ├── project/                 # Project state, credentials, browser sessions, the team and its supervision
 │   ├── testwriter/              # Working copies and build branches, the Tester's check of its tests, and their commit
-│   ├── verify/                  # Verification runs, the builder view of reports, and approval checks
+│   ├── verify/                  # Verification runs, their reports, and approval checks
 │   ├── verifyrun/               # Supervised verification and live-target processes and run directories
 │   ├── designeval/              # Design evaluation, C4 client and command generation, test module generation
 │   ├── designversion/           # Reading the Architect's draft and its design files

@@ -93,10 +93,8 @@ REPORT_DIR="$VERIFY_DIR/reports"
 highbay verify \
   -candidate-repo . -candidate-commit "$(git rev-parse HEAD)" -binary [[.Name]]=./services/[[.Name]]/cmd/[[.Name]] \
   -suite-repo . -suite-commit "$(git rev-parse HEAD)" -suite-module eval -suite-command ./gen/cmd/[[.Name]]-evals \
-  -request-revision starter -work-dir "$WORK_DIR" -report-dir "$REPORT_DIR" -builder-view
+  -request-revision starter -work-dir "$WORK_DIR" -report-dir "$REPORT_DIR"
 ```
 
-The starter's scenarios are visible to anyone who can read its repository.
-Keep holdout scenarios in a separate evaluator repository outside the
-builder's access. Share the builder view of results with coding agents and
-keep the evaluator's work and report directories private.
+Keep the work and report directories private. Their logs can contain
+passwords and paths from your computer.

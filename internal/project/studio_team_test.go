@@ -189,10 +189,10 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	}
 }
 
-// TestStudioNotifyHoldoutAndRepairNotices verifies that notifyAssignments posts
-// identical build-level redacted holdout wakeup notices to every Studio Builder
-// slot and targeted repair notices to matched slots without leaking details.
-func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
+// TestStudioNotifyRepairNotices verifies that notifyAssignments posts the
+// repair notice to each Studio Builder slot a failed run reopened, and only to
+// those.
+func TestStudioNotifyRepairNotices(t *testing.T) {
 	server, fakes := teamServer(t)
 	record, _ := server.currentTeam()
 	channel := "#" + record.Team
@@ -205,14 +205,14 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 	}))
 	h1 := teamName("builder-1", record.ID)
 	h2 := teamName("builder-2", record.ID)
-	holdout := controlplane.TeamAssignments{
+	both := controlplane.TeamAssignments{
 		BuilderHasWork: true,
 		Unread: []controlplane.AssignmentGeneration{
-			{Role: "builder", Handle: h1, Generation: "gen-holdout-1", NoticeKind: controlplane.NoticeVerificationHoldout},
-			{Role: "builder", Handle: h2, Generation: "gen-holdout-2", NoticeKind: controlplane.NoticeVerificationHoldout},
+			{Role: "builder", Handle: h1, Generation: "gen-first-run-1", NoticeKind: controlplane.NoticeVerificationRepair},
+			{Role: "builder", Handle: h2, Generation: "gen-first-run-2", NoticeKind: controlplane.NoticeVerificationRepair},
 		},
 	}
-	server.notifyAssignments(t.Context(), holdout, 0)
+	server.notifyAssignments(t.Context(), both, 0)
 	require.Empty(t, fakes.chorus.posted(), "a notice posted before the first join can be behind the recipient's starting position")
 
 	server.team.observed.chorusRead(&genchorus.SwarmView{
@@ -223,27 +223,25 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 	}, true)
 
 	// Joined members receive the same notice even when neither is watching.
-	server.notifyAssignments(t.Context(), holdout, 0)
+	server.notifyAssignments(t.Context(), both, 0)
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 2)
 	assert.Contains(t, posts[0].Text, "@"+h1+" ")
 	assert.Contains(t, posts[1].Text, "@"+h2+" ")
-	assert.Equal(t, posts[0].Text[len("@"+h1+" "):], posts[1].Text[len("@"+h2+" "):], "holdout notice wording must be identical across all Builders")
-	assert.Contains(t, posts[0].Text, "hidden holdout check")
-	assert.NotContains(t, posts[0].Text, "intake")
-	assert.NotContains(t, posts[0].Text, "triage")
+	for _, post := range posts {
+		assert.Contains(t, post.Text, "inspect the findings")
+	}
 
-	// 2. Public failure targeting h2 wakes only h2 with the public repair wording.
+	// A later failure that reopens only h2's slice wakes only h2.
 	server.notifyAssignments(t.Context(), controlplane.TeamAssignments{
 		BuilderHasWork: true,
 		Unread: []controlplane.AssignmentGeneration{
-			{Role: "builder", Handle: h2, Generation: "gen-repair-2", NoticeKind: controlplane.NoticeVerificationRepair},
+			{Role: "builder", Handle: h2, Generation: "gen-second-run-2", NoticeKind: controlplane.NoticeVerificationRepair},
 		},
 	}, 0)
 	posts = fakes.chorus.posted()
 	require.Len(t, posts, 3)
 	assert.Contains(t, posts[2].Text, "@"+h2+" ")
-	assert.Contains(t, posts[2].Text, "inspect the public findings")
 }
 
 // TestStudioStaleServiceTerminalTicketRefused verifies that a service-scoped

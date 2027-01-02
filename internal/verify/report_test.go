@@ -15,11 +15,6 @@ import (
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
-// plantedArtifactToken stands for text a test program could put in a
-// scenario's artifact name or digest, such as a holdout scenario's name. It
-// must stay in the saved report and never reach the builder view.
-const plantedArtifactToken = "FAKE_HOLDOUT_refund_over_limit_417"
-
 // TestPinnedArtifactEvidenceSatisfiesTheBinding checks the contract between
 // an evaluator suite and the verifier: evidence produced by
 // candidate.Artifact.Evidence under each binary's bound name is what Assemble
@@ -133,136 +128,69 @@ func TestAssembleRejectsMalformedInput(t *testing.T) {
 	}
 }
 
-// TestForBuildersExposesNoHoldoutDetail checks that a holdout reaches builders
-// only as holdout-<n> and its outcome, whether its checks failed or its
-// record of the binaries it ran did not match the binding.
-func TestForBuildersExposesNoHoldoutDetail(t *testing.T) {
-	both := testBinding().Artifacts
-	mismatched := holdoutResult()
-	mismatched.Result.Artifacts = []eval.Artifact{
-		{Name: "candidate:orders", URI: "sha256:d1"},
-		{Name: "candidate:worker", URI: "sha256:" + plantedArtifactToken},
-	}
-	cases := []struct {
-		name    string
-		holdout eval.ScenarioReport
-		want    Outcome
-	}{
-		{"failed checks", holdoutResult(), OutcomeFailed},
-		{"record of binaries does not match", mismatched, OutcomeHarnessError},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			r, err := Assemble(testBinding(), testSuite(), eval.Report{SuiteID: "orders_acceptance", Scenarios: []eval.ScenarioReport{
-				scenario("a", true, both), scenario("b", true, both), c.holdout,
-			}}, 0)
-			require.NoError(t, err)
-			view := r.ForBuilders()
-			assert.Equal(t, []BuilderScenario{
-				{ID: "a", Outcome: OutcomePassed, Checks: []eval.Check{{Name: "check", Passed: true}}},
-				{ID: "b", Outcome: OutcomePassed, Checks: []eval.Check{{Name: "check", Passed: true}}},
-				{ID: "holdout-1", Holdout: true, Outcome: c.want},
-			}, view.Scenarios)
-			serialized, err := json.Marshal(view)
-			require.NoError(t, err)
-			for _, secret := range []string{
-				`"h"`, "secret_holdout_check", "holdout diagnostic", "candidate:",
-				plantedArtifactToken, "record of the binaries",
-			} {
-				assert.NotContains(t, string(serialized), secret, "the serialized builder response must not reveal %s", secret)
-			}
-		})
-	}
-}
-
-// TestForBuildersNamesTheFailedArtifactCheckOnly checks each of
-// checkArtifacts' five checks on a repair scenario: the saved report keeps
-// the full detail, with whatever names and digests the test program
-// reported, and the builder view shows only the fixed sentence for the check
-// that failed. A record failing several checks gives the same detail and
-// sentence on every assembly.
-func TestForBuildersNamesTheFailedArtifactCheckOnly(t *testing.T) {
+// TestReasonNamesTheFirstArtifactDifference checks each of checkArtifacts' five
+// checks: the scenario's Reason names the binary and what differs, and keeps
+// the scenario's own checks readable. A record failing several checks gives
+// the same sentence on every assembly.
+func TestReasonNamesTheFirstArtifactDifference(t *testing.T) {
 	const (
 		start = "The test program's record of the binaries it ran does not match what Highbay built ("
-		end   = "), so no check of this scenario counts; the full detail is in the saved report named by report_digest."
+		end   = "), so no check of this scenario counts."
 	)
 	orders := eval.Artifact{Name: "candidate:orders", URI: "sha256:d1"}
 	worker := eval.Artifact{Name: "candidate:worker", URI: "sha256:d2"}
-	planted := eval.Artifact{Name: "candidate:" + plantedArtifactToken, URI: "sha256:d3"}
+	extra := eval.Artifact{Name: "candidate:extra", URI: "sha256:d3"}
 	cases := []struct {
-		name      string
-		artifacts []eval.Artifact
-		detail    string
-		sentence  string
-		planted   bool
+		name       string
+		artifacts  []eval.Artifact
+		difference string
 	}{
 		{
-			name:      "digest unreadable",
-			artifacts: []eval.Artifact{orders, worker, {Name: "candidate:" + plantedArtifactToken, URI: "md5:d3"}},
-			detail:    "artifact candidate:" + plantedArtifactToken + " has no sha256 URI",
-			sentence:  start + "it recorded a binary without a SHA-256 digest" + end,
-			planted:   true,
+			name:       "digest unreadable",
+			artifacts:  []eval.Artifact{orders, worker, {Name: "candidate:extra", URI: "md5:d3"}},
+			difference: `it recorded "extra" without a SHA-256 digest`,
 		},
 		{
-			name:      "reported twice",
-			artifacts: []eval.Artifact{orders, worker, planted, planted},
-			detail:    `scenario reported binary "` + plantedArtifactToken + `" twice`,
-			sentence:  start + "it recorded the same binary more than once" + end,
-			planted:   true,
+			name:       "reported twice",
+			artifacts:  []eval.Artifact{orders, worker, extra, extra},
+			difference: `it recorded "extra" more than once`,
 		},
 		{
-			name:      "missing",
-			artifacts: []eval.Artifact{orders},
-			detail:    `scenario did not report executing bound binary "worker"`,
-			sentence:  start + "it did not record running a binary Highbay built" + end,
+			name:       "missing",
+			artifacts:  []eval.Artifact{orders},
+			difference: `it did not record running "worker"`,
 		},
 		{
-			name:      "digest mismatch",
-			artifacts: []eval.Artifact{orders, {Name: "candidate:worker", URI: "sha256:" + plantedArtifactToken}},
-			detail:    "scenario executed worker with digest " + plantedArtifactToken + ", bound d2",
-			sentence:  start + "it recorded a binary whose digest is not that of the binary Highbay built" + end,
-			planted:   true,
+			name:       "digest mismatch",
+			artifacts:  []eval.Artifact{orders, {Name: "candidate:worker", URI: "sha256:other"}},
+			difference: `the "worker" it recorded is not the one Highbay built`,
 		},
 		{
-			name:      "undeclared",
-			artifacts: []eval.Artifact{orders, worker, planted},
-			detail:    `scenario executed unbound binary "` + plantedArtifactToken + `"`,
-			sentence:  start + "it recorded running a binary Highbay did not build" + end,
-			planted:   true,
+			name:       "undeclared",
+			artifacts:  []eval.Artifact{orders, worker, extra},
+			difference: `it recorded running "extra", which Highbay did not build`,
 		},
 		{
-			name:      "nothing recorded names the first bound binary",
-			artifacts: nil,
-			detail:    `scenario did not report executing bound binary "orders"`,
-			sentence:  start + "it did not record running a binary Highbay built" + end,
+			name:       "nothing recorded names the first bound binary",
+			artifacts:  nil,
+			difference: `it did not record running "orders"`,
 		},
 		{
-			name: "missing comes before a mismatch and an undeclared binary",
-			artifacts: []eval.Artifact{
-				planted, {Name: "candidate:orders", URI: "sha256:" + plantedArtifactToken},
-			},
-			detail:   `scenario did not report executing bound binary "worker"`,
-			sentence: start + "it did not record running a binary Highbay built" + end,
-			planted:  true,
+			name:       "missing comes before a mismatch and an undeclared binary",
+			artifacts:  []eval.Artifact{extra, {Name: "candidate:orders", URI: "sha256:other"}},
+			difference: `it did not record running "worker"`,
 		},
 		{
 			name: "two mismatches name the first bound binary",
 			artifacts: []eval.Artifact{
-				{Name: "candidate:worker", URI: "sha256:other"},
-				{Name: "candidate:orders", URI: "sha256:" + plantedArtifactToken},
+				{Name: "candidate:worker", URI: "sha256:other"}, {Name: "candidate:orders", URI: "sha256:other"},
 			},
-			detail:   "scenario executed orders with digest " + plantedArtifactToken + ", bound d1",
-			sentence: start + "it recorded a binary whose digest is not that of the binary Highbay built" + end,
-			planted:  true,
+			difference: `the "orders" it recorded is not the one Highbay built`,
 		},
 		{
-			name: "an unreadable digest comes before an earlier duplicate",
-			artifacts: []eval.Artifact{
-				orders, orders, {Name: "candidate:" + plantedArtifactToken, URI: "md5:d3"},
-			},
-			detail:   "artifact candidate:" + plantedArtifactToken + " has no sha256 URI",
-			sentence: start + "it recorded a binary without a SHA-256 digest" + end,
-			planted:  true,
+			name:       "an unreadable digest comes before an earlier duplicate",
+			artifacts:  []eval.Artifact{orders, orders, {Name: "candidate:extra", URI: "md5:d3"}},
+			difference: `it recorded "extra" without a SHA-256 digest`,
 		},
 		{
 			name: "two undeclared binaries name the first by name",
@@ -270,8 +198,7 @@ func TestForBuildersNamesTheFailedArtifactCheckOnly(t *testing.T) {
 				orders, worker,
 				{Name: "candidate:zeta", URI: "sha256:d3"}, {Name: "candidate:alpha", URI: "sha256:d4"},
 			},
-			detail:   `scenario executed unbound binary "alpha"`,
-			sentence: start + "it recorded running a binary Highbay did not build" + end,
+			difference: `it recorded running "alpha", which Highbay did not build`,
 		},
 	}
 	for _, c := range cases {
@@ -287,69 +214,66 @@ func TestForBuildersNamesTheFailedArtifactCheckOnly(t *testing.T) {
 			for range 32 {
 				r, err := Assemble(testBinding(), testSuite(), evidence, 0)
 				require.NoError(t, err)
-				require.NotNil(t, r.Scenarios[1].Detail)
 				assert.Equal(t, OutcomeHarnessError, r.Scenarios[1].Outcome)
-				assert.Equal(t, c.detail, r.Scenarios[1].Detail.Error, "the saved report keeps the full detail")
+				assert.Equal(t, start+c.difference+end, r.Scenarios[1].Reason())
+				assert.Equal(t, []eval.Check{{Name: "check", Passed: true}}, r.Scenarios[1].Checks())
 				assert.Empty(t, r.Evidence.Scenarios[1].Error, "the suite's own report is kept unchanged")
-
-				view := r.ForBuilders()
-				assert.Equal(t, BuilderScenario{
-					ID: "b", Outcome: OutcomeHarnessError,
-					Checks: []eval.Check{{Name: "check", Passed: true}}, Error: c.sentence,
-				}, view.Scenarios[1])
-				serialized, err := json.Marshal(view)
-				require.NoError(t, err)
-				for _, private := range []string{plantedArtifactToken, "candidate:"} {
-					assert.NotContains(t, string(serialized), private, "the serialized builder response must not reveal %s", private)
-				}
-				saved, err := json.Marshal(r)
-				require.NoError(t, err)
-				if c.planted {
-					assert.Contains(t, string(saved), plantedArtifactToken, "the operator's saved report keeps what the test program reported")
-				}
 			}
 		})
 	}
 }
 
-// TestForBuildersKeepsTheSuitesOwnErrorAndChecks checks what the builder view
-// must keep showing verbatim for a repair scenario: the error the suite
-// reported, even when the scenario's record of binaries would also fail the
-// artifact check, and every check with its diagnostic.
-func TestForBuildersKeepsTheSuitesOwnErrorAndChecks(t *testing.T) {
+// TestScenarioKeepsTheSuitesOwnErrorAndChecks checks what a reader of a
+// scenario gets verbatim: the error the suite reported, even when the
+// scenario's record of binaries would also fail the artifact check, and every
+// check with its diagnostic. A scenario the suite never reported has neither.
+func TestScenarioKeepsTheSuitesOwnErrorAndChecks(t *testing.T) {
 	both := testBinding().Artifacts
 	failing := []eval.Check{{Name: "refund_total", Passed: false, Diagnostic: "refund was 12, want 10"}}
 	cases := []struct {
-		name     string
-		scenario eval.ScenarioReport
-		want     BuilderScenario
+		name      string
+		scenarios []eval.ScenarioReport
+		outcome   Outcome
+		reason    string
+		checks    []eval.Check
 	}{
 		{
-			name:     "environment error without a result",
-			scenario: eval.ScenarioReport{ID: "b", StartedAt: time.Now(), Error: "temporal never listened"},
-			want:     BuilderScenario{ID: "b", Outcome: OutcomeHarnessError, Error: "temporal never listened"},
+			name:    "not reported",
+			outcome: OutcomeNotRun,
+		},
+		{
+			name:      "environment error without a result",
+			scenarios: []eval.ScenarioReport{{ID: "b", StartedAt: time.Now(), Error: "temporal never listened"}},
+			outcome:   OutcomeHarnessError,
+			reason:    "temporal never listened",
 		},
 		{
 			name: "environment error with a result whose binaries do not match",
-			scenario: eval.ScenarioReport{ID: "b", StartedAt: time.Now(), Error: "temporal never listened",
-				Result: &eval.Result{Checks: failing, Artifacts: []eval.Artifact{{Name: "candidate:orders", URI: "sha256:other"}}}},
-			want: BuilderScenario{ID: "b", Outcome: OutcomeHarnessError, Checks: failing, Error: "temporal never listened"},
+			scenarios: []eval.ScenarioReport{{ID: "b", StartedAt: time.Now(), Error: "temporal never listened",
+				Result: &eval.Result{Checks: failing, Artifacts: []eval.Artifact{{Name: "candidate:orders", URI: "sha256:other"}}}}},
+			outcome: OutcomeHarnessError,
+			reason:  "temporal never listened",
+			checks:  failing,
 		},
 		{
 			name: "failed check with matching binaries",
-			scenario: eval.ScenarioReport{ID: "b", StartedAt: time.Now(), Result: &eval.Result{Checks: failing, Artifacts: []eval.Artifact{
+			scenarios: []eval.ScenarioReport{{ID: "b", StartedAt: time.Now(), Result: &eval.Result{Checks: failing, Artifacts: []eval.Artifact{
 				{Name: "candidate:orders", URI: "sha256:d1"}, {Name: "candidate:worker", URI: "sha256:d2"},
-			}}},
-			want: BuilderScenario{ID: "b", Outcome: OutcomeFailed, Checks: failing},
+			}}}},
+			outcome: OutcomeFailed,
+			checks:  failing,
 		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			r, err := Assemble(testBinding(), testSuite(), eval.Report{SuiteID: "orders_acceptance", Scenarios: []eval.ScenarioReport{
-				scenario("a", true, both), c.scenario, scenario("h", true, both),
-			}}, 0)
+			r, err := Assemble(testBinding(), testSuite(), eval.Report{SuiteID: "orders_acceptance",
+				Scenarios: append(c.scenarios, scenario("a", true, both), scenario("h", true, both))}, 0)
 			require.NoError(t, err)
-			assert.Equal(t, c.want, r.ForBuilders().Scenarios[1])
+			got := r.Scenarios[1]
+			assert.Equal(t, "b", got.ID)
+			assert.Equal(t, c.outcome, got.Outcome)
+			assert.Equal(t, c.reason, got.Reason())
+			assert.Equal(t, c.checks, got.Checks())
 		})
 	}
 }
@@ -456,14 +380,6 @@ func TestDecodeReportReadsExactlyOneSavedReport(t *testing.T) {
 	}
 }
 
-// holdoutResult is a failed holdout scenario whose name, checks and
-// diagnostics must stay inside the evaluator.
-func holdoutResult() eval.ScenarioReport {
-	s := scenario("h", false, testBinding().Artifacts)
-	s.Result.Checks = []eval.Check{{Name: "secret_holdout_check", Passed: false, Diagnostic: "holdout diagnostic"}}
-	return s
-}
-
 // testBinding returns a binding for two candidate binaries.
 func testBinding() Binding {
 	return Binding{
@@ -472,9 +388,9 @@ func testBinding() Binding {
 	}
 }
 
-// testSuite declares two repair scenarios and one holdout.
+// testSuite declares three scenarios.
 func testSuite() Suite {
-	return Suite{ID: "orders_acceptance", Environment: "sim", Scenarios: []Scenario{{ID: "a"}, {ID: "b"}, {ID: "h", Holdout: true}}}
+	return Suite{ID: "orders_acceptance", Environment: "sim", Scenarios: []Scenario{{ID: "a"}, {ID: "b"}, {ID: "h"}}}
 }
 
 // scenario builds a started scenario report that reports executing the given

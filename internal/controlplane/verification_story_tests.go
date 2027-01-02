@@ -40,7 +40,7 @@ func (c *ControlPlane) reconcileResumedStoryVerification(ctx context.Context, sa
 	}
 }
 
-// missingStoryTestResults projects only named public tests from the Story.
+// missingStoryTestResults names the Story's required tests the suite omitted.
 // An invalid mapping cannot name a missing test and cannot approve the run.
 func missingStoryTestResults(run verifyrun.Run) []*genhighbay.MissingStoryTest {
 	tests, err := run.MissingStoryTests()

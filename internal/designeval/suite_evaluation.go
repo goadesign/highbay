@@ -22,7 +22,7 @@ import (
 
 // maxSuiteResultBytes bounds what the server allocates when reading one
 // compiler's suite report. It applies only to the JSON metadata file, which
-// contains scenario names and holdout markers, and is read into memory whole.
+// contains scenario names and their Story flows, and is read into memory whole.
 const maxSuiteResultBytes = 16 << 20
 
 // suiteEvaluationSource reads only the evaluated suite declarations. The
@@ -34,7 +34,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"slices"
 
 	_ {{DESIGN_IMPORT}}
 	evalexpr "goa.design/goa-ai/eval/expr"
@@ -43,7 +42,6 @@ import (
 
 type scenario struct {
 	ID string ` + "`json:\"id\"`" + `
-	Holdout bool ` + "`json:\"holdout\"`" + `
 	FlowKey string ` + "`json:\"flow_key,omitempty\"`" + `
 	CoveredExampleIDs []string ` + "`json:\"covered_example_ids,omitempty\"`" + `
 }
@@ -90,7 +88,7 @@ func main() {
 	}{SuiteID: suite.Name, Scenarios: make([]scenario, len(suite.Scenarios))}
 	for i, sc := range suite.Scenarios {
 		item := byScenario[sc.Name]
-		item.ID, item.Holdout = sc.Name, slices.Contains(sc.Tags, "holdout")
+		item.ID = sc.Name
 		result.Scenarios[i] = item
 	}
 	data, err := json.Marshal(result)

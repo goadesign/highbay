@@ -53,8 +53,8 @@ var (
 	// 40-span dumps (~4,850 input tokens).
 	triageBudget = tokenBudget{maxInputTokens: 4200, maxOutputTokens: 400}
 
-	// holdoutBudget bounds a two-turn Incident Commander holdout run without rollback.
-	holdoutBudget = tokenBudget{maxInputTokens: 3200, maxOutputTokens: 400}
+	// noRollbackBudget bounds a two-turn Incident Commander run without rollback.
+	noRollbackBudget = tokenBudget{maxInputTokens: 3200, maxOutputTokens: 400}
 )
 
 // newMeteredProvider wraps inner so token usage across turns can be asserted.

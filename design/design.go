@@ -460,24 +460,24 @@ var GetVerificationPayload = Type("GetVerificationPayload", func() {
 	Required("run_id")
 })
 
-// VerificationCheck is one check of a repair scenario.
+// VerificationCheck is one check of a scenario.
 var VerificationCheck = Type("VerificationCheck", func() {
-	Description("One deterministic check of a repair scenario.")
+	Description("One deterministic check of a scenario.")
 	Attribute("name", String, "Check name.")
 	Attribute("passed", Boolean, "Whether the check passed.")
 	Attribute("diagnostic", String, "Why the check failed; empty when it passed.")
 	Required("name", "passed")
 })
 
-// VerificationScenario is one declared scenario in the builder view.
+// VerificationScenario is one declared scenario and how it ended.
 var VerificationScenario = Type("VerificationScenario", func() {
-	Description("One declared scenario as builders see it. Repair scenarios carry their name, checks and environment error; holdout scenarios appear only as holdout-<n> with their outcome.")
-	Attribute("id", String, "Scenario name for a repair scenario, or holdout-<n> for a holdout.")
+	Description("One declared scenario with its name, its outcome, its checks and the reason it could not be evaluated.")
+	Attribute("id", String, "Name the suite declares the scenario with.")
 	Attribute("outcome", String, "How the scenario ended.", func() {
 		Enum("passed", "failed", "not_run", "harness_error")
 	})
-	Attribute("checks", ArrayOf(VerificationCheck), "The repair scenario's checks; empty for holdouts.")
-	Attribute("error", String, "The repair scenario's environment error; empty for holdouts.")
+	Attribute("checks", ArrayOf(VerificationCheck), "The scenario's checks in the order it ran them; empty when it ran none.")
+	Attribute("error", String, "Why the scenario could not be evaluated. Omitted when its checks alone explain the outcome.")
 	Required("id", "outcome")
 })
 
@@ -492,9 +492,9 @@ var VerificationCounts = Type("VerificationCounts", func() {
 	Required("required", "passed", "failed", "not_run", "harness_error")
 })
 
-// BuilderVerificationReport is the builder view of a CP4 report.
-var BuilderVerificationReport = Type("BuilderVerificationReport", func() {
-	Description("The builder view of a Checkpoint 4 verification report: counts, verdict and repair scenario checks. Holdout details, evidence and logs stay with the evaluator.")
+// VerificationReport is the result of a CP4 run as the user and agents read it.
+var VerificationReport = Type("VerificationReport", func() {
+	Description("The result of a Checkpoint 4 verification: the verdict, the counts and every declared scenario with its checks. The raw evidence and logs stay in the saved report and the run directory.")
 	Attribute("report_digest", String, "SHA-256 digest of the full report the evaluator saved; approve_merge and highbay approve take this digest.")
 	Attribute("counts", VerificationCounts, "Every declared scenario, counted by outcome.")
 	Attribute("passed", Boolean, "The verdict: true only when every declared scenario passed and the suite ran cleanly.")
@@ -503,9 +503,9 @@ var BuilderVerificationReport = Type("BuilderVerificationReport", func() {
 	Required("report_digest", "counts", "passed", "suite_failed", "scenarios")
 })
 
-// MissingStoryTest identifies a required public scenario the suite omitted.
+// MissingStoryTest identifies a required scenario the suite omitted.
 var MissingStoryTest = Type("MissingStoryTest", func() {
-	Description("A finished flow from the accepted Story and the public scenario its project suite did not declare.")
+	Description("A finished flow from the accepted Story whose required scenario the project's suite did not declare.")
 	Attribute("story", String, "Story that contains the finished flow.")
 	Attribute("flow_key", String, "Key of the finished flow in that Story.")
 	Required("story", "flow_key")
@@ -516,9 +516,9 @@ var VerificationCompleted = Type("VerificationCompleted", func() {
 	Description("The run produced a verification report. An omitted Story test prevents approval even when the suite passed.")
 	Attribute("suite_id", String, "Evaluator suite the report was produced by.")
 	Attribute("environment", String, "Dependency profile the suite ran the candidate with, such as sim.")
-	Attribute("report", BuilderVerificationReport, "The builder view of the report.")
+	Attribute("report", VerificationReport, "The verdict, the counts and every declared scenario.")
 	Attribute("missing_required_tests", ArrayOf(MissingStoryTest),
-		"Finished Story flows whose required public scenarios the suite did not declare. Empty when no known requirement is missing.")
+		"Finished Story flows whose required scenarios the suite did not declare. Empty when no known requirement is missing.")
 	Required("suite_id", "environment", "report", "missing_required_tests")
 })
 
@@ -852,7 +852,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("verify_change", func() {
-		Description("Start Checkpoint 4 verification of a candidate commit for the change's open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.")
+		Description("Start Checkpoint 4 verification of a candidate commit for the change's open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change's build must be the project's open build, not dropped, and the builder's working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project's repository: the candidate is on highbay/build-<n>, descends from the build's base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build's branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build's agreed design source version for version; and every design version at its merge base with the project's commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator's evaluator. Otherwise Highbay must have accepted the build's tests: the run builds the candidate's service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user's file and network access. get_verification reads its state, its result and where its tests came from. A candidate the user already merged still verifies.")
 		Payload(VerifyChangePayload)
 		Result(VerificationRun)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
@@ -885,7 +885,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("get_verification", func() {
-		Description("Return the current state of a verification run to the owner who started it: running, completed with the builder view of its report, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.")
+		Description("Return the current state of a verification run to the owner who started it: running, completed with its verdict and every scenario, or not completed with where it stopped, and where its tests came from. A run keeps the Change Card revision it was started for. The test writer reads only the runs of a change it has an assignment for.")
 		Payload(GetVerificationPayload)
 		Result(VerificationRun)
 		Error("not_found", ErrorResult, "No verification run exists with this run_id.")

@@ -2884,7 +2884,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BuilderRepairTransport struct {
-		// Material for the repair, including the Builder-safe verification findings.
+		// Material for the repair, including the verification findings.
 		Assignment *BuilderAssignmentTransport `json:"assignment"`
 	}
 	// BuilderReplacedTransport is the internal JSON transport type for BuilderReplacedTransport.
@@ -2934,24 +2934,6 @@ type (
 		LastCheckAt *string `json:"last_check_at,omitempty"`
 		// Number of repair or check findings currently open on this slice.
 		FindingCount *int `json:"finding_count"`
-	}
-	// BuilderVerificationReportTransport is the internal JSON transport type for BuilderVerificationReportTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	BuilderVerificationReportTransport struct {
-		// SHA-256 digest of the full report the evaluator saved; approve_merge and
-		// highbay approve take this digest.
-		ReportDigest *string `json:"report_digest"`
-		// Every declared scenario, counted by outcome.
-		Counts *VerificationCountsTransport `json:"counts"`
-		// The verdict: true only when every declared scenario passed and the suite ran
-		// cleanly.
-		Passed *bool `json:"passed"`
-		// Whether the evaluator suite itself failed or ended abnormally.
-		SuiteFailed *bool `json:"suite_failed"`
-		// Every declared scenario in declaration order.
-		Scenarios []*VerificationScenarioTransport `json:"scenarios"`
 	}
 	// BuilderWaitingTransport is the internal JSON transport type for BuilderWaitingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6482,9 +6464,8 @@ type (
 		// A bounded summary for a failed or unfinished attempt. Open the result for
 		// the full report.
 		FailureReasons []*VerificationFailureTransport `json:"failure_reasons"`
-		// Number of required public Story scenarios the suite did not declare.
-		// Returned only when the completed report omitted one or more known
-		// requirements.
+		// Number of required Story scenarios the suite did not declare. Returned only
+		// when the completed report omitted one or more known requirements.
 		MissingRequiredTestCount *int `json:"missing_required_test_count,omitempty"`
 		// The approved service or local dependency the person needs to address before
 		// retrying startup.
@@ -6516,7 +6497,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationCheckLocationTransport struct {
-		// Identifier of the public scenario that ran the check.
+		// Identifier of the scenario that ran the check.
 		ScenarioID *string `json:"scenario_id"`
 		// Zero-based position in the saved scenario's complete, unfiltered check list.
 		CheckIndex *int `json:"check_index"`
@@ -6542,10 +6523,10 @@ type (
 		SuiteID *string `json:"suite_id"`
 		// Dependency profile the suite ran the candidate with, such as sim.
 		Environment *string `json:"environment"`
-		// The builder view of the report.
-		Report *BuilderVerificationReportTransport `json:"report"`
-		// Finished Story flows whose required public scenarios the suite did not
-		// declare. Empty when no known requirement is missing.
+		// The verdict, the counts and every declared scenario.
+		Report *VerificationReportTransport `json:"report"`
+		// Finished Story flows whose required scenarios the suite did not declare.
+		// Empty when no known requirement is missing.
 		MissingRequiredTests []*MissingStoryTestTransport `json:"missing_required_tests"`
 	}
 	// VerificationCountsTransport is the internal JSON transport type for VerificationCountsTransport.
@@ -6576,8 +6557,7 @@ type (
 		FlowKey *string `json:"flow_key,omitempty"`
 		// Agreed service checked by the failure, when the run records an exact match.
 		ServiceKey *string `json:"service_key,omitempty"`
-		// Check represented by this row, when the reason comes from one public
-		// assertion.
+		// Check represented by this row, when the reason comes from one assertion.
 		Check *VerificationCheckLocationTransport `json:"check,omitempty"`
 		// Builder who can receive a reply about this check. Omitted when there is no
 		// single current repair assignment.
@@ -6617,6 +6597,24 @@ type (
 		ServiceKey *string `json:"service_key"`
 		// Identity derived from the saved repair assignment.
 		Generation *string `json:"generation"`
+	}
+	// VerificationReportTransport is the internal JSON transport type for VerificationReportTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationReportTransport struct {
+		// SHA-256 digest of the full report the evaluator saved; approve_merge and
+		// highbay approve take this digest.
+		ReportDigest *string `json:"report_digest"`
+		// Every declared scenario, counted by outcome.
+		Counts *VerificationCountsTransport `json:"counts"`
+		// The verdict: true only when every declared scenario passed and the suite ran
+		// cleanly.
+		Passed *bool `json:"passed"`
+		// Whether the evaluator suite itself failed or ended abnormally.
+		SuiteFailed *bool `json:"suite_failed"`
+		// Every declared scenario in declaration order.
+		Scenarios []*VerificationScenarioTransport `json:"scenarios"`
 	}
 	// VerificationReviewTransport is the internal JSON transport type for VerificationReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -6719,13 +6717,14 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationScenarioTransport struct {
-		// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+		// Name the suite declares the scenario with.
 		ID *string `json:"id"`
 		// How the scenario ended.
 		Outcome *string `json:"outcome"`
-		// The repair scenario's checks; empty for holdouts.
+		// The scenario's checks in the order it ran them; empty when it ran none.
 		Checks []*VerificationCheckTransport `json:"checks,omitempty"`
-		// The repair scenario's environment error; empty for holdouts.
+		// Why the scenario could not be evaluated. Omitted when its checks alone
+		// explain the outcome.
 		Error *string `json:"error,omitempty"`
 	}
 	// VerificationScenariosTransport is the internal JSON transport type for VerificationScenariosTransport.
@@ -6735,8 +6734,7 @@ type (
 	VerificationScenariosTransport struct {
 		// Current work after reading the scenario declaration.
 		Stage *VerificationStageTransport `json:"stage"`
-		// Number of declared scenarios, including hidden scenarios. This count does
-		// not identify any scenario.
+		// Number of declared scenarios.
 		ScenarioTotal *int `json:"scenario_total"`
 	}
 	// VerificationStageTransport is the internal JSON transport type for VerificationStageTransport.

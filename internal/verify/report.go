@@ -6,8 +6,7 @@
 // commit and request revision, the evaluator suite and its commit, the digest
 // of every candidate binary the suite actually executed, and the environment
 // profile. Every scenario the suite declares is accounted for in the
-// denominator, and holdout scenarios are reduced to anonymous outcomes in the
-// view returned to builders.
+// denominator.
 //
 // Precondition: the candidate's prompts and configuration are fixed by its
 // binaries, whose digests the report binds, and by what the trusted evaluator
@@ -77,8 +76,6 @@ type (
 	Scenario struct {
 		// ID is the scenario identifier.
 		ID string `json:"id"`
-		// Holdout marks scenarios whose details builders must never see.
-		Holdout bool `json:"holdout"`
 	}
 
 	// Outcome is the result of one required scenario.
@@ -88,12 +85,12 @@ type (
 	ScenarioResult struct {
 		// ID is the scenario identifier.
 		ID string `json:"id"`
-		// Holdout marks a holdout scenario.
-		Holdout bool `json:"holdout"`
 		// Outcome is how the scenario ended.
 		Outcome Outcome `json:"outcome"`
-		// Detail is the evaluator's scenario report, kept for operators and
-		// removed from the builder view for holdout scenarios.
+		// Detail is the evaluator's scenario report, nil when the suite
+		// reported nothing for the scenario. Its Error also says why Assemble
+		// refused the scenario's record of the binaries it ran. Readers use
+		// Checks and Reason.
 		Detail *eval.ScenarioReport `json:"detail,omitempty"`
 	}
 
@@ -109,23 +106,6 @@ type (
 		NotRun int `json:"not_run"`
 		// HarnessError counts scenarios whose environment broke.
 		HarnessError int `json:"harness_error"`
-	}
-
-	// artifactFaultKind names which of checkArtifacts' five checks failed.
-	// It is never stored: Assemble and ForBuilders each derive it from the
-	// binding and the scenario's reported artifacts.
-	artifactFaultKind string
-
-	// artifactFault is the first failed check of a scenario's record of the
-	// candidate binaries it ran, in checkArtifacts' fixed order. The zero
-	// value means every check passed.
-	artifactFault struct {
-		// kind is the check that failed; empty when none did.
-		kind artifactFaultKind
-		// detail is the full description with the names and digests the
-		// scenario reported. Assemble keeps it in the saved report for the
-		// operator; ForBuilders never shows it.
-		detail string
 	}
 
 	// Report is the CP4 verification report. Suite and Evidence are the
@@ -173,59 +153,24 @@ const (
 	// URI "sha256:<digest>".
 	artifactPrefix = "candidate:"
 
-	// artifactDigestUnreadable means a candidate artifact's URI is not a
-	// "sha256:" digest, so what the scenario ran cannot be compared.
-	artifactDigestUnreadable artifactFaultKind = "digest_unreadable"
-	// artifactReportedTwice means the scenario recorded the same binary name
-	// more than once, so which digest it ran is ambiguous.
-	artifactReportedTwice artifactFaultKind = "reported_twice"
-	// artifactMissing means the scenario recorded nothing for a bound binary.
-	artifactMissing artifactFaultKind = "missing"
-	// artifactDigestMismatch means the scenario recorded a bound binary with
-	// a digest other than the bound one.
-	artifactDigestMismatch artifactFaultKind = "digest_mismatch"
-	// artifactUndeclared means the scenario recorded a binary the binding
-	// does not name.
-	artifactUndeclared artifactFaultKind = "undeclared"
-
-	// artifactSentenceStart and artifactSentenceEnd frame every sentence in
-	// artifactFaultSentences; the words between them say which check failed.
-	artifactSentenceStart = "The test program's record of the binaries it ran does not match what Highbay built ("
-	artifactSentenceEnd   = "), so no check of this scenario counts; " +
-		"the full detail is in the saved report named by report_digest."
+	// artifactMismatch is the sentence a report gives when a scenario's record
+	// of the binaries it ran differs from the binding. It takes the first
+	// difference checkArtifacts found.
+	artifactMismatch = "The test program's record of the binaries it ran does not match what Highbay built (%s), " +
+		"so no check of this scenario counts."
 )
 
-var (
-	// ErrStaleReport reports that a report no longer describes the change
-	// being promoted.
-	ErrStaleReport = errors.New("verification report does not match the change being promoted")
-
-	// artifactFaultSentences holds, for each failed artifact check, the one
-	// sentence ForBuilders shows instead of the check's detail. Each is fixed
-	// text: it names the kind of mismatch and where the detail is kept, never
-	// a binary name or digest, because those come from the test program's
-	// report.
-	artifactFaultSentences = map[artifactFaultKind]string{
-		artifactDigestUnreadable: artifactSentenceStart +
-			"it recorded a binary without a SHA-256 digest" + artifactSentenceEnd,
-		artifactReportedTwice: artifactSentenceStart +
-			"it recorded the same binary more than once" + artifactSentenceEnd,
-		artifactMissing: artifactSentenceStart +
-			"it did not record running a binary Highbay built" + artifactSentenceEnd,
-		artifactDigestMismatch: artifactSentenceStart +
-			"it recorded a binary whose digest is not that of the binary Highbay built" + artifactSentenceEnd,
-		artifactUndeclared: artifactSentenceStart +
-			"it recorded running a binary Highbay did not build" + artifactSentenceEnd,
-	}
-)
+// ErrStaleReport reports that a report no longer describes the change being
+// promoted.
+var ErrStaleReport = errors.New("verification report does not match the change being promoted")
 
 // Assemble builds the CP4 report for binding from the evaluator's suite
 // declaration and the suite's original eval.Report, which it keeps as
 // evidence. Each declared scenario counts once. A scenario passes only when
 // the suite says it passed and it reports executing exactly the binding's
 // candidate binaries; a scenario that reports a missing, extra or different
-// binary is a harness error whose detail carries checkArtifacts' description
-// of the first failed check, so the same inputs always give the same report.
+// binary is a harness error whose Reason names the first difference
+// checkArtifacts found, so the same inputs always give the same report.
 // A suite-level error fails the report while keeping every scenario result.
 // Malformed input (an empty suite, empty or duplicate declared IDs, duplicate
 // or undeclared result IDs) is rejected.
@@ -240,7 +185,7 @@ func Assemble(binding Binding, suite Suite, evidence eval.Report, suiteExit int)
 	r := Report{Binding: binding, Suite: suite, Evidence: evidence, SuiteError: evidence.Error,
 		SuiteExit: suiteExit, Counts: Counts{Required: len(suite.Scenarios)}}
 	for _, declared := range suite.Scenarios {
-		res := ScenarioResult{ID: declared.ID, Holdout: declared.Holdout}
+		res := ScenarioResult{ID: declared.ID}
 		s, ok := byID[declared.ID]
 		switch {
 		case !ok:
@@ -255,12 +200,9 @@ func Assemble(binding Binding, suite Suite, evidence eval.Report, suiteExit int)
 			if s.Passed {
 				res.Outcome = OutcomePassed
 			}
-			// The suite reported no error of its own here, so a detail error
-			// on a started scenario with a result is always this check's.
-			// ForBuilders relies on that to recognise it.
-			if fault := checkArtifacts(binding.Artifacts, s.Result.Artifacts); fault.kind != "" {
+			if difference := checkArtifacts(binding.Artifacts, s.Result.Artifacts); difference != "" {
 				res.Outcome = OutcomeHarnessError
-				s.Error = fault.detail
+				s.Error = fmt.Sprintf(artifactMismatch, difference)
 			}
 		}
 		r.Counts.add(res.Outcome)
@@ -273,87 +215,6 @@ func Assemble(binding Binding, suite Suite, evidence eval.Report, suiteExit int)
 	}
 	r.Digest = digest
 	return r, nil
-}
-
-// BuilderReport is the only verification result builders receive. It carries
-// counts, the verdict and, for repair scenarios only, their checks and
-// diagnostics. Holdout scenarios appear only as anonymous outcomes; their
-// names, declarations, evidence and artifacts never leave the evaluator.
-type BuilderReport struct {
-	// ReportDigest identifies the full report this view was derived from.
-	ReportDigest string `json:"report_digest"`
-	// Counts covers every declared scenario.
-	Counts Counts `json:"counts"`
-	// Passed is the report's verdict.
-	Passed bool `json:"passed"`
-	// SuiteFailed reports that the evaluation run itself failed or ended
-	// abnormally, without its details.
-	SuiteFailed bool `json:"suite_failed"`
-	// Scenarios lists every declared scenario in declaration order.
-	Scenarios []BuilderScenario `json:"scenarios"`
-}
-
-// BuilderScenario is one scenario in the builder view.
-type BuilderScenario struct {
-	// ID is the scenario name for repair scenarios and "holdout-<n>" for
-	// holdouts.
-	ID string `json:"id"`
-	// Holdout reports whether this entry is a redacted holdout outcome. It is
-	// kept out of JSON output so the wire schema stays unchanged.
-	Holdout bool `json:"-"`
-	// Outcome is how the scenario ended.
-	Outcome Outcome `json:"outcome"`
-	// Checks are the repair scenario's checks with their diagnostics; empty
-	// for holdouts.
-	Checks []eval.Check `json:"checks,omitempty"`
-	// Error is the repair scenario's environment error as the suite reported
-	// it, or, when the scenario's record of the binaries it ran failed
-	// Highbay's artifact check, the fixed sentence for the check that failed;
-	// empty for holdouts.
-	Error string `json:"error,omitempty"`
-}
-
-// ForBuilders returns the builder view of the report: what get_verification,
-// list_verifications and `highbay verify` show by default. A holdout keeps only
-// its position and outcome. A repair scenario keeps its name, its checks and
-// the error the suite reported for it. An error Assemble wrote because the
-// scenario's record of the binaries it ran failed checkArtifacts is not the
-// suite's: it quotes names and digests from the test program's report, so
-// the view shows the fixed sentence for the failed check instead, and the
-// detail stays in the saved report. Such an error is recognised without a
-// stored mark: the scenario is a harness error with a result, and the suite's
-// own entry for it in Evidence reports no error.
-func (r Report) ForBuilders() BuilderReport {
-	b := BuilderReport{ReportDigest: r.Digest, Counts: r.Counts, Passed: r.Passed,
-		SuiteFailed: r.SuiteError != "" || r.SuiteExit != 0}
-	// suiteErrors holds each scenario's error as the suite itself reported
-	// it, before Assemble added its own.
-	suiteErrors := make(map[string]string, len(r.Evidence.Scenarios))
-	for _, s := range r.Evidence.Scenarios {
-		suiteErrors[s.ID] = s.Error
-	}
-	holdouts := 0
-	for _, s := range r.Scenarios {
-		bs := BuilderScenario{ID: s.ID, Outcome: s.Outcome}
-		if s.Holdout {
-			holdouts++
-			bs.ID = fmt.Sprintf("holdout-%d", holdouts)
-			bs.Holdout = true
-		} else if s.Detail != nil {
-			bs.Error = s.Detail.Error
-			if s.Detail.Result != nil {
-				bs.Checks = s.Detail.Result.Checks
-				if s.Outcome == OutcomeHarnessError && suiteErrors[s.ID] == "" {
-					// Assemble wrote this error: show which check failed,
-					// never the check's own words.
-					fault := checkArtifacts(r.Binding.Artifacts, s.Detail.Result.Artifacts)
-					bs.Error = artifactFaultSentences[fault.kind]
-				}
-			}
-		}
-		b.Scenarios = append(b.Scenarios, bs)
-	}
-	return b
 }
 
 // Approve checks, at promotion time, that report still describes current. It
@@ -417,23 +278,47 @@ func (r Report) CheckDigest() error {
 	return nil
 }
 
+// SuiteFailed reports whether the evaluation run itself failed or exited with
+// a failure. A suite also exits with a failure when one of its scenarios fails.
+func (r Report) SuiteFailed() bool {
+	return r.SuiteError != "" || r.SuiteExit != suitecmd.ExitPassed
+}
+
+// Checks returns the scenario's checks with their diagnostics, in the order
+// the suite ran them. There are none when the scenario gave no result.
+func (s ScenarioResult) Checks() []eval.Check {
+	if s.Detail == nil || s.Detail.Result == nil {
+		return nil
+	}
+	return s.Detail.Result.Checks
+}
+
+// Reason returns why the scenario could not judge the candidate: the error the
+// suite reported, or the difference between the binaries it ran and the ones
+// Highbay built. It is empty when the scenario's checks decided the outcome,
+// and when the suite reported nothing for it.
+func (s ScenarioResult) Reason() string {
+	if s.Detail == nil {
+		return ""
+	}
+	return s.Detail.Error
+}
+
 // checkArtifacts requires the scenario to report exactly the binding's
-// candidate binaries, each once, with the bound digests, and returns the
-// first check that fails, or the zero artifactFault when none does. Assemble
-// calls it to decide a scenario's outcome and ForBuilders to name the failed
-// check.
+// candidate binaries, each once, with the bound digests. It returns the first
+// difference in words that complete artifactMismatch, or "" when there is none.
 //
-// The checks run in a fixed order, so a record that fails several always
-// yields the same fault and the same detail. A record that cannot be read
-// comes first: an artifact without a sha256 digest, then a binary recorded
-// twice, each the first such artifact in reported order. Then the bound
-// binaries, which are what a report vouches for: one the scenario did not
-// record, then one recorded with another digest, each the first by name. A
-// recorded binary the binding does not name comes last, again the first by
-// name: it matters only once every bound binary is accounted for.
-func checkArtifacts(want map[string]string, reported []eval.Artifact) artifactFault {
+// The checks run in a fixed order, so a record with several differences always
+// yields the same one. A record that cannot be read comes first: an artifact
+// without a sha256 digest, then a binary recorded twice, each the first such
+// artifact in reported order. Then the bound binaries, which are what a report
+// vouches for: one the scenario did not record, then one recorded with another
+// digest, each the first by name. A recorded binary the binding does not name
+// comes last, again the first by name: it matters only once every bound binary
+// is accounted for.
+func checkArtifacts(want map[string]string, reported []eval.Artifact) string {
 	got := map[string]string{}
-	var twice artifactFault
+	twice := ""
 	for _, a := range reported {
 		name, ok := strings.CutPrefix(a.Name, artifactPrefix)
 		if !ok {
@@ -441,52 +326,36 @@ func checkArtifacts(want map[string]string, reported []eval.Artifact) artifactFa
 		}
 		digest, ok := strings.CutPrefix(a.URI, "sha256:")
 		if !ok {
-			return artifactFault{
-				kind:   artifactDigestUnreadable,
-				detail: fmt.Sprintf("artifact %s has no sha256 URI", a.Name),
-			}
+			return fmt.Sprintf("it recorded %q without a SHA-256 digest", name)
 		}
 		if _, dup := got[name]; dup {
-			if twice.kind == "" {
-				twice = artifactFault{
-					kind:   artifactReportedTwice,
-					detail: fmt.Sprintf("scenario reported binary %q twice", name),
-				}
+			if twice == "" {
+				twice = fmt.Sprintf("it recorded %q more than once", name)
 			}
 			continue
 		}
 		got[name] = digest
 	}
-	if twice.kind != "" {
+	if twice != "" {
 		return twice
 	}
 	bound := slices.Sorted(maps.Keys(want))
 	for _, name := range bound {
 		if _, ok := got[name]; !ok {
-			return artifactFault{
-				kind:   artifactMissing,
-				detail: fmt.Sprintf("scenario did not report executing bound binary %q", name),
-			}
+			return fmt.Sprintf("it did not record running %q", name)
 		}
 	}
 	for _, name := range bound {
 		if got[name] != want[name] {
-			return artifactFault{
-				kind: artifactDigestMismatch,
-				detail: fmt.Sprintf("scenario executed %s with digest %s, bound %s",
-					name, got[name], want[name]),
-			}
+			return fmt.Sprintf("the %q it recorded is not the one Highbay built", name)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(got)) {
 		if _, ok := want[name]; !ok {
-			return artifactFault{
-				kind:   artifactUndeclared,
-				detail: fmt.Sprintf("scenario executed unbound binary %q", name),
-			}
+			return fmt.Sprintf("it recorded running %q, which Highbay did not build", name)
 		}
 	}
-	return artifactFault{}
+	return ""
 }
 
 // validate rejects malformed assembly inputs.

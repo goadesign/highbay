@@ -97835,37 +97835,6 @@ type: "string"
 },
 additionalProperties: !1
 },
-BuilderVerificationReport: {
-type: "object",
-required: [
-"report_digest",
-"counts",
-"passed",
-"suite_failed",
-"scenarios"
-],
-properties: {
-counts: {
-$ref: "#/$defs/VerificationCounts"
-},
-passed: {
-type: "boolean"
-},
-report_digest: {
-type: "string"
-},
-scenarios: {
-type: "array",
-items: {
-$ref: "#/$defs/VerificationScenario"
-}
-},
-suite_failed: {
-type: "boolean"
-}
-},
-additionalProperties: !1
-},
 ChangeBuild: {
 type: "object",
 required: [
@@ -111959,7 +111928,7 @@ $ref: "#/$defs/MissingStoryTest"
 }
 },
 report: {
-$ref: "#/$defs/BuilderVerificationReport"
+$ref: "#/$defs/VerificationReport"
 },
 suite_id: {
 type: "string"
@@ -112110,6 +112079,37 @@ type: "string"
 },
 service_key: {
 type: "string"
+}
+},
+additionalProperties: !1
+},
+VerificationReport: {
+type: "object",
+required: [
+"report_digest",
+"counts",
+"passed",
+"suite_failed",
+"scenarios"
+],
+properties: {
+counts: {
+$ref: "#/$defs/VerificationCounts"
+},
+passed: {
+type: "boolean"
+},
+report_digest: {
+type: "string"
+},
+scenarios: {
+type: "array",
+items: {
+$ref: "#/$defs/VerificationScenario"
+}
+},
+suite_failed: {
+type: "boolean"
 }
 },
 additionalProperties: !1

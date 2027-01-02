@@ -167,7 +167,7 @@ approval.
 Every declared scenario must run, pass and report the exact set of binaries
 Highbay built, with matching digests. A missing required Story scenario, a
 missing result, a different binary or an error from the suite prevents
-approval. Builders see only anonymous outcomes for hidden scenarios.
+approval.
 
 ## Approving and merging
 

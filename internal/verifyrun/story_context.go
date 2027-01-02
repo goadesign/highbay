@@ -95,8 +95,8 @@ func (s *StoryContextState) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// MissingStoryTests compares a completed project suite's public declaration
-// with the finished flows of the accepted Story. Unfinished runs and suites
+// MissingStoryTests compares a completed project suite's declaration with the
+// finished flows of the accepted Story. Unfinished runs and suites
 // without a known mapping have no missing-test decision. A cleanup replay uses
 // verification already authorized at landing. An invalid saved Story cannot
 // establish coverage.
@@ -111,9 +111,7 @@ func (r Run) MissingStoryTests() ([]designeval.StoryScenario, error) {
 	}
 	declared := make(map[string]struct{}, len(r.State.Report.Suite.Scenarios))
 	for _, scenario := range r.State.Report.Suite.Scenarios {
-		if !scenario.Holdout {
-			declared[scenario.ID] = struct{}{}
-		}
+		declared[scenario.ID] = struct{}{}
 	}
 	return slices.DeleteFunc(required, func(test designeval.StoryScenario) bool {
 		_, found := declared[test.Scenario]
@@ -122,7 +120,7 @@ func (r Run) MissingStoryTests() ([]designeval.StoryScenario, error) {
 }
 
 // Passed reports whether the saved run's suite passed and its declaration
-// covers the required public Story tests where the project has a mapping.
+// covers the required Story tests where the project has a mapping.
 // The original report's verdict remains evidence about its own declaration.
 func (r Run) Passed() bool {
 	if r.State.Kind != StateCompleted || !r.State.Report.Passed {

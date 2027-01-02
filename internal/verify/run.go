@@ -188,8 +188,6 @@ const (
 	// StageReport is assembling and saving the report.
 	StageReport Stage = "report"
 
-	// holdoutTag marks a scenario whose details builders must never see.
-	holdoutTag = "holdout"
 	// maxErrorExcerpt bounds how much of a failed command's output an error
 	// message quotes; the full output stays in the evidence directory.
 	maxErrorExcerpt = 4 << 10
@@ -504,7 +502,7 @@ func runPrepared(
 	}
 	declared := Suite{ID: declaration.ID, Environment: declaration.Environment}
 	for _, scenario := range declaration.Scenarios {
-		declared.Scenarios = append(declared.Scenarios, Scenario{ID: scenario.ID, Holdout: slices.Contains(scenario.Tags, holdoutTag)})
+		declared.Scenarios = append(declared.Scenarios, Scenario{ID: scenario.ID})
 	}
 	binding.SuiteID, binding.Environment = declared.ID, declared.Environment
 	total := len(declared.Scenarios)

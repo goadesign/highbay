@@ -37,7 +37,6 @@ names the code that owns each step.
 | Base commit | `highbay/base-<n>-g<k>`: the base with the agreed design and its generated code, for build `n` at generation `k`. `g0` is made when the build starts; a dependency update by a Builder makes the next one. |
 | Assembled commit | The commit on `highbay/build-<n>` that merges every checked slice onto the current base commit: the candidate that verification judges. |
 | Required test | The evaluation scenario Highbay generates for one finished flow, with the hook method the Tester implements for it. |
-| Holdout | The scenario tag that hides a scenario's details from the Builders. Tests the Builders can read are never hidden, so Highbay refuses the tag in written tests. |
 | Run directory | The folder in which one verification run keeps its request, its lock, its result and its logs. |
 | Stored verification settings | A settings file stored for the project with `highbay verification set`. It names one evaluator suite at one commit, and every run uses that suite instead of written tests. |
 | Tests commit | The commit of the tests a run uses: the commit of the accepted tests on `highbay/tests-<n>`, or the suite commit the stored verification settings name. |
@@ -686,7 +685,6 @@ the causes and are not shown:
 | `dependencies` | `go mod download` failed for the author's changed `go.mod` or `go.sum` while the base's own lists download, or no comparison could be made. |
 | `build` | The test program does not compile (the compiler names a missing hook method), did not build within its limit, or the copy holds a `go.work` or `go.work.sum` file. |
 | `listing` | `--describe` failed, did not finish within its limit, or did not print exactly one suite declaration. |
-| `hidden_tag` | A declared scenario is tagged `holdout`. |
 | `missing_scenario` | The program does not declare a required test. The finding names the scenario, its flow and its hook. |
 
 An accepted copy is committed on `highbay/tests-<n>`, on the tip Highbay checked,
@@ -798,13 +796,11 @@ requires version 7 or later. When neither is on `PATH`, the run fails with
 later`; when one is found but older than 7, the error names that program and
 says its version must be 7 or later.
 
-When a run of the assembled commit fails, Highbay reopens slices for repair,
-using only the Builders' view of the report, in which each hidden scenario is
-renamed `holdout-1`, `holdout-2` and so on. When every failed public scenario
-traces, through its flow's Areas, calls and Pulse jobs, to some services, only
-those slices reopen. Any other failure, including one of hidden scenarios
-only, reopens every slice and wakes every Builder alike, so no Builder learns
-which hidden scenario failed.
+When a run of the assembled commit fails, Highbay reopens slices for repair.
+When every failed scenario traces to some services, through its flow's Areas,
+calls and Pulse jobs or through the service folder its failed check names, only
+those slices reopen. Any other failure reopens every slice and wakes every
+Builder.
 
 The change list says, for each change's latest run, whether it names the
 agreed revision and the tests a run of that revision would use

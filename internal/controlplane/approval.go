@@ -441,7 +441,7 @@ func (c *ControlPlane) currentCard(
 		c.mu.RUnlock()
 		if err != nil || selected.commit != approval.SuiteCommit {
 			_, span := c.tracer("github.com/goadesign/highbay/internal/controlplane").Start(ctx, "controlplane.check_approval")
-			span.AddEvent("approval.hidden_tests_changed", trace.WithAttributes(
+			span.AddEvent("approval.tests_changed", trace.WithAttributes(
 				attribute.String("highbay.change_id", record.card.ChangeID), attribute.String("highbay.suite_commit", approval.SuiteCommit),
 			))
 			span.End()

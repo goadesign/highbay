@@ -385,17 +385,13 @@ func openEvaluationModule(ctx context.Context, dir string) (designeval.ModuleSna
 	return designeval.ModuleSnapshot{Files: files, Source: designeval.SourceFromRoot(root)}, root, nil
 }
 
-// writeVerifyReport writes report to w as indented JSON, or its builder view
-// when builderView is set, and then returns an error when the report did not
-// pass so `highbay verify` exits 1 after printing it.
-func writeVerifyReport(w io.Writer, report verify.Report, builderView bool) error {
-	var out any = report
-	if builderView {
-		out = report.ForBuilders()
-	}
+// writeVerifyReport writes report to w as indented JSON and then returns an
+// error when the report did not pass so `highbay verify` exits 1 after
+// printing it.
+func writeVerifyReport(w io.Writer, report verify.Report) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(out); err != nil {
+	if err := enc.Encode(report); err != nil {
 		return err
 	}
 	if !report.Passed {
@@ -528,12 +524,11 @@ func (b binaryFlags) Set(v string) error {
 	return nil
 }
 
-// parseVerifyFlags turns `highbay verify` arguments into a verify.Plan, the
-// run's time limit, and whether to print the builder view (the default).
-// -candidate-module and -suite-module default to ".", the repository root;
-// every other plan field is required and must be given explicitly. Commit IDs
-// and repositories are checked by verify.Run.
-func parseVerifyFlags(args []string) (verify.Plan, time.Duration, bool, error) {
+// parseVerifyFlags turns `highbay verify` arguments into a verify.Plan and the
+// run's time limit. -candidate-module and -suite-module default to ".", the
+// repository root; every other plan field is required and must be given
+// explicitly. Commit IDs and repositories are checked by verify.Run.
+func parseVerifyFlags(args []string) (verify.Plan, time.Duration, error) {
 	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
 	binaries := binaryFlags{}
 	var p verify.Plan
@@ -549,12 +544,11 @@ func parseVerifyFlags(args []string) (verify.Plan, time.Duration, bool, error) {
 	fs.StringVar(&p.WorkDir, "work-dir", "", "private directory for clones, builds (candidate-bin/<name>) and evidence; it must be missing or empty and is kept after the run; keep it away from builders")
 	fs.StringVar(&p.ReportDir, "report-dir", "", "directory that receives the full report as <digest>.json")
 	timeout := fs.Duration("timeout", 0, "how long the run may take before it is stopped; 0, the default, means no limit")
-	builderView := fs.Bool("builder-view", true, "hide holdout scenario details in the printed report and summary; set to false for the full report")
 	if err := fs.Parse(args); err != nil {
-		return verify.Plan{}, 0, false, err
+		return verify.Plan{}, 0, err
 	}
 	if fs.NArg() > 0 {
-		return verify.Plan{}, 0, false, fmt.Errorf("unexpected arguments %q", fs.Args())
+		return verify.Plan{}, 0, fmt.Errorf("unexpected arguments %q", fs.Args())
 	}
 	required := []struct {
 		flag  string
@@ -579,13 +573,13 @@ func parseVerifyFlags(args []string) (verify.Plan, time.Duration, bool, error) {
 		missing = append(missing, "-binary")
 	}
 	if len(missing) > 0 {
-		return verify.Plan{}, 0, false, fmt.Errorf("verify requires %s", strings.Join(missing, ", "))
+		return verify.Plan{}, 0, fmt.Errorf("verify requires %s", strings.Join(missing, ", "))
 	}
 	p.Binaries = binaries
 	// The operator names the suite on the command line, so it keeps the
 	// operator's environment as a stored evaluator does.
 	p.Tests = verify.TestsEvaluator
-	return p, *timeout, *builderView, nil
+	return p, *timeout, nil
 }
 
 // isSHA256Hex reports whether s is a lowercase hex SHA-256 digest.

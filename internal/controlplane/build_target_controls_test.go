@@ -262,7 +262,7 @@ func TestMixedReusedSuiteRepairsFailedScenariosFirst(t *testing.T) {
 }
 
 // TestVerificationFailureReasonsExplainUnsuccessfulReports checks that a
-// rejected report gives the owner a reason even without a failed public check.
+// rejected report gives the owner a reason even without a failed check.
 func TestVerificationFailureReasonsExplainUnsuccessfulReports(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -279,12 +279,6 @@ func TestVerificationFailureReasonsExplainUnsuccessfulReports(t *testing.T) {
 		{"absent result", func(report *verify.Report) {
 			report.Evidence.Scenarios = report.Evidence.Scenarios[1:]
 		}, "An acceptance test did not run."},
-		{"private failure", func(report *verify.Report) {
-			failed := &report.Evidence.Scenarios[1]
-			failed.Passed = false
-			failed.Result.Checks[0].Passed = false
-			failed.Result.Checks[0].Diagnostic = "Private check detail"
-		}, "A private acceptance test did not pass."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			report := passingReport(t, "revision", "candidate", reportSpec{

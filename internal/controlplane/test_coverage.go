@@ -69,7 +69,7 @@ func coverageCandidates(saved buildFile) (map[string]testwriter.CoverageCandidat
 }
 
 // coverageScenarioFindings joins statements only to IDs from the checked tree.
-// Extra declared public scenarios are valid; no second listing is performed.
+// Extra declared scenarios are valid; no second listing is performed.
 func coverageScenarioFindings(
 	statements []*genhighbay.TestCoverageStatement, declared []string,
 ) []testwriter.Finding {

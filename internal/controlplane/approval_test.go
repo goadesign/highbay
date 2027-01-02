@@ -941,7 +941,7 @@ func TestSavedApprovalStaysValidOnlyWhileChosenTestsMatch(t *testing.T) {
 	spans := recorder.matching("controlplane.check_approval")
 	require.Len(t, spans, 1)
 	require.Len(t, spans[0].events, 1)
-	assert.Equal(t, "approval.hidden_tests_changed", spans[0].events[0].name)
+	assert.Equal(t, "approval.tests_changed", spans[0].events[0].name)
 	assert.Contains(t, spans[0].events[0].attrs, attribute.String("highbay.change_id", "chg"))
 	assert.Contains(t, spans[0].events[0].attrs, attribute.String("highbay.suite_commit", commitT))
 
@@ -1439,8 +1439,8 @@ func failingReport(t *testing.T, revision, commit string, spec reportSpec) verif
 	return assembleReport(t, revision, commit, spec, false)
 }
 
-// assembleReport builds a verify.Report for a two-scenario suite (one
-// holdout) whose second scenario has outcome secondPassed.
+// assembleReport builds a verify.Report for a two-scenario suite whose second
+// scenario has outcome secondPassed.
 func assembleReport(t *testing.T, revision, commit string, spec reportSpec, secondPassed bool) verify.Report {
 	t.Helper()
 	binding := verify.Binding{
@@ -1451,7 +1451,7 @@ func assembleReport(t *testing.T, revision, commit string, spec reportSpec, seco
 	if public == "" {
 		public = "a"
 	}
-	suite := verify.Suite{ID: spec.SuiteID, Environment: spec.Environment, Scenarios: []verify.Scenario{{ID: public}, {ID: "h", Holdout: true}}}
+	suite := verify.Suite{ID: spec.SuiteID, Environment: spec.Environment, Scenarios: []verify.Scenario{{ID: public}, {ID: "h"}}}
 	var artifacts []eval.Artifact
 	for name, digest := range spec.Artifacts {
 		artifacts = append(artifacts, eval.Artifact{Name: "candidate:" + name, URI: "sha256:" + digest})

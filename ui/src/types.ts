@@ -421,14 +421,6 @@ export interface BuilderSliceProgress {
   worker_handle?: string;
 }
 
-export interface BuilderVerificationReport {
-  counts: VerificationCounts;
-  passed: boolean;
-  report_digest: string;
-  scenarios: VerificationScenario[];
-  suite_failed: boolean;
-}
-
 export interface ChangeBuild {
   build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "approval": "none" | "verified" | "evidence_unreadable"; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "state": "verification_unreadable" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "run_id": string; "state": "merged"; "target_id": string } | { "kept_branches": string[]; "state": "dropped" }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress } | { "change_id": string; "landing"?: BranchCommit; "request_revision": string; "run_id": string; "state": "merged"; "summary": string; "target_id": string });
   change_id: string;
@@ -2763,7 +2755,7 @@ export interface VerificationCheckLocation {
 export interface VerificationCompleted {
   environment: string;
   missing_required_tests: MissingStoryTest[];
-  report: BuilderVerificationReport;
+  report: VerificationReport;
   suite_id: string;
 }
 
@@ -2804,6 +2796,14 @@ export interface VerificationRepairBuilder {
   generation: string;
   handle: string;
   service_key: string;
+}
+
+export interface VerificationReport {
+  counts: VerificationCounts;
+  passed: boolean;
+  report_digest: string;
+  scenarios: VerificationScenario[];
+  suite_failed: boolean;
 }
 
 export interface VerificationReview {
@@ -7460,37 +7460,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "worker_handle": {
         "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "BuilderVerificationReport": {
-    "type": "object",
-    "required": [
-      "report_digest",
-      "counts",
-      "passed",
-      "suite_failed",
-      "scenarios"
-    ],
-    "properties": {
-      "counts": {
-        "$ref": "#/$defs/VerificationCounts"
-      },
-      "passed": {
-        "type": "boolean"
-      },
-      "report_digest": {
-        "type": "string"
-      },
-      "scenarios": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/VerificationScenario"
-        }
-      },
-      "suite_failed": {
-        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -21588,7 +21557,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "report": {
-        "$ref": "#/$defs/BuilderVerificationReport"
+        "$ref": "#/$defs/VerificationReport"
       },
       "suite_id": {
         "type": "string"
@@ -21739,6 +21708,37 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "service_key": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationReport": {
+    "type": "object",
+    "required": [
+      "report_digest",
+      "counts",
+      "passed",
+      "suite_failed",
+      "scenarios"
+    ],
+    "properties": {
+      "counts": {
+        "$ref": "#/$defs/VerificationCounts"
+      },
+      "passed": {
+        "type": "boolean"
+      },
+      "report_digest": {
+        "type": "string"
+      },
+      "scenarios": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/VerificationScenario"
+        }
+      },
+      "suite_failed": {
+        "type": "boolean"
       }
     },
     "additionalProperties": false

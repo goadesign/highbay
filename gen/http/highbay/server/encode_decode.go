@@ -23859,7 +23859,7 @@ func marshalHighbayVerificationCompletedToVerificationCompletedResponseBody(v *h
 		Environment: v.Environment,
 	}
 	if v.Report != nil {
-		res.Report = marshalHighbayBuilderVerificationReportToBuilderVerificationReportResponseBody(v.Report)
+		res.Report = marshalHighbayVerificationReportToVerificationReportResponseBody(v.Report)
 	}
 	if v.MissingRequiredTests != nil {
 		res.MissingRequiredTests = make([]*MissingStoryTestResponseBody, len(v.MissingRequiredTests))
@@ -23877,11 +23877,11 @@ func marshalHighbayVerificationCompletedToVerificationCompletedResponseBody(v *h
 	return res
 }
 
-// marshalHighbayBuilderVerificationReportToBuilderVerificationReportResponseBody
-// builds a value of type *BuilderVerificationReportResponseBody from a value
-// of type *highbay.BuilderVerificationReport.
-func marshalHighbayBuilderVerificationReportToBuilderVerificationReportResponseBody(v *highbay.BuilderVerificationReport) *BuilderVerificationReportResponseBody {
-	res := &BuilderVerificationReportResponseBody{
+// marshalHighbayVerificationReportToVerificationReportResponseBody builds a
+// value of type *VerificationReportResponseBody from a value of type
+// *highbay.VerificationReport.
+func marshalHighbayVerificationReportToVerificationReportResponseBody(v *highbay.VerificationReport) *VerificationReportResponseBody {
+	res := &VerificationReportResponseBody{
 		ReportDigest: v.ReportDigest,
 		Passed:       v.Passed,
 		SuiteFailed:  v.SuiteFailed,

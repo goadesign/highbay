@@ -19,7 +19,7 @@ import (
 // TestRunVerifiesTheIncidentsReference runs the whole verifier against this
 // repository's committed HEAD: it clones the candidate and the evaluator suite,
 // builds all three incidents binaries (intake, correlator, commander), runs the
-// Studio-generated acceptance and holdout suite, and assembles a bound report.
+// Studio-generated acceptance suite, and assembles a bound report.
 // Run with: go test -tags e2e ./internal/verify
 func TestRunVerifiesTheIncidentsReference(t *testing.T) {
 	repo, err := filepath.Abs(filepath.Join("..", ".."))
@@ -74,7 +74,7 @@ func TestRunVerifiesTheIncidentsReference(t *testing.T) {
 	assert.Len(t, report.Binding.Artifacts, 3)
 	assert.FileExists(t, filepath.Join(work, "reports", report.Digest+".json"))
 	require.NoError(t, Approve(report.Binding, report))
-	view := report.ForBuilders()
-	assert.Equal(t, "holdout-1", view.Scenarios[4].ID, "the holdout's name is hidden from builders")
-	assert.Empty(t, view.Scenarios[4].Checks, "the holdout's checks are hidden from builders")
+	for _, s := range report.Scenarios {
+		assert.NotEmpty(t, s.Checks(), "scenario %s reports its checks", s.ID)
+	}
 }
