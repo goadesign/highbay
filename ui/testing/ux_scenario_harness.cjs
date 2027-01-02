@@ -3848,6 +3848,15 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   const small = 110;
   await evaluate(tab, `localStorage.setItem("highbay.agents.dock-height", "${small}"), true`);
   await reloadWorkspace(tab);
+  await setQuestionActivity(tab, true);
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "Activity fitted before opening the terminal");
+  const beforeTerminal = await until(tab, `(() => {
+    const size = ${activitySize};
+    return size.actual > 0 && size.actual <= ${small} && size.saved === "${small}" ? size.actual : null;
+  })()`);
+  if (beforeTerminal.timed_out) {
+    throw new Error(`Activity did not honor its saved height before opening the terminal: ${JSON.stringify(await evaluate(tab, activitySize))}`);
+  }
   await openActivityTerminal(tab);
   const roomy = `(() => {
     const dock = document.querySelector("#highbay-agents");
@@ -3891,9 +3900,8 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   }
   await setViewportAndTheme(tab, laptop, theme);
   await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
-  const kept = await until(tab, `${pixels} === ${small} &&
-    localStorage.getItem("highbay.agents.dock-height") === "${small}"`);
-  if (kept.timed_out) throw new Error("returning to Activity lost the saved dock height");
+  await expectDock(`${heightIs(beforeTerminal.value)} && ${heightPreference} === "${small}"`,
+    "returning to Activity did not restore its fitted height and saved limit");
   await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
   const cleared = await until(tab, `localStorage.getItem("highbay.agents.dock-height") === null`);
   if (cleared.timed_out) throw new Error("double-click did not clear the saved dock height");
