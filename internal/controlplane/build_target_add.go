@@ -306,17 +306,21 @@ func addAgreementMembers(base, selected []buildAgreement) []buildAgreement {
 }
 
 // replayedAddition recognizes the already accepted target for a repeated Add.
+// It is the first read of the build history for every Add, so an unreadable
+// history refuses here, before the start takes a turn or changes anything.
 func (c *ControlPlane) replayedAddition(
 	ctx context.Context, team Team, predecessorID string, selected []buildAgreement,
 ) (*genhighbay.BuildTargetProgress, error) {
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil {
-		// An unreadable build history detects no replay; the start that
-		// follows sets the file aside and starts empty (see
-		// startNumberedBuild), so this check must not refuse beforehand.
+	if errors.Is(err, errCardsClosed) {
+		// The server is stopping. The start that follows says so.
 		c.mu.RUnlock()
 		return nil, nil
+	}
+	if err != nil {
+		c.mu.RUnlock()
+		return nil, refuseBuildWithoutHistory(ctx, err)
 	}
 	active, err := c.activeBuildFound(saved, found)
 	c.mu.RUnlock()

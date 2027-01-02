@@ -2384,7 +2384,9 @@ type GetWorkspaceResponseBody struct {
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// Saved Change Cards and pending briefs that could not be read.
+	// Saved requests, and the project's build history, that could not be read.
+	// While the build history is listed here, ready_agreements is empty: Highbay
+	// can't tell which agreements are already built.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
 	OpenBuild *WorkspaceOpenBuildResponseBody `form:"open_build,omitempty" json:"open_build,omitempty" xml:"open_build,omitempty"`
@@ -2487,11 +2489,12 @@ type ListChangesResponseBody struct {
 	// starting commit. Absent before its checks pass or after the Architect frames
 	// it.
 	MigrationToFrame *MigrationAssignmentResponseBody `form:"migration_to_frame,omitempty" json:"migration_to_frame,omitempty" xml:"migration_to_frame,omitempty"`
-	// Saved Change Cards and pending briefs that could not be read and are omitted
-	// from changes and designing. Each entry carries the change_id established
-	// from its matching brief or, when the card itself read but its original brief
-	// did not, from the card; an entry without one still means this list is short.
-	// Empty when every saved record read.
+	// Saved requests that could not be read and are omitted from changes and
+	// designing, and the project's build history when it could not be read. Each
+	// entry names the way to go on. A request entry carries the change_id
+	// established from its matching brief or, when the card itself read but its
+	// original brief did not, from the card; a request entry without one still
+	// means this list is short. Empty when every saved record read.
 	UnreadableChanges []*UnreadableWorkspaceChangeResponseBody `form:"unreadable_changes" json:"unreadable_changes" xml:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, the
@@ -21314,11 +21317,14 @@ type WorkspaceVerdictResponseBody struct {
 // UnreadableWorkspaceChangeResponseBody is used to define fields on response
 // body types.
 type UnreadableWorkspaceChangeResponseBody struct {
-	// Identifier of the owner's matching brief, when it can be established.
+	// What could not be read.
+	Subject string `form:"subject" json:"subject" xml:"subject"`
+	// What the project owner can do about it.
+	Recovery string `form:"recovery" json:"recovery" xml:"recovery"`
+	// Identifier of the unreadable request, when its brief or Change Card
+	// establishes it.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established; for the
-	// build-history row, the sentence describing what could not be read and what
-	// starting the next build does with it.
+	// First line of the request's submitted text, when that text can be read.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 

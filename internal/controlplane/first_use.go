@@ -12,8 +12,9 @@ import (
 	"github.com/goadesign/highbay/internal/repoclass"
 )
 
-// buildHistoryReadError identifies the unreadable record a fresh Build can
-// set aside. Other operations keep reporting the underlying read failure.
+// buildHistoryReadError marks a build history that firstUseEnded could not
+// read. The draft operations answer it with the step that helps. Other
+// operations report the underlying read failure.
 type buildHistoryReadError struct {
 	cause error
 }
@@ -117,9 +118,8 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (adoptionReadi
 }
 
 // readUnlandedAdoption reads first-use checks without looking for a build
-// landing. GetWorkspace already looked, and a fresh Build recovering an
-// unreadable history cannot use it to prove a landing. Initialization still
-// ends first use in either case.
+// landing, because GetWorkspace already looked. Initialization still ends
+// first use.
 func (c *ControlPlane) readUnlandedAdoption(ctx context.Context) (adoptionReading, error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()

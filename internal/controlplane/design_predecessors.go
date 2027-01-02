@@ -36,16 +36,18 @@ type matchingEarlierDesigns map[earlierDesignComparison]struct{}
 func (c *ControlPlane) draftRevisionOrder(
 	ctx context.Context, owner string, provenance madeFromRecord,
 ) ([]draftDesignRevision, error) {
-	state, err := c.cards.loadProjectBuilds()
-	if err != nil {
-		return nil, err
-	}
+	// The scan also reports a store the server already closed, so a history
+	// that fails after it is unreadable and not merely shut.
 	records, unreadable, err := c.cards.scan()
 	if err != nil {
 		return nil, err
 	}
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return nil, refuseDesignWithoutHistory(ctx, err)
+	}
 	if len(unreadable) != 0 {
-		return nil, errors.New("Highbay could not read every saved design before refreshing this draft.")
+		return nil, c.refuseUnreadableDesign(ctx, unreadable)
 	}
 	var order []draftDesignRevision
 	byID := make(map[string]storedChangeCard, len(records))

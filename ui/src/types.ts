@@ -2681,6 +2681,8 @@ export interface UnreadableRun {
 
 export interface UnreadableWorkspaceChange {
   change_id?: string;
+  recovery: "retry" | "reset_project" | "new_request";
+  subject: "request" | "build_history";
   summary?: string;
 }
 
@@ -21221,9 +21223,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   },
   "UnreadableWorkspaceChange": {
     "type": "object",
+    "required": [
+      "subject",
+      "recovery"
+    ],
     "properties": {
       "change_id": {
         "type": "string"
+      },
+      "recovery": {
+        "type": "string",
+        "enum": [
+          "retry",
+          "reset_project",
+          "new_request"
+        ]
+      },
+      "subject": {
+        "type": "string",
+        "enum": [
+          "request",
+          "build_history"
+        ]
       },
       "summary": {
         "type": "string"

@@ -37,6 +37,9 @@ type (
 		// record established the ID: saved file and directory names are
 		// hashes of the ID, never the ID itself.
 		changeID string
+		// withoutDesign says that only the submitted text of a request
+		// without a saved design failed to load. No other request needs it.
+		withoutDesign bool
 	}
 
 	// cardStore keeps every CP1 Change Card in its own file under one

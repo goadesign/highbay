@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -278,7 +279,7 @@ func (s *cardStore) openEvidenceDirectory() (int, error) {
 	var info unix.Stat_t
 	err = unix.Fstat(fd, &info)
 	if err == nil && (info.Uid != uint32(os.Geteuid()) || info.Mode&0o777 != 0o700) {
-		err = errors.New("design evaluation directory must be private to this account")
+		err = fmt.Errorf("design evaluation directory must be private to this account: %w", fs.ErrPermission)
 	}
 	if err != nil {
 		return -1, errors.Join(err, unix.Close(fd))

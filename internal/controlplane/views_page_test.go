@@ -1332,12 +1332,17 @@ expect(page.text("#highbay-needs-you-tray").includes("Cap refunds") &&
   page.text("#highbay-needs-you-tray").includes("Could not read one request."),
   "the workspace omitted a readable proposal or the warning");
 page.$('#highbay-needs-you-tray a[href="/views?change=' + input.unreadable + '"]').click();
-const damaged = "Highbay couldn’t read the saved request “Record credits”.";
-await until(() => page.text("main h1") === damaged && page.text("main [role=alert]") === damaged,
-  "the damaged request did not open a recovery view that names and announces it");
-expect(page.$$("main button").some((button) => button.textContent === "Ask the Architect"), "no route to the Architect");
+const damaged = "Highbay can’t read “Record credits”";
+const showsNotice = () => page.text("main h1") === damaged && page.text("main [role=alert]") === damaged &&
+  page.text("main pre") === "highbay reset" &&
+  page.$$("main button").map((button) => button.textContent).join() === "Copy";
+await until(showsNotice, "the damaged request did not name the reset as its only step");
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
+await control(origin, "act", { key: "damage-card" });
+await until(showsNotice, "damage under an open design did not show the same notice");
+await control(origin, "act", { key: "repair-card" });
+await until(() => count() === "2" && page.text("main h1") === "Record credits", "the second repair did not restore the design");
 page.$('#highbay-needs-you-toggle').click();
 await until(() => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') &&
   page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 2,

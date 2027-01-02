@@ -268,9 +268,10 @@ func (c *ControlPlane) readProjectChanges(
 				buildWithoutBrief = record
 			}
 			unreadable = append(unreadable, unreadableChangeFile{
-				name:     filepath.Base(c.cards.path(id)),
-				err:      fmt.Errorf("read original brief for change %q: %w", id, err),
-				changeID: id,
+				name:          filepath.Base(c.cards.path(id)),
+				err:           fmt.Errorf("read original brief for change %q: %w", id, err),
+				changeID:      id,
+				withoutDesign: record.designCommit == "" && record.latest().designCommit == "",
 			})
 			return true
 		}
@@ -292,10 +293,10 @@ func (c *ControlPlane) readProjectChanges(
 			return nil, err
 		}
 	}
-	// The project build history is one file per project, so a damaged file
-	// cannot be attributed to one Change Card. Continue with no build
-	// history and show one unattributed unreadable row below rather than
-	// refusing every change listing.
+	// The project build history is one file per project, so an unreadable
+	// file cannot be attributed to one Change Card. Continue without builds
+	// and list the history as unreadable below rather than refusing every
+	// change listing.
 	var saved buildFile
 	found := projectBuild.Current != nil
 	if found {
@@ -580,13 +581,15 @@ func (c *ControlPlane) readProjectChanges(
 	var unreadableNames []string
 	if owner == c.team.Owner {
 		if buildsErr != nil {
-			unreadableNames = append(unreadableNames, openBuildRecordFile)
-			summary := "Highbay can't read this project's saved build history; starting the next build keeps the old file aside and starts a new one."
-			unknown = append(unknown, &genhighbay.UnreadableWorkspaceChange{Summary: &summary})
+			history := unreadableChangeFile{name: openBuildRecordFile, err: buildsErr}
+			unreadableNames = append(unreadableNames, history.name)
+			unknown = append(unknown, &genhighbay.UnreadableWorkspaceChange{
+				Subject: unreadableBuildHistory, Recovery: history.recovery(),
+			})
 		}
 		for _, problem := range append(unreadable, briefs.unreadable...) {
 			unreadableNames = append(unreadableNames, problem.name)
-			row := &genhighbay.UnreadableWorkspaceChange{}
+			row := &genhighbay.UnreadableWorkspaceChange{Subject: unreadableRequest, Recovery: problem.recovery()}
 			if brief := briefs.cardBriefs[problem.name]; brief.ChangeID != "" {
 				summary := briefSummary(brief.Brief)
 				row.ChangeID, row.Summary = &brief.ChangeID, &summary
@@ -673,6 +676,12 @@ func (c *ControlPlane) readProjectChanges(
 		agreements, err = c.projectAgreements(ctx, records, placed, provenance, targets...)
 		if err != nil {
 			return nil, err
+		}
+		if buildsErr != nil {
+			// Without the history, an agreement that already landed looks like
+			// one still to build. Keep every agreement listed as waiting and
+			// offer none of them for a build.
+			agreements.Ready, agreements.Blocker = []*genhighbay.BuildAgreement{}, nil
 		}
 		checkable = make([]*genhighbay.BuildTarget, 0, len(targets))
 		for _, target := range targets {

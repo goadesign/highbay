@@ -1,10 +1,13 @@
 // This view presents the project changes and workspace reference.
 import React, { useLayoutEffect } from "react";
-import { Button, Icon, StageLead, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, restoreWorkReadingPlace } from "../../ui";
+import {
+  Button, Icon, StageLead, UnreadableState, WorkspaceLink, WorkspaceStage, WorkspaceWriteButton, restoreWorkReadingPlace,
+} from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
 import { architectRefreshRecovery, drawingReviewStep, pendingDrawingReviewTitles } from "../../domain/drawing-review";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import { baselineRepairUnderway } from "../../domain/test-repair";
+import { hasOwnPage, unreadableRowState } from "../../domain/unreadable-state";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview, WorkspaceProposal } from "../../types";
 import type { WorkspaceActionAvailability } from "../../workspace-route";
 
@@ -143,6 +146,7 @@ interface ProjectHomeProps {
   mergeCheckNotice?: string;
   onNavigate: (address: WorkspaceAddress, review?: WorkspaceProposal) => void;
   onRetry: () => void;
+  onNewRequest: () => void;
 }
 
 const changeStates: Record<WorkspaceChange["state"], string> = {
@@ -155,7 +159,7 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
 // ProjectHome keeps the request at the same position as work bands arrive below it.
 export function ProjectHome({
   workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
-  composer, build, setAside, discardedRepairs, mergeChecks, mergeCheckNotice, onNavigate, onRetry,
+  composer, build, setAside, discardedRepairs, mergeChecks, mergeCheckNotice, onNavigate, onRetry, onNewRequest,
 }: ProjectHomeProps) {
   useLayoutEffect(() => {
     if (workspace.initializing_phase === undefined) restoreWorkReadingPlace();
@@ -201,7 +205,7 @@ export function ProjectHome({
           </div>
         </section>
       )}
-      <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
+      <UnreadableStates states={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} onNewRequest={onNewRequest} />
       {discardedRepairs}
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Requests and designs">
         <h2>Requests and designs</h2>
@@ -316,23 +320,28 @@ function ProjectChangeRow({ change, state, proposalRevision, review, verdictRunI
   );
 }
 
-// UnreadableChanges keeps the affected changes accessible while the others stay usable.
-function UnreadableChanges({ changes, onNavigate, onRetry }: {
-  changes: WorkspaceOverview["unreadable"];
+// UnreadableStates keeps what Highbay could not read in view while other
+// requests stay usable. A request with a title links to its page. The build
+// history and a request without one have no page, so their notice is here.
+// Retry now covers the linked rows; a notice has its own button.
+function UnreadableStates({ states, onNavigate, onRetry, onNewRequest }: {
+  states: WorkspaceOverview["unreadable"];
   onNavigate: (address: WorkspaceAddress) => void;
   onRetry: () => void;
+  onNewRequest: () => void;
 }) {
-  if (changes.length === 0) return null;
+  if (states.length === 0) return null;
   return (
-    <section className="project-band" aria-label="Unreadable requests">
+    <section className="project-band" aria-label="Saved data Highbay couldn’t read">
       <ul className="workspace-rows">
-        {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
-          ? <li className="workspace-unreadable" key={index}>{change.summary ?? "Could not read this request."}</li>
-          : <ProjectChangeRow key={change.change_id}
-              change={{ change_id: change.change_id, summary: change.summary }}
-              state="Could not read this request." onNavigate={onNavigate} />)}
+        {states.map((state, index) => hasOwnPage(state)
+          ? <ProjectChangeRow key={state.change_id} change={state} state={unreadableRowState[state.recovery]} onNavigate={onNavigate} />
+          : <li className="workspace-unreadable" key={index}>
+              <UnreadableState state={state} onRetry={onRetry} onNewRequest={onNewRequest} />
+            </li>)}
       </ul>
-      <Button variant="ghost" onClick={onRetry}>Retry now</Button>
+      {states.some((state) => hasOwnPage(state) && state.recovery === "retry")
+        ? <Button variant="ghost" onClick={onRetry}>Retry now</Button> : null}
     </section>
   );
 }

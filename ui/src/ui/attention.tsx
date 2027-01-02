@@ -11,6 +11,7 @@ import { architectRefreshRecovery, drawingReviewStep } from "../domain/drawing-r
 import type { WorkspaceAddress } from "../domain/journey";
 import { startupAttention } from "../domain/service-startup";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, uncommittedCopyFiles, type ChangeTitle } from "../domain/roles";
+import { hasOwnPage, unreadableSummary } from "../domain/unreadable-state";
 import type {
   PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview, WorkspaceProposal,
 } from "../types";
@@ -436,31 +437,25 @@ export function NeedsYouTray({
             ) : null}
             {unreadable.length === 0 ? null : (
               <div className="needs-you-tray-unreadable">
-                <p className="needs-you-tray-note">
-                  {unreadable.length === 1
-                    ? "Could not read one request."
-                    : `Could not read ${unreadable.length} requests.`}
-                </p>
+                <p className="needs-you-tray-note">{unreadableSummary(unreadable)}</p>
                 <ul className="needs-you-tray-unreadable-list">
-                  {unreadable.map((change, index) => (
-                    <li key={change.change_id ?? index}>
-                      {change.change_id === undefined || change.summary === undefined ? (
-                        <span>Could not read this request.</span>
-                      ) : (
-                        <WorkspaceLink
-                          address={{ kind: "change", id: change.change_id }}
-                          onNavigate={(next) => {
-                            closeForAction();
-                            onNavigate(next);
-                          }}
-                        >
-                          {change.summary}
-                        </WorkspaceLink>
-                      )}
+                  {unreadable.map((state, index) => (
+                    <li key={state.change_id ?? index}>
+                      <WorkspaceLink
+                        // State without a page shows its notice on Work.
+                        address={hasOwnPage(state) ? { kind: "change", id: state.change_id } : { kind: "project" }}
+                        onNavigate={(next) => {
+                          closeForAction();
+                          onNavigate(next);
+                        }}
+                      >
+                        {state.summary ?? (state.subject === "build_history" ? "Build history" : "A saved request")}
+                      </WorkspaceLink>
                     </li>
                   ))}
                 </ul>
-                <Button variant="ghost" disabled={disabled} onClick={onRetry}>Retry now</Button>
+                {unreadable.some((state) => state.recovery === "retry")
+                  ? <Button variant="ghost" disabled={disabled} onClick={onRetry}>Retry now</Button> : null}
               </div>
             )}
           </div>

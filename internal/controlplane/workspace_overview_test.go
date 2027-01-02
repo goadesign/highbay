@@ -327,7 +327,9 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, waited.Version, withOrphan.Version)
 	require.Len(t, withOrphan.Unreadable, 2)
-	assert.Contains(t, withOrphan.Unreadable, &genhighbay.UnreadableWorkspaceChange{})
+	assert.Contains(t, withOrphan.Unreadable, &genhighbay.UnreadableWorkspaceChange{
+		Subject: "request", Recovery: "reset_project",
+	})
 	nonOwner := WithPrincipal(t.Context(), Principal{ID: "bob", CallerID: "browser", Kind: CallerUser})
 	_, err = cp.GetWorkspace(nonOwner)
 	require.Error(t, err)
@@ -744,7 +746,9 @@ func TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, partial.Designing, 1)
 	assert.Equal(t, saved.ChangeID, partial.Designing[0].ChangeID)
-	assert.Equal(t, []*genhighbay.UnreadableWorkspaceChange{{}}, partial.Unreadable)
+	assert.Equal(t, []*genhighbay.UnreadableWorkspaceChange{{
+		Subject: "request", Recovery: "new_request",
+	}}, partial.Unreadable)
 	assert.Equal(t, initial.Waiting, partial.Waiting)
 	woke, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: initial.Version})
 	require.NoError(t, err)

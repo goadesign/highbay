@@ -250,7 +250,9 @@ builds, and working copies—is designed for the current version only before
 Highbay 1.0: updating does not convert prior-format records, and another build
 (newer or earlier) may be unable to read state saved by a different build.
 Finish work you want to keep before updating, or wait to update until active
-changes are complete.
+changes are complete. Work shows each request this version can't read and
+[what to do about it](#get_workspace). If it needs a reset, run
+[`highbay reset`](#highbay-reset) and submit the request again.
 
 A build that binds the earlier requests used by each Agreement cannot open
 Agreements saved by an earlier build if they depend on another request. The
@@ -2909,8 +2911,9 @@ recorded on the read's span and the merge reads the branch again itself.
 `version` changes when listed values, agreement placement, a build, the team,
 the Story evaluation, or the live target changes. If a card or its original
 brief cannot be read, the list keeps the readable changes and reports the
-missing entries in `unreadable_changes`. If the project build history cannot
-be read, the list omits the build and the workspace reports the problem.
+missing entries in `unreadable_changes`, with the same fields as `unreadable`
+in [`get_workspace`](#get_workspace). If the project build history cannot
+be read, the list omits the build and reports the history there too.
 An unreadable latest verification sets `verification_unreadable` and the
 change omits `latest_verification` until a newer run can be read.
 
@@ -3262,11 +3265,20 @@ paused, a live terminal prompt remains available in **Needs you** and the
 agent's Activity. The build stays paused and saved working-copy reviews remain
 available. Worker errors and missing workers in a paused build do not ask the
 owner to recover the agent.
-If a card or pending brief cannot be read, the response lists it in
-`unreadable` alongside readable changes and requests. The entry identifies the
-change when its saved records supply the ID. If the project build history
-cannot be read, the response lists a project-wide warning. Starting the next
-build keeps the damaged file aside and starts a new history.
+If a saved request or the project's build history can't be read, the response
+lists it in `unreadable` beside everything it could read. Highbay leaves the
+file where it is. Each entry has a `subject`, `request` or `build_history`, and
+a `recovery`, which is what you can do about it. A request's entry also has its
+`change_id` and `summary` when its saved files supply them.
+
+| `recovery` | What happened | What to do |
+| --- | --- | --- |
+| `retry` | A saved file couldn't be opened this time. Nothing was removed. | Read the workspace again. If it keeps failing, check disk access and file permissions. |
+| `new_request` | The text you submitted is damaged or missing, and the request has no design yet. | Submit the request again. |
+| `reset_project` | A saved design, the text of a request that has a design, or the build history is damaged or was saved by an older version. | Run [`highbay reset`](#highbay-reset). Until then, [`refresh_story`](#refresh_story) and [`add_to_build`](#add_to_build) may refuse. |
+
+While the build history can't be read, `ready_agreements` is empty, because
+Highbay can't tell which agreements are already built.
 
 #### `wait_for_changes`
 
@@ -4623,7 +4635,8 @@ proposal and its saved revision.
 | --- | --- |
 | `unprocessable` (`422`) | The project folder has no `go.mod` or was replaced, a draft file is not valid UTF-8 or cannot be parsed as Go, or `.highbay-draft` is a link or a file. |
 | `not_implemented` (`501`) | Starting the draft would create the adopted project's first `eval/` module, and the running Highbay has no exact published version to pin. Follow the [starter generation recovery](#init_project), then call `refresh_story` again. |
-| `unavailable` (`503`) | The server is stopping. |
+| `conflict` (`409`) | A saved request or the project's build history is damaged or was saved by an older version, so Highbay can't check this design. The Architect tells you to run [`highbay reset`](#highbay-reset) and doesn't retry. |
+| `unavailable` (`503`) | The server is stopping, or a saved request or the build history couldn't be opened this time. The Architect calls `refresh_story` again. |
 
 #### `refresh_drawing_review`
 
@@ -4823,9 +4836,9 @@ calls `update_draft` again until `to_correct` is empty, then calls
 | Refusal | When |
 | --- | --- |
 | `unprocessable` (`422`) | The project folder was replaced; `.highbay-draft` is a link or a file rather than a folder, its `.gitignore` has no Highbay draft marker, or its provenance is missing; the draft or provenance changed while Highbay first made the draft; the draft's or project folder's `go.mod` is missing, or a `go.mod`, `go.sum` or design file there is not regular, cannot be read or is not valid UTF-8; or a design file in the project's current commit cannot be parsed as Go or is a link or submodule. The message names the file or folder and who corrects it. The Architect corrects its draft, or asks the user to correct the project file (and commit a correction to committed design), then calls again. |
-| `conflict` (`409`) | The project's commit, the draft, the project files or the design provenance changed while preparing the update (`The project's commit changed while preparing the draft update; call update_draft again.` or `The draft, project files or design provenance changed while preparing the update; call update_draft again.`). |
+| `conflict` (`409`) | The project's commit, the draft, the project files or the design provenance changed while preparing the update (`The project's commit changed while preparing the draft update; call update_draft again.` or `The draft, project files or design provenance changed while preparing the update; call update_draft again.`). Or a saved request or the project's build history that this update needs is damaged or was saved by an older version. The Architect then tells you to run [`highbay reset`](#highbay-reset) and doesn't retry. |
 | `not_implemented` (`501`) | Starting the draft needs its first test module and the running Highbay has no exact published version. Follow the [starter generation recovery](#init_project), then call `update_draft` again. |
-| `unavailable` (`503`) | The server is stopping. |
+| `unavailable` (`503`) | The server is stopping, or a saved request or the build history that this update needs couldn't be opened this time. The Architect calls `update_draft` again. |
 
 <a id="design-evaluation"></a>
 
@@ -6796,6 +6809,12 @@ target. If the build's project `go.mod` is incompatible, Add to build
 returns `design_changed_outside` (409). The owner can reopen the current
 Build and its files, and find the selected agreements under Waiting requests.
 If Highbay cannot read the dependency files, the owner can retry.
+
+Highbay starts nothing while it can't read the project's build history, and it
+leaves that file where it is. If the file is damaged, Add to build returns
+`conflict` (409) and names [`highbay reset`](#highbay-reset). If the file
+couldn't be opened this time, it returns `unavailable` (503), and the owner can
+retry.
 
 An agreement that changes an existing program can be built only on the project
 history where the owner reviewed that program. If the project was switched to

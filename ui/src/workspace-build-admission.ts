@@ -139,7 +139,7 @@ export function admissionNotice(
 
 // designBuildRecovery binds a previous outcome or the saved ready list to the design being read.
 export function designBuildRecovery(
-  workspace: Pick<WorkspaceOverview, "ready_agreements" | "open_build" | "adoption">,
+  workspace: Pick<WorkspaceOverview, "ready_agreements" | "open_build" | "adoption" | "unreadable">,
   agreement: BuildAgreement,
   outcome: BuildAdmissionNotice | undefined,
   pending?: AddAgreements,
@@ -161,7 +161,9 @@ export function designBuildRecovery(
   const readyListsAgreement = ready.some((item) => changeRevisionKey(item) === key);
   const matchesReadyPrefix = notice?.request.agreements.every((item, index) =>
     ready[index] !== undefined && changeRevisionKey(item) === changeRevisionKey(ready[index]));
-  const retry = notice?.retry === true && (retrying || matchesBase && (!readyListsAgreement || matchesReadyPrefix))
+  // A damaged build history refuses every start until the project is reset.
+  const needsReset = workspace.unreadable.some((state) => state.subject === "build_history" && state.recovery === "reset_project");
+  const retry = notice?.retry === true && !needsReset && (retrying || matchesBase && (!readyListsAgreement || matchesReadyPrefix))
     ? notice.request : undefined;
   const build = notice?.acceptedBuild ?? (open === undefined ? undefined : addressForBuildTarget(open.agreements));
   const waitMessage = notice?.message !== undefined ? undefined

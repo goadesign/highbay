@@ -274,7 +274,7 @@ func (s *cardStore) readUnevaluatedBriefs(
 					err = errors.New("a committed brief directory has no manifest")
 				}
 				result.unreadable = append(result.unreadable, unreadableChangeFile{
-					name: filepath.Join(briefsDirectory, entry.Name()), err: err,
+					name: filepath.Join(briefsDirectory, entry.Name()), err: err, withoutDesign: true,
 				})
 			}
 			continue

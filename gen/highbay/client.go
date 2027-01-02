@@ -856,9 +856,9 @@ func (c *Client) ListTraces(ctx context.Context, p *ListTracesPayload) (res *Tra
 // RefreshStory calls the "refresh_story" endpoint of the "highbay" service.
 // RefreshStory may return the following errors:
 //   - "unprocessable" (type *goa.ServiceError): The project folder holds no go.mod (run init_project or create go.mod), an authored Go design file under design/, services/*/design/, or diagram/ cannot be parsed, a docs/design/ or diagram/layout.json entry is invalid, or the draft is a link or a file rather than a folder.
-//   - "conflict" (type *goa.ServiceError): The saved proposal or draft changed during preparation, or the saved Design update overlaps existing draft work. Call update_draft and correct any listed files before refreshing.
+//   - "conflict" (type *goa.ServiceError): The saved proposal or draft changed during preparation, the saved Design update overlaps existing draft work, or a saved request or the build history is damaged. Follow the message: call update_draft and correct any listed files, or ask the project owner for the reset it names.
 //   - "not_implemented" (type *goa.ServiceError): The draft needs its first test module and this server has no exact published Highbay version to pin it to.
-//   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations.
+//   - "unavailable" (type *goa.ServiceError): The control plane is shutting down and is no longer starting Story refresh operations, or a saved request or the build history could not be opened this time.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) RefreshStory(ctx context.Context) (res *StoryRefresh, err error) {
@@ -2345,9 +2345,9 @@ func (c *Client) DeferProposal(ctx context.Context, p *ChangeRevision) (err erro
 //   - "team_unavailable" (type *goa.ServiceError): Highbay could not check a selected worker client's launch options or save its preference before accepting the build.
 //   - "not_found" (type *goa.ServiceError): An agreement named in the request could not be found.
 //   - "target_changed" (type *BuildTargetChanged): Another action changed the newest accepted target. Review its agreements before adding to the build.
-//   - "conflict" (type *goa.ServiceError): The requested agreements no longer match the current ready prefix, or the build cannot start from the current project.
+//   - "conflict" (type *goa.ServiceError): The requested agreements no longer match the current ready prefix, the build cannot start from the current project, or the project's build history is damaged and the message names the reset.
 //   - "unprocessable" (type *goa.ServiceError): The agreements require design reconciliation before Highbay can prepare their combined target.
-//   - "unavailable" (type *goa.ServiceError): The server could not accept the target. Review the saved agreements before retrying.
+//   - "unavailable" (type *goa.ServiceError): The server could not accept the target, or could not open the project's build history this time. Review the saved agreements before retrying.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) AddToBuild(ctx context.Context, p *AddToBuildPayload) (res *BuildTargetProgress, err error) {

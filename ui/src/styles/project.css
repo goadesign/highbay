@@ -334,9 +334,30 @@ main[data-view="project"] > .ui-button[aria-disabled="true"]:not(:disabled, [ari
   border-radius: var(--r-sm);
 }
 
-.workspace-unreadable {
-  padding: 12px 16px;
-  color: var(--muted);
+.workspace-unreadable { padding: 12px 16px; }
+
+/* What Highbay could not read and the one step that helps (ui/unreadable-state.tsx). */
+.unreadable-state {
+  display: grid;
+  gap: var(--s3);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.unreadable-state :is(h1, h2, p) { margin: 0; }
+.unreadable-state h2 { font-size: 15px; }
+.unreadable-state-command {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+}
+.unreadable-state-command > pre {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font: 500 13px/1.45 var(--mono);
 }
 
 /* Recovery & Reference Surfaces */

@@ -35666,6 +35666,8 @@ func unmarshalWorkspaceVerdictResponseBodyToHighbayWorkspaceVerdict(v *Workspace
 // type *UnreadableWorkspaceChangeResponseBody.
 func unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(v *UnreadableWorkspaceChangeResponseBody) *highbay.UnreadableWorkspaceChange {
 	res := &highbay.UnreadableWorkspaceChange{
+		Subject:  highbay.UnreadableSubject(*v.Subject),
+		Recovery: highbay.UnreadableRecovery(*v.Recovery),
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}

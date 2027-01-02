@@ -296,6 +296,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `isBehindDialog` | Check this before a page-level Escape handler acts. While another dialog covers the control, leave Escape alone so the browser closes that dialog first. |
 | `CopyRecoveryDialog` | On a refused explicit copy, open the exact requested text in a selected read-only field and return focus to the initiating control on close. |
 | `CopyRecoveryText` | Show the exact text the person needs to keep in an existing dialog. Focusing the read-only field selects its contents for copying. |
+| `UnreadableState` | Say which saved request or build history Highbay could not read and offer the one step the server names: the copied reset command, Retry, or a new request. Use it on the request's own page and in the project list for state without a page. |
 | `WorkspaceReloadContext` | Keep the same reload action reachable in the workspace bar and in action dialogs once the open page's build differs from the server's. |
 | `AgreedDiagramExportContext` | Give every diagram of an agreed design the page's request for its server-rendered SVG. `DesignDiagram` requires it for agreed designs, except in an option preview, which saves the page's own drawing. |
 | `WorkspaceWriteButton` | Disable buttons that send changes when the page needs to reload. The same view can still offer controls that read saved work. |

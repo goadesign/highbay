@@ -26963,6 +26963,8 @@ func marshalHighbayWorkspaceVerdictToWorkspaceVerdictResponseBody(v *highbay.Wor
 // of type *highbay.UnreadableWorkspaceChange.
 func marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody(v *highbay.UnreadableWorkspaceChange) *UnreadableWorkspaceChangeResponseBody {
 	res := &UnreadableWorkspaceChangeResponseBody{
+		Subject:  string(v.Subject),
+		Recovery: string(v.Recovery),
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}

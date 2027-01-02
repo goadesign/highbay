@@ -601,9 +601,10 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	assert.Equal(t, approved, got, "the rest of the card is served with unverified_approval")
 }
 
-// TestSavedApprovalReadsItsRunWithoutAnOpenBuild checks that saved approval
-// evidence remains readable after the build that produced it is closed.
-func TestSavedApprovalReadsItsRunWithoutAnOpenBuild(t *testing.T) {
+// TestASavedApprovalNeedsItsReadableRun checks that get_change returns a saved
+// approval while its run can be read, and returns it as unverified with the
+// reason once the run's request is gone.
+func TestASavedApprovalNeedsItsReadableRun(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	artifactDigest := strings.Repeat("e", 64)
@@ -614,7 +615,6 @@ func TestSavedApprovalReadsItsRunWithoutAnOpenBuild(t *testing.T) {
 		ApprovedBy: "alice@example.com", CandidateCommit: strings.Repeat("c", 40),
 		SuiteID: "orders", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim", Artifacts: target.artifacts,
 	})
-	require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, openBuildRecordFile)))
 	got := mustGetChange(t, cp, alice, "chg")
 	assert.Equal(t, approved.Approval, got.Approval)
 	require.NoError(t, os.Remove(filepath.Join(cp.runsDir, approved.Approval.RunID, "request.json")))

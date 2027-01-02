@@ -3,7 +3,7 @@ import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import { proposalRefreshScope, type CorrectionTarget, type CorrectionVersion, type DiscoverCorrectionTarget } from "./domain/corrections";
 import type { DesignNoteStorageState, PendingDesignNoteAttempt } from "./domain/design-note-storage";
-import { designReadFailure, type SubjectReadError } from "./domain/subject-read";
+import { designReadFailure, unreadableSubject, type SubjectReadError } from "./domain/subject-read";
 import { changeRevisionKey, isProposalOverview, workspaceURL, type DesignPosition, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import { retryableRead, type Failure } from "./transport";
 import type { ActionAvailability } from "./ui";
@@ -764,12 +764,7 @@ export async function readSelectedChange(
   }
 > {
   const unreadable = latest.unreadable.find((item) => item.change_id === current.id);
-  if (unreadable !== undefined) {
-    const message = unreadable.summary === undefined
-      ? `Highbay couldn’t read the saved request ${current.id}.`
-      : `Highbay couldn’t read the saved request “${unreadable.summary}”.`;
-    return { kind: "ok", subjectError: { message, failure: { kind: "unreadable" } } };
-  }
+  if (unreadable !== undefined) return { kind: "ok", subjectError: unreadableSubject(unreadable) };
   const opened = current.proposal;
   const hasProposal = opened !== undefined ||
     latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||
@@ -783,6 +778,12 @@ export async function readSelectedChange(
   const issue = !briefRead.ok ? briefRead : proposal !== null && !proposal.ok ? proposal : null;
   if (issue !== null && retryableRead(issue)) return { kind: "retry", message: issue.message };
   if (issue?.kind === "session") return { kind: "aborted" };
+  // A request's read also needs the build history. When that is the file
+  // Highbay can't read, name it and its step instead of the server's fault.
+  const history = latest.unreadable.find((item) => item.subject === "build_history");
+  if (history !== undefined && issue?.body !== undefined && "fault" in issue.body && issue.body.fault) {
+    return { kind: "ok", subjectError: unreadableSubject(history) };
+  }
   if (!briefRead.ok) {
     const message = briefRead.body?.name === "not_found"
       ? "Highbay could not find a saved request at this link."

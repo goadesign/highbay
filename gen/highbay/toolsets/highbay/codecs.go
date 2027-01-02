@@ -49022,22 +49022,32 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes")},
 		JSONType:    "array",
-		Description: "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+		Description: "Saved requests that could not be read and are omitted from changes and designing, and the project's build history when it could not be read. Each entry names the way to go on. A request entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; a request entry without one still means this list is short. Empty when every saved record read.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+		Description: "Saved requests that could not be read and are omitted from changes and designing, and the project's build history when it could not be read. Each entry names the way to go on. A request entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; a request entry without one still means this list is short. Empty when every saved record read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("subject")},
+		JSONType:    "string",
+		Description: "What could not be read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("recovery")},
+		JSONType:    "string",
+		Description: "What the project owner can do about it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Identifier of the owner's matching brief, when it can be established.",
+		Description: "Identifier of the unreadable request, when its brief or Change Card establishes it.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("summary")},
 		JSONType:    "string",
-		Description: "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.",
+		Description: "First line of the request's submitted text, when that text can be read.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
@@ -116379,7 +116389,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		case "unreadable_changes":
 			if err := validateListChangesResultRootUnreadableChangesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+				typed[key], "Saved requests that could not be read and are omitted from changes and designing, and the project's build history when it could not be read. Each entry names the way to go on. A request entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; a request entry without one still means this list is short. Empty when every saved record read.",
 			); err != nil {
 				return err
 			}
@@ -116960,20 +116970,36 @@ func validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue(path s
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Identifier of the owner's matching brief, when it can be established.",
+				typed[key], "Identifier of the unreadable request, when its brief or Change Card establishes it.",
+			); err != nil {
+				return err
+			}
+		case "recovery":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the project owner can do about it.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What could not be read.",
 			); err != nil {
 				return err
 			}
 		case "summary":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.",
+				typed[key], "First line of the request's submitted text, when that text can be read.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"recovery",
+				"subject",
 				"summary",
 			})
 		}
@@ -138472,6 +138498,8 @@ func decodeMigrationAssignmentTransportToMigrationAssignment(v *toolhttp.Migrati
 }
 func decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(v *toolhttp.UnreadableWorkspaceChangeTransport) *UnreadableWorkspaceChange {
 	res := &UnreadableWorkspaceChange{
+		Subject:  UnreadableSubject(*v.Subject),
+		Recovery: UnreadableRecovery(*v.Recovery),
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}
@@ -138582,6 +138610,10 @@ func encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(v *Unre
 		ChangeID: v.ChangeID,
 		Summary:  v.Summary,
 	}
+	subject := toolhttp.UnreadableSubjectTransport(v.Subject)
+	res.Subject = &subject
+	recovery := toolhttp.UnreadableRecoveryTransport(v.Recovery)
+	res.Recovery = &recovery
 
 	return res
 }
