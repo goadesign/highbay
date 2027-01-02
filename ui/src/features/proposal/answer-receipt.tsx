@@ -12,11 +12,13 @@ import { replyUnconfirmed, type Outcome } from "../../transport";
 import { isAnswerChangeConflict } from "../../types";
 import type { AcceptedDecisionAnswer, AnswerChangeConflict, AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import {
-  Alert, Button, Icon, ModalDialog, Popover, TechnicalDetails, Textarea, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
-  renderMessageMarkdown, type ActionAvailability,
+  Alert, Button, DiscardButton, DiscardedNotice, Icon, ModalDialog, Popover, TechnicalDetails, Textarea, WorkspaceLink,
+  WorkspaceReloadContext, WorkspaceWriteButton, renderMessageMarkdown, useDiscardUndo,
+  type ActionAvailability, type DiscardedDraft, type DiscardUndo,
 } from "../../ui";
 import { decisionRemovalLabel, exampleReviewLabel, preservedReviewLabel, submittedAnswerLabel } from "../../review-labels";
 import { reviewableUpdateAnswers, savedUpdateAnswers } from "../../workspace-route";
+import { discardedAnswer } from "./proposal-answer-drafts";
 import type { SavedAnswerReply } from "./saved-answer-reply";
 
 export interface ReceiptChoice {
@@ -98,18 +100,18 @@ export function AnswerConflictNotice({ title, current, attempt, children }: {
 }
 
 // reviewSavedAnswerNotice lets the person open the exact receipt after an answer is refused.
-export function reviewSavedAnswerNotice({ conflict, attempt, disabled, draftNotice, onReview, onDiscard }: {
+export function reviewSavedAnswerNotice({ conflict, attempt, disabled, draftNotice, onReview, discard }: {
   conflict: AnswerChangeConflict;
   attempt?: DecisionSubmission;
   disabled: boolean;
   draftNotice?: string;
   onReview: () => void;
-  onDiscard?: () => void;
+  discard?: React.ReactNode;
 }) {
   return <AnswerConflictNotice title="This question was already answered" current={conflict.current_answer} attempt={attempt}>
     <div className="workspace-actions">
       <Button variant="secondary" disabled={disabled} onClick={onReview}>Review saved answer</Button>
-      {onDiscard === undefined ? null : <Button variant="ghost" disabled={disabled} onClick={onDiscard}>Discard draft</Button>}
+      {discard}
     </div>
     {draftNotice === undefined ? null : <p className="workspace-error" role="alert">{draftNotice}</p>}
   </AnswerConflictNotice>;
@@ -127,7 +129,7 @@ export function ReceiptEditorNotice({ current, attempt, changed, taken, error }:
 }
 
 export function ReceiptEditorActions({ save, cancel, discard, saveDisabled, taken, replacing, pending }: {
-  save: () => void; cancel: () => void; discard?: () => void; saveDisabled: boolean;
+  save: () => void; cancel: () => void; discard: React.ReactNode; saveDisabled: boolean;
   taken: boolean; replacing: boolean; pending: boolean;
 }) {
   return <div className="workspace-actions">
@@ -137,7 +139,7 @@ export function ReceiptEditorActions({ save, cancel, discard, saveDisabled, take
     <Button variant="secondary" onClick={cancel}>
       {replacing || taken ? "Keep saved answer" : "Cancel"}
     </Button>
-    {discard === undefined ? null : <Button variant="ghost" onClick={discard}>Discard draft</Button>}
+    {discard}
   </div>;
 }
 
@@ -153,10 +155,7 @@ export function useAnswerEditorFocus(editing: string | undefined, updateID: stri
     if (updateID !== target.updateID) return;
     const { key, focus, to } = target;
     if (document.activeElement !== focus && document.activeElement !== document.body) return;
-    const receipt = Array.from(document.querySelectorAll<HTMLElement>(".answer-receipt"))
-      .find((node) => node.dataset.answerUpdate === updateID);
-    const row = Array.from(receipt?.querySelectorAll<HTMLLIElement>("li[data-answer-key]") ?? [])
-      .find((item) => item.dataset.answerKey === key);
+    const { receipt, row } = receiptRow(updateID, key);
     if (to === "comparison") {
       if (editing !== key) return;
       const editor = row?.querySelector<HTMLElement>(".answer-receipt-editor");
@@ -178,6 +177,25 @@ export function useAnswerEditorFocus(editing: string | undefined, updateID: stri
       pending.current = { key: editing, updateID, focus, to };
     }
   };
+}
+
+// receiptRow finds one answer's row in the receipt of the addressed update.
+function receiptRow(updateID: string | undefined, key: string): { receipt?: HTMLElement; row?: HTMLLIElement } {
+  const receipt = Array.from(document.querySelectorAll<HTMLElement>(".answer-receipt"))
+    .find((node) => node.dataset.answerUpdate === updateID);
+  const row = Array.from(receipt?.querySelectorAll<HTMLLIElement>("li[data-answer-key]") ?? [])
+    .find((item) => item.dataset.answerKey === key);
+  return { receipt, row };
+}
+
+// restoredAnswerControl finds the words in an editor that Undo opened again.
+// A choice has none, so the opened editor keeps its first control focused.
+// Otherwise the row's button opens the restored draft.
+export function restoredAnswerControl(updateID: string | undefined, key: string, words: string): HTMLElement | null {
+  const { receipt, row } = receiptRow(updateID, key);
+  const editor = row?.querySelector<HTMLElement>(".answer-receipt-editor");
+  if (editor != null) return words === "" ? null : editor.querySelector<HTMLElement>("textarea:not([readonly])");
+  return row?.querySelector<HTMLElement>("button[data-answer-key]:not(:disabled)") ?? receipt?.querySelector("h2") ?? null;
 }
 
 // ReceiptDraftActions lets an applied receipt show the current evaluated question
@@ -290,7 +308,8 @@ interface AnswerReceiptProps {
   decisions?: StudioSnapshot["decisions"];
   compact: boolean;
   disabled: boolean;
-  editor?: { key: string; comparison?: boolean; render: (labelledBy: string) => React.ReactNode };
+  // editor renders in its answer's row. The row offers Undo for what it discards.
+  editor?: { key: string; comparison?: boolean; render: (labelledBy: string, undo: DiscardUndo) => React.ReactNode };
   draftActions?: ReceiptDraftActions;
   onChange: (key: string) => void;
   onOpenChannel?: () => void;
@@ -312,6 +331,7 @@ export function AnswerReceipt({
   const [draft, setDraft] = useState<OpenReceiptDraft>();
   const checkedDraftFocus = useRef<{ dialog: HTMLDialogElement; opener: HTMLButtonElement } | null>(null);
   const [keptNewerDraft, setKeptNewerDraft] = useState<string>();
+  const undoButton = useRef<HTMLButtonElement>(null);
   const attemptedAnswer = draft?.value.attempt?.answer;
   const shownChoice = attemptedAnswer?.type === "custom_answer" ? undefined : attemptedAnswer;
   const hasVisibleWords = draft !== undefined && shownChoice === undefined && draft.value.words.trim() !== "";
@@ -343,6 +363,7 @@ export function AnswerReceipt({
     );
     revealAnswerEditor(opened, target);
   }, [editing]);
+  const undo = useDiscardUndo(changeID);
 
   useLayoutEffect(() => {
     if (draft?.sending || draft?.check.state === "checking") return;
@@ -356,6 +377,7 @@ export function AnswerReceipt({
 
   async function openDraft(choice: ReceiptChoice, storage: string, saved: StoredProposalAnswer, status?: string) {
     setKeptNewerDraft(undefined);
+    undo.withdraw();
     if (saved.unconfirmed === "answer" && saved.attemptRevision !== undefined) {
       setDraft({ choice, storage, value: saved, check: { state: "current", revision: saved.attemptRevision }, sending: false });
       return;
@@ -460,15 +482,27 @@ export function AnswerReceipt({
     onNavigate({ kind: "change", id: changeID, proposal: { revision, receipt: { kind: "update", updateID } } });
   }
 
-  function discardDraft() {
-    if (draft === undefined) return;
-    const saveProblem = discardProposalAnswer(proposalAnswerSource(draft.storage, draft.value));
+  function discardDraft(): DiscardedDraft | undefined {
+    if (draft === undefined) return undefined;
+    const { storage, value, choice } = draft;
+    const source = proposalAnswerSource(storage, value);
+    const saveProblem = discardProposalAnswer(source);
     if (saveProblem === "clear_storage") {
-      setDraft({ ...draft, error: undefined, value: { ...draft.value, carryFailure: undefined, saveProblem } });
-      return;
+      setDraft({ ...draft, error: undefined, value: { ...value, carryFailure: undefined, saveProblem } });
+      return undefined;
     }
-    if (saveProblem === "clear_changed") setKeptNewerDraft(draft.storage);
     setDraft(undefined);
+    if (saveProblem === "clear_changed") {
+      setKeptNewerDraft(storage);
+      return undefined;
+    }
+    return discardedAnswer(storage, source.key, value, () => restoredAnswerControl(update?.update_id, choice.key, value.words));
+  }
+
+  // editAnswer opens the row's editor. New input there ends Undo for that row.
+  function editAnswer(key: string, storage: string) {
+    if (undo.discarded?.slot === storage) undo.withdraw();
+    onChange(key);
   }
 
   return (
@@ -511,7 +545,7 @@ export function AnswerReceipt({
                   aria-haspopup={applied === undefined ? undefined : "dialog"}
                   aria-expanded={applied === undefined ? editing === choice.key : undefined}
                   aria-label={choice.question === undefined ? undefined : "Unsent change · Open for " + choice.question}
-                  onClick={() => applied === undefined ? onChange(choice.key) : void openDraft(choice, storage, saved)}>
+                  onClick={() => applied === undefined ? editAnswer(choice.key, storage) : void openDraft(choice, storage, saved)}>
                   Unsent change · Open
                 </Button>
               ) : canChange || choice.updateID === undefined || failedChoices.includes(choice) ? (
@@ -519,10 +553,12 @@ export function AnswerReceipt({
                   data-answer-key={choice.key}
                   aria-label={choosingAgain ? (choice.question === undefined ? "Choose again" : "Choose again for " + choice.question)
                     : choice.question === undefined ? "Change answer" : "Change answer to " + choice.question}
-                  onClick={() => onChange(choice.key)}>{choosingAgain ? "Choose again" : "Change"}</Button>
+                  onClick={() => editAnswer(choice.key, storage)}>{choosingAgain ? "Choose again" : "Change"}</Button>
               ) : null}
+              {undo.discarded?.slot === storage
+                ? <div className="answer-receipt-undo"><DiscardedNotice undo={undo} undoRef={undoButton} /></div> : null}
               {editor?.key === choice.key ? <div className="answer-receipt-editor" ref={editorRef} tabIndex={-1} aria-labelledby={label}>
-                {editor.render(label)}
+                {editor.render(label, undo)}
               </div> : null}
             </li>
           );
@@ -576,7 +612,7 @@ export function AnswerReceipt({
           (draft.check.state === "current" && draft.value.conflict === undefined))
           ? draftAvailability : undefined}
         onClose={() => setDraft(undefined)}
-        returnFocusTo={() => receiptHeading.current ?? receiptRef.current}
+        returnFocusTo={() => undoButton.current ?? receiptHeading.current ?? receiptRef.current}
         footer={draft === undefined ? undefined : <>
           {(draft.check.state === "unchecked" || draft.check.state === "failed") && designReload === undefined ? (
             <Button variant="primary" availability={draftAvailability} data-receipt-draft-action onClick={(event) => {
@@ -602,7 +638,7 @@ export function AnswerReceipt({
             </WorkspaceWriteButton>
           )}
           {hasProposalAnswerDraft(draft.value) || draft.value.saveProblem === "clear_storage" ? (
-            <Button variant="ghost" disabled={draft.check.state === "checking" || draft.sending} onClick={discardDraft}>Discard draft</Button>
+            <DiscardButton undo={undo} disabled={draft.check.state === "checking" || draft.sending} discard={discardDraft} />
           ) : null}
         </>}>
         {draft === undefined ? null : <div className="answer-receipt-draft-body">

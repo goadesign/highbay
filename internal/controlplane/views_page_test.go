@@ -582,7 +582,15 @@ if (input.keep && !input.fromWork) {
     current_answer: { seen_revision: laterRevision, choice: { type: "custom_answer", value: "Use the scheduled delivery time." } },
   } });
   focused.$('.ui-question-card button[type=submit]').click();
-  const discard = await until(() => focusButton("Discard draft"), "the refused answer did not open its comparison");
+  await until(() => focusButton("Discard draft"), "the refused answer did not open its comparison");
+  const refusedDraft = focused.win.localStorage.getItem(draftKey(laterRevision));
+  focusButton("Discard draft").click();
+  await until(() => focusButton("Undo") && inputField(focused)?.value === "", "discard did not clear the focused question or offer Undo");
+  expect(savedWords(focused, draftKey(laterRevision)) === undefined, "discard kept the focused question's draft");
+  focusButton("Undo").click();
+  await until(() => focusButton("Review saved answer"), "Undo did not bring back the refused answer and its comparison");
+  expect(focused.win.localStorage.getItem(draftKey(laterRevision)) === refusedDraft, "Undo changed the refused draft");
+  const discard = focusButton("Discard draft");
   focused.win.localStorage.setItem(draftKey(laterRevision), JSON.stringify({ choice: "custom", words: newerWords, question: input.question }));
   discard.click();
   await until(() => !focusButton("Review saved answer") && inputField(focused)?.value === "", "discard kept the previous answer editable");
@@ -816,6 +824,14 @@ if (!input.keep) {
   await until(() => !hasDraft(current), "Discard did not remove the draft");
   expect(draftStorage.getItem(key) === null && current.sent("POST", "/team/messages").length === 0,
     "Discard kept the stored draft or sent a message");
+  const undo = current.$$("main button").find((button) => button.textContent === "Undo");
+  expect(undo && current.doc.activeElement === undo, "the discarded draft did not leave the focus on Undo");
+  undo.click();
+  await until(() => hasDraft(current), "Undo did not bring the draft back");
+  expect(draftStorage.getItem(key) === original && current.doc.activeElement === current.$(draftCard),
+    "Undo changed the saved draft or did not focus it");
+  answerButton(current, "Discard draft").click();
+  await until(() => !hasDraft(current), "the restored draft could not be discarded");
   const discarded = await openPage(origin, { search: current.win.location.search, storage: draftStorage });
   await until(() => discarded.text("main h1") === latestTitle,
     "the new proposal did not reopen after discard");
@@ -889,8 +905,8 @@ designDoc.click();
 await until(() => reader.$('main[data-view="inspect"][data-section="document"]'), "the design document did not open");
 await control(origin, "act", { key: "remove-question" });
 reader.win.history.back();
-await until(() => reviewAction(reader), "Back did not offer the new proposal");
-expect(reader.win.location.search === overviewSearch, "Back moved the unsent answer off its original address");
+await until(() => reader.win.location.search === overviewSearch && reviewAction(reader) && reader.$("main .unsent-answer-words"),
+  "Back did not restore the unsent answer's address and offer the new proposal");
 expect(reader.text("main .unsent-answer-words") === words && !reader.$("main textarea"),
   "Back did not keep the original unsent answer as a quotation");
 expect(reader.text("main h1") === input.question, "Back lost the original question shown with the unsent answer");

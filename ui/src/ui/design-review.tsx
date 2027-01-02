@@ -3,21 +3,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { writeClipboardText } from "./clipboard-recovery";
 import { ProjectChannelAudience } from "./project-channel-audience";
-import { shortCommit } from "../domain/adoption";
-import { earlierCorrectionFilter, earlierCorrectionKeys, type CorrectionVersion } from "../domain/corrections";
 import { canSubmitDesignNote, designNoteAtRiskTexts, designNoteDeciding, designNoteGuardWords } from "../domain/design-note";
-import {
-  readEarlierDraftEntry, removePendingAttemptKeyIfUnchanged, type EarlierDraftEntry, type PendingDesignNoteAttempt,
-} from "../domain/design-note-storage";
+import type { PendingDesignNoteAttempt } from "../domain/design-note-storage";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
 import type { DecisionSubmission } from "../types";
 import type { DesignNoteCloseGuardState, DesignNoteContext, UnbackedDesignNoteSend } from "../workspace-route";
-import { isBehindDialog, ModalDialog } from "./dialog";
+import { isBehindDialog } from "./dialog";
 import { Icon } from "./icon";
 import { Badge, Button, LinkButton, Textarea, type ActionAvailability } from "./primitives";
 import { MessageReplyUnconfirmed } from "./message-reply-unconfirmed";
 import { renderMessageMarkdown } from "./message-markdown";
-import { Select, type SelectOption } from "./select";
 import { WorkspaceReloadContext, workspaceWriteAvailability } from "./workspace-recovery";
 
 // Ledger groups separate items inside an elevated card surface that the person can read and correct individually.
@@ -424,156 +419,6 @@ export function UnbackedSendGuard({
         <Button ref={cancelButton} variant="secondary" type="button" onClick={onCancel}>Cancel</Button>
         <Button variant="ghost" type="button" availability={availability} busy={busy} onClick={onSendAnyway}>Send anyway</Button>
       </div>
-    </>
-  );
-}
-
-// EarlierCorrectionDrafts keeps words from an earlier or off-view target—
-// including unconfirmed sends—available to copy, and lets the person delete
-// obsolete saved copies explicitly without automatic pruning or replay.
-export function EarlierCorrectionDrafts({
-  scope, changeID, current, retiredReplaces, refreshDraft, onOpenHistory,
-}: {
-  scope: string;
-  changeID: string;
-  current?: CorrectionVersion;
-  retiredReplaces?: readonly string[];
-  refreshDraft?: string;
-  onOpenHistory?: (opener?: HTMLElement) => void;
-}) {
-  const id = useId();
-  const retiredKey = retiredReplaces === undefined || retiredReplaces.length === 0 ? "" : retiredReplaces.join("\0");
-  const matches = useMemo(
-    () => earlierCorrectionFilter(
-      scope, changeID, current, retiredKey === "" ? undefined : new Set(retiredKey.split("\0")), refreshDraft,
-    ),
-    [scope, changeID, current?.kind, current?.revision, retiredKey, refreshDraft],
-  );
-  const [available, setAvailable] = useState(false);
-  const [reading, setReading] = useState<{
-    options: SelectOption[];
-    key: string;
-    entry: EarlierDraftEntry | null;
-    copyStatus?: string;
-  }>();
-
-  useEffect(() => {
-    const refresh = () => setAvailable(!earlierCorrectionKeys(matches).next().done);
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === null || matches(event.key)) refresh();
-    };
-    refresh();
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [matches]);
-
-  function collectEntries(): EarlierDraftEntry[] {
-    const entries: EarlierDraftEntry[] = [];
-    for (const key of earlierCorrectionKeys(matches)) {
-      const entry = readEarlierDraftEntry(scope, key, entries.length);
-      if (entry !== null) entries.push(entry);
-    }
-    return entries;
-  }
-
-  function toOptions(entries: readonly EarlierDraftEntry[]): SelectOption[] {
-    return entries.map((entry) => ({ value: entry.key, label: entry.label, detail: entry.detail }));
-  }
-
-  function openDrafts() {
-    const entries = collectEntries();
-    const first = entries[0];
-    if (first === undefined) setAvailable(false);
-    else setReading({ options: toOptions(entries), key: first.key, entry: first });
-  }
-
-  // Keep the clipboard result with the selection that started the copy, even
-  // when permission is decided after the person chooses another draft.
-  async function copyDraft() {
-    if (reading === undefined || reading.entry === null || reading.entry.emptyProposalRefresh) return;
-    let copyStatus = "Draft copied.";
-    try {
-      await navigator.clipboard.writeText(reading.entry.words);
-    } catch {
-      copyStatus = "Clipboard unavailable. Select and copy the draft text.";
-    }
-    setReading((selected) => selected === reading ? { ...reading, copyStatus } : selected);
-  }
-
-  function dismissPending() {
-    if (reading === undefined || reading.entry === null) return;
-    if (!removePendingAttemptKeyIfUnchanged(reading.entry.key, reading.entry.words)) {
-      setReading((selected) => selected === reading ? { ...reading, copyStatus: "Couldn’t remove this entry in browser storage." } : selected);
-      return;
-    }
-    const remaining = collectEntries();
-    const next = remaining[0];
-    if (next === undefined) {
-      setAvailable(false);
-      setReading(undefined);
-    } else {
-      setReading({ options: toOptions(remaining), key: next.key, entry: next });
-    }
-  }
-
-  const currentEntry = reading?.entry ?? null;
-  const pendingEntry = currentEntry?.pending ?? null;
-  const isDiscoverPending = currentEntry?.isDiscover === true;
-
-  if (!available && reading === undefined) return null;
-  return (
-    <>
-      <div className="workspace-actions">
-        <Button variant="secondary" aria-haspopup="dialog" onClick={openDrafts}>Earlier correction drafts</Button>
-      </div>
-      <ModalDialog id={id} open={reading !== undefined} title="Earlier correction drafts" onClose={() => setReading(undefined)}
-        footer={reading === undefined || currentEntry === null ? undefined : (
-          <>
-            <span className="highbay-muted" role="status">{reading.copyStatus ?? ""}</span>
-            {pendingEntry === null ? null : (
-              <Button variant="ghost" onClick={dismissPending}>Delete saved copy</Button>
-            )}
-            {currentEntry.emptyProposalRefresh ? null : (
-              <Button variant="primary" aria-label="Copy draft" onClick={() => void copyDraft()}>Copy</Button>
-            )}
-          </>
-        )}>
-        {reading === undefined ? null : (
-          <div className="earlier-drafts-body">
-            {reading.options.length < 2 ? null : <Select aria-label="Earlier correction draft" value={reading.key}
-              options={reading.options} onValueChange={(key) => setReading({
-                options: reading.options, key, entry: readEarlierDraftEntry(scope, key, 0),
-              })} />}
-            {pendingEntry === null ? null : (
-              <>
-                <div className="row-request-pending-head">
-                  <p className="row-request-label">Unconfirmed {isDiscoverPending ? "correction" : "request"}</p>
-                  {isDiscoverPending || onOpenHistory === undefined ? null : (
-                    <LinkButton variant="text" onClick={() => { setReading(undefined); onOpenHistory(); }}>
-                      Open History
-                    </LinkButton>
-                  )}
-                </div>
-                <p className="overview-status">
-                  Check {isDiscoverPending ? "saved corrections" : "History"} first. Deleting removes only this browser copy and won’t cancel a{" "}
-                  {isDiscoverPending ? "correction" : "request"} already received.
-                </p>
-              </>
-            )}
-            {currentEntry === null ? <p className="overview-status">This draft is no longer available.</p>
-              : currentEntry.emptyProposalRefresh ? (
-                <p className="row-request-pending-empty">
-                  Request to update proposal for commit{" "}
-                  {currentEntry.refreshCommit === undefined ? "the earlier source"
-                    : <code title={currentEntry.refreshCommit}>{shortCommit(currentEntry.refreshCommit)}</code>}{" "}
-                  — no added instructions.
-                </p>
-              ) : (
-                <blockquote className="unsent-answer-quote unsent-answer-words">{currentEntry.words}</blockquote>
-              )}
-          </div>
-        )}
-      </ModalDialog>
     </>
   );
 }
