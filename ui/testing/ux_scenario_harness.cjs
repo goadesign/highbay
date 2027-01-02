@@ -9190,7 +9190,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const status = role?.querySelector(".activity-panel-state");
       const history = status?.querySelector("span")?.textContent.trim() ?? "";
       const actions = Array.from(role?.querySelectorAll("button") ?? [], button => button.textContent.trim());
-      return role?.getClientRects().length > 0 && status?.firstChild?.textContent.trim() === "Stopped unexpectedly" &&
+      return role?.getClientRects().length > 0 && status?.firstChild?.textContent.trim() === "Stopped before finishing" &&
         /Last report.+Compare expiry options \\(2 of 2\\)/s.test(history) &&
         !role.hasAttribute("data-activity-working") && !role.querySelector(".activity-panel-checklist") &&
         actions.includes("Restart") && !actions.includes("Open terminal");

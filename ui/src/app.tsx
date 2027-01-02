@@ -875,6 +875,7 @@ function openWorkspace(
             render();
             return value;
           }}
+          onReadDraftAnswer={() => { answerDraft = null; render(); }}
           historyButton={historyButton}
           request={request}
           documentDrafts={documentDrafts}

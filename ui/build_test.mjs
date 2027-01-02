@@ -1643,6 +1643,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     'const agreements = payload["agreements"];',
     'export const Other = () => <p data-field="agreements">Review after agreement</p>;',
     'export const Lasting = () => <Button availability={availability} disabled={availability === "unavailable" || empty} />;',
+    "export const Removal = () => <DiscardButton undo={undo} discard={discard}>Delete saved copy</DiscardButton>;",
   ].join("\n"));
   const check = () => checkWorkspaceArchitecture(root, "");
   write("src/workspace-bootstrap.tsx", 'import { enableBundledFont } from "@goadesign/model-viewer-font";');
@@ -1674,6 +1675,10 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'import { enableBundledFont } from "@goadesign/model-viewer-font";', /once, in workspace-bootstrap\.tsx/],
     ["src/ui/bad_font.ts", 'import { enableBundledFont } from "../model-viewer/model-viewer-font.js";', /once, in workspace-bootstrap\.tsx/],
     [feature, 'const view = <div className="missing" />;', /No stylesheet declares \.missing/],
+    [feature, 'const view = <Button>Discard draft</Button>;', /discard a draft with DiscardButton/],
+    [feature, 'const view = <DiscardButton undo={undo} discard={discard} /> || <LinkButton>Delete saved copy</LinkButton>;',
+      /discard a draft with DiscardButton/],
+    ["src/features/proposal/proposal-decline.tsx", "export const Decline = () => null;", /remove this file from discardsWithoutUndo/],
     [feature, 'const title = `All ${count} agreements →`;', /use "request" for the person's work/],
     [feature, 'const title = "Open build (7 agreements)";', /use "request" for the person's work/],
     [feature, 'const view = <ul aria-label="Waiting agreements" />;', /use "request" for the person's work/],
@@ -15324,10 +15329,10 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   sandbox.document = { activeElement: null };
   try {
     draftValues.set(secondAttempt.key, otherDraft);
-    discardRefusedAnswer.props.onClick();
+    assert.equal(discardRefusedAnswer.props.discard(), undefined);
     assert.equal(draftValues.get(secondAttempt.key), otherDraft, "discarding the displayed attempt leaves a newer draft alone");
     draftValues.set(secondAttempt.key, refusedDraft);
-    discardRefusedAnswer.props.onClick();
+    discardRefusedAnswer.props.discard();
     assert.equal(draftValues.has(secondAttempt.key), false, "discard removes the exact displayed attempt");
   } finally {
     delete sandbox.document;
@@ -17225,6 +17230,16 @@ test("an occupied saved answer gives one History recovery message and allows an 
     await click("Close");
     assert.equal(JSON.parse(storage.getItem(address("applied"))).words, draft.words, "closing keeps the staged choice and words");
     await click("Unsent change · Open");
+    await click("Discard draft");
+    assert.equal(storage.getItem(address("applied")), null);
+    assert.equal(document.querySelector("dialog[open]"), null);
+    const undo = document.querySelector(".answer-receipt li[data-answer-key] .discarded-notice button");
+    assert.ok(document.activeElement === undo, "the closed dialog hands its focus to Undo in the answer's row");
+    await click("Undo");
+    assert.equal(storage.getItem(address("applied")), JSON.stringify(draft));
+    assert.ok(document.activeElement.textContent.includes("Unsent change · Open"), "the row opens the restored draft");
+    await click("Unsent change · Open");
+    assert.match(document.querySelector("dialog").textContent, /Tomorrow.*Review saved answer/, "the restored choice opens beside the saved answer");
     const storageType = window.Storage.prototype;
     const remove = storageType.removeItem;
     try {
@@ -17280,7 +17295,8 @@ test("the proposal editor settles only the observed draft when a write is refuse
     MutationObserver: window.MutationObserver, getComputedStyle: window.getComputedStyle, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, runtime);
-  const { ProposalView } = bundleChannelModule("src/features/proposal/proposal-view.tsx", new Map(), runtime);
+  const clipboard = { writeText: async () => {} };
+  const { ProposalView } = bundleChannelModule("src/features/proposal/proposal-view.tsx", new Map(), { ...runtime, navigator: { clipboard } });
   const { clearProposalAnswer, proposalDecisionStorageKey } = bundleChannelModule("src/domain/proposal-answer-storage.ts", new Map(), runtime);
   const address = (revision, update) => proposalDecisionStorageKey("project", "change", revision, "when", update);
   const prompt = "When should the notice go out?";
@@ -17372,6 +17388,196 @@ test("the proposal editor settles only the observed draft when a write is refuse
         }
       });
     }
+    const pendingAnswer = { update_id: "waiting", accepted_at: "2026-12-24T17:00:00Z", status: { state: "pending" },
+      base: { from: { kind: "revision", request_revision: "current" } },
+      input: { kind: "answer", choices: [{ decision_key: "when", answer: "At noon", seen_revision: "current", selection: "custom_answer" }] } };
+    for (const { name, key, draft, props, edit, shown } of [
+      { name: "an answer to a question that changed", key: address("earlier"), draft: { question: "Which region goes first?" },
+        shown: () => document.querySelector(".unsent-answer .unsent-answer-words")?.textContent },
+      { name: "an answer that was refused", key: address("current"),
+        draft: { question: prompt, conflict, attempt: { decision_key: "when", answer: { type: "custom_answer", value: "Keep the notice until noon." } } },
+        shown: () => document.querySelector(".answer-conflict")?.textContent },
+      { name: "an edited saved answer", key: address("current", "waiting"), draft: { question: prompt },
+        props: { receipt: { kind: "update", updateID: "waiting" }, receiptUpdate: pendingAnswer, questionsToAnswer: new Set() },
+        edit: "Unsent change · Open", shown: () => document.querySelector(".answer-receipt-editor textarea")?.value },
+    ]) {
+      await t.test(`Undo brings back ${name}`, async () => {
+        storage.clear();
+        const words = "Keep the notice until noon.";
+        const saved = JSON.stringify({ choice: "custom", words, ...draft });
+        storage.setItem(key, saved);
+        const button = (label) => Array.from(document.querySelectorAll("button")).find((item) => item.textContent.trim() === label);
+        const notice = () => document.querySelector(".discarded-notice [role=status]")?.textContent;
+        const click = async (label) => {
+          assert.ok(button(label) !== undefined && !button(label).disabled, label);
+          button(label).focus();
+          await React.act(() => button(label).click());
+        };
+        let root;
+        const open = async () => {
+          root = createRoot(document.getElementById("root"));
+          await React.act(() => root.render(React.createElement(ProposalView, { ...base, onNavigate: noop, ...props })));
+        };
+        const leave = () => React.act(() => root.unmount());
+        try {
+          await open();
+          if (edit !== undefined) await click(edit);
+          assert.ok(shown()?.includes(words), "the draft opens with the person's words");
+
+          await click("Discard draft");
+          assert.equal(storage.getItem(key), null);
+          assert.ok(!shown()?.includes(words), "one press discards the draft");
+          assert.equal(notice(), "Draft discarded.");
+          assert.equal(document.querySelectorAll(".discarded-notice").length, 1);
+          assert.ok(document.activeElement === button("Undo"), "the next key press can undo");
+          await click("Undo");
+          assert.equal(storage.getItem(key), saved, "the same draft is saved again");
+          assert.ok(shown()?.includes(words), "the same words are on screen again");
+          assert.equal(notice(), undefined);
+          assert.ok(document.activeElement.closest(".unsent-answer, [data-activity-question], .answer-receipt-editor") !== null,
+            "the restored draft has the focus");
+
+          await click("Discard draft");
+          const newer = JSON.stringify({ choice: "custom", words: "Newer words from another tab.", question: draft.question });
+          storage.setItem(key, newer);
+          await click("Undo");
+          assert.equal(storage.getItem(key), newer, "Undo never replaces a newer draft");
+          assert.equal(notice(), "Another tab saved a newer draft, so your discarded copy wasn’t restored.");
+          assert.equal(button("Undo"), undefined);
+          assert.ok(document.activeElement === button("Copy discarded draft"));
+          const copied = [];
+          clipboard.writeText = async (text) => { copied.push(text); };
+          await click("Copy discarded draft");
+          assert.deepEqual(copied, [words]);
+          assert.equal(notice(), "Draft copied.");
+
+          await leave();
+          storage.setItem(key, saved);
+          await open();
+          if (edit !== undefined) await click(edit);
+          await click("Discard draft");
+          storageType.setItem = () => { throw new Error("Browser blocked the draft"); };
+          await click("Undo");
+          assert.equal(notice(), "This browser couldn’t restore your draft.");
+          assert.ok(document.activeElement === button("Undo"), "the person can press Undo again");
+          clipboard.writeText = async () => { throw new Error("Browser denied the clipboard"); };
+          await click("Copy discarded draft");
+          const field = document.querySelector('textarea[aria-label="Discarded draft"]');
+          assert.equal(field?.value, words);
+          assert.ok(document.activeElement === field, "the words are selected to copy by hand");
+          storageType.setItem = store;
+
+          await leave();
+          await open();
+          assert.equal(notice(), undefined, "leaving the page ends Undo");
+          assert.equal(storage.getItem(key), null, "leaving the page keeps the discard");
+        } finally {
+          storageType.setItem = store;
+          await leave();
+        }
+      });
+    }
+    await t.test("new input, a newer proposal, another request and an empty draft offer no Undo", async () => {
+      const refused = JSON.stringify({ ...JSON.parse(original), conflict,
+        attempt: { decision_key: "when", answer: { type: "custom_answer", value: "Keep the notice until noon." } } });
+      const press = (label) => React.act(() => Array.from(document.querySelectorAll("button"))
+        .find((item) => item.textContent.trim() === label).click());
+      const type = (selector, words) => React.act(() => {
+        const field = document.querySelector(selector);
+        Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set.call(field, words);
+        field.dispatchEvent(new window.Event("input", { bubbles: true }));
+      });
+      const offersUndo = () => document.querySelector(".discarded-notice") !== null;
+      const remove = storageType.removeItem;
+      let root = createRoot(document.getElementById("root"));
+      const show = (props) => React.act(() => root.render(React.createElement(ProposalView, { ...base, onNavigate: noop, ...props })));
+      const reopen = async () => {
+        await React.act(() => root.unmount());
+        root = createRoot(document.getElementById("root"));
+        storage.clear();
+      };
+      try {
+        storage.clear();
+        storage.setItem(address("current"), refused);
+        await show();
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await type('textarea[aria-label="Your answer"]', "Send it at once.");
+        assert.ok(!offersUndo(), "the new answer belongs to the same question");
+        assert.equal(JSON.parse(storage.getItem(address("current"))).words, "Send it at once.");
+
+        await reopen();
+        storage.setItem(address("current"), JSON.stringify({ choice: "", words: "", question: prompt, conflict,
+          attempt: { decision_key: "when", answer: { type: "resolve_removal", value: { action: "remove" } } } }));
+        await show({ onAnswer: async () => ({ ok: true, result: {} }), snapshot: { ...base.snapshot, decisions: [], decision_removals: [
+          { decision_key: "when", prompt, assessment: openDecisionAssessment,
+            previous: { commitment: "Send every notice at noon.", option: "At noon", summary: "Dispatch notices", source: {} } },
+        ] } });
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await press("Keep my choice");
+        assert.ok(!offersUndo(), "an answer sent in one press replaces the discarded draft");
+
+        // The page follows a newer proposal in place. The same question stays
+        // open, and the words typed there are only in the page's memory.
+        const newer = { ...base.revision, request_revision: "newer" };
+        const shownWords = () => document.querySelector('textarea[aria-label="Your answer"]')?.value;
+        const focused = { decisionKey: "when", draft: { ...JSON.parse(refused), stored: refused },
+          onDraft: (next, _question, source) => {
+            clearProposalAnswer(source);
+            return next;
+          } };
+        await reopen();
+        storage.setItem(address("current"), refused);
+        await show(focused);
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await show({ ...focused, draft: { choice: "", words: "" } });
+        await type('textarea[aria-label="Your answer"]', "Ask before sending it.");
+        assert.ok(!offersUndo(), "a question on its own page ends Undo with the next word too");
+
+        await reopen();
+        storage.setItem(address("current"), refused);
+        await show(focused);
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await show({ ...focused, revision: newer, draft: { choice: "custom", words: "Ask before sending it.", saveProblem: "storage" } });
+        assert.ok(!offersUndo(), "Undo ends with the proposal the draft was discarded on");
+        assert.equal(shownWords(), "Ask before sending it.");
+
+        await reopen();
+        storage.setItem(address("current", "waiting"), original);
+        const receipt = { receipt: { kind: "update", updateID: "waiting" }, receiptUpdate: pendingAnswer, questionsToAnswer: new Set() };
+        await show(receipt);
+        await press("Unsent change · Open");
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await show({ ...receipt, revision: newer });
+        assert.ok(!offersUndo(), "a saved answer's row offers no Undo for the earlier proposal");
+
+        await reopen();
+        storage.setItem(address("current"), refused);
+        await show();
+        await press("Discard draft");
+        assert.ok(offersUndo());
+        await show({ changeID: "another" });
+        assert.ok(!offersUndo(), "another request never shows this request's draft");
+
+        await reopen();
+        storage.setItem(address("current", "waiting"), original);
+        await show(receipt);
+        await press("Unsent change · Open");
+        storageType.removeItem = () => { throw new Error("Browser blocked clearing the draft"); };
+        await type(".answer-receipt-editor textarea", "");
+        storageType.removeItem = remove;
+        await press("Discard draft");
+        assert.equal(storage.getItem(address("current", "waiting")), null);
+        assert.ok(!offersUndo(), "the person had already emptied the draft");
+      } finally {
+        storageType.removeItem = remove;
+        await React.act(() => root.unmount());
+      }
+    });
     await t.test("an open preview has its column to itself", async () => {
       storage.clear();
       window.Element.prototype.scrollIntoView = noop;
@@ -19435,7 +19641,7 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     copied.push(words);
     return new Promise((resolve, reject) => { clipboard = { resolve, reject }; });
   } } };
-  const { EarlierCorrectionDrafts } = bundleChannelModule("src/ui/design-review.tsx", new Map(), { ...runtime, navigator });
+  const { EarlierCorrectionDrafts } = bundleChannelModule("src/ui/earlier-correction-drafts.tsx", new Map(), { ...runtime, navigator });
   const host = document.getElementById("root");
   const root = createRoot(host);
   const storagePrototype = Object.getPrototypeOf(localStorage);
@@ -19557,12 +19763,54 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
     const deleteCopyBtn = [...plainDialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Delete saved copy");
     assert.ok(deleteCopyBtn, "unconfirmed send offers explicit Delete saved copy");
     React.act(() => deleteCopyBtn.click());
+    const savedCopyNotice = () => document.querySelector(".discarded-notice [role=status]")?.textContent;
+    const pressUndo = () => React.act(() => document.querySelector(".discarded-notice button").click());
+    assert.equal(localStorage.getItem(earlierPendingKey), null);
+    assert.equal(savedCopyNotice(), "Saved copy discarded.");
+    assert.ok(document.activeElement === plainDialog.querySelector(".discarded-notice button"), "Undo has the focus beside the next draft");
+    pressUndo();
+    assert.equal(localStorage.getItem(earlierPendingKey), "Unconfirmed rev 1 send text.");
+    assert.equal(plainDialog.querySelector("blockquote").textContent, "Unconfirmed rev 1 send text.", "the restored copy is the one on screen");
+    assert.ok(document.activeElement === plainPicker);
+    const deleteAgain = [...plainDialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Delete saved copy");
+    localStorage.setItem(earlierPendingKey, "Another tab changed this copy.");
+    React.act(() => deleteAgain.click());
+    assert.equal(savedCopyNotice(), undefined, "another tab's copy stays, so there is nothing to undo");
+    assert.equal(plainDialog.querySelector("blockquote").textContent, "Another tab changed this copy.");
+    React.act(() => deleteAgain.click());
     assert.equal(localStorage.getItem(earlierPendingKey), null, "Delete saved copy deletes only that exact pending-request entry");
     assert.equal(localStorage.getItem(activePendingKey), "Active rev 2 unconfirmed send.", "active pending entry stays intact");
     assert.equal(localStorage.getItem(rev1DraftKey), "Plaintext earlier draft words.", "plaintext drafts stay intact");
     assert.equal(localStorage.getItem(retiredRepPendingKey), "Unconfirmed withdrawn replacement text.", "sibling pending entry stays intact");
     assert.equal(localStorage.getItem("highbay.sample.design-note:orders:literal-json"), '{"words":"literal legacy json"}');
     React.act(() => plainDialog.querySelector('button[aria-label="Close Earlier correction drafts"]').click());
+    assert.equal(savedCopyNotice(), undefined, "closing the dialog ends Undo");
+
+    // Deleting the last copy closes the dialog, and Undo takes the place of the
+    // button that opened it.
+    localStorage.clear();
+    localStorage.setItem(earlierPendingKey, "The only saved copy.");
+    render("orders-last");
+    render("orders", { current: { kind: "discover", revision: 2 } });
+    const openDrafts = () => React.act(() => [...host.querySelectorAll("button")]
+      .find((b) => b.textContent.trim() === "Earlier correction drafts").click());
+    const deleteLast = () => React.act(() => [...document.querySelectorAll("dialog button")]
+      .find((b) => b.textContent.trim() === "Delete saved copy").click());
+    openDrafts();
+    deleteLast();
+    assert.equal(localStorage.length, 0);
+    assert.ok(document.querySelector("dialog[open]") === null);
+    assert.ok(document.activeElement === host.querySelector(".discarded-notice button"), "the closed dialog hands its focus to Undo");
+    pressUndo();
+    assert.equal(localStorage.getItem(earlierPendingKey), "The only saved copy.");
+    assert.equal(document.activeElement.textContent.trim(), "Earlier correction drafts");
+    openDrafts();
+    assert.equal(document.querySelector("dialog blockquote").textContent, "The only saved copy.");
+    deleteLast();
+    render("orders-last");
+    render("orders", { current: { kind: "discover", revision: 2 } });
+    assert.equal(host.textContent, "", "leaving the page ends Undo");
+    assert.equal(localStorage.length, 0, "leaving the page keeps the deletion");
   } finally {
     React.act(() => root.unmount());
     window.close();
@@ -29042,6 +29290,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const offlineTracker = conv.messageDeliveryStatus([msgToBuilder], [offlineBilling], "#shop");
   assert.equal(offlineTracker?.phase, "offline");
   const messageKey = conv.teamMessageRefKey(conv.teamMessageToRef(msgToBuilder));
+  rolesOnRestartRead = [offlineBilling];
   failStart = true;
   const beforeDeliveryStart = restartRequests.length;
   const deliveryStart = ctrl.startModelRole("builder", "billing", undefined, messageKey);

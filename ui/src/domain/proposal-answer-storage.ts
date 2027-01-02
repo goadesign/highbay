@@ -1,5 +1,5 @@
 // Proposal answer drafts belong to the exact proposal, question, and saved answer being edited.
-import { draftKey, storedValue } from "../browser-storage";
+import { draftKey, restoreStoredValue, storedValue, type StoredValueRestore } from "../browser-storage";
 import type { QuestionDraft } from "../ui";
 import { isAcceptedDecisionAnswer, isAnswerChangeConflict, isDecisionSubmission } from "../types";
 import type { AcceptedDecisionAnswer, AnswerChangeConflict, DecisionSubmission } from "../types";
@@ -205,6 +205,12 @@ export function clearProposalAnswer({ key, stored }: SubmittedAnswerDraft): "cle
   }
 }
 
+// restoreProposalAnswer saves a discarded draft again under the key it was
+// removed from. A draft this browser never saved is written for the first time.
+export function restoreProposalAnswer(key: string, draft: StoredProposalAnswer): StoredValueRestore {
+  return restoreStoredValue(key, draft.stored ?? JSON.stringify(proposalAnswerContent(draft)));
+}
+
 // readProposalDrafts verifies cached question addresses before exposing their words.
 export function readProposalDrafts(draftScope: string, changeID: string, revision?: string): ProposalAnswerDraft[] {
   const scope = revision === undefined ? [changeID] : [changeID, revision];
@@ -281,11 +287,15 @@ export function readProposalAnswer(key: string | null): StoredProposalAnswer {
   return { choice: "", words: "", stored: stored ?? undefined };
 }
 
+// proposalAnswerContent selects what the browser saves from an open draft.
+function proposalAnswerContent(draft: StoredProposalAnswer): StoredProposalAnswer {
+  const { choice, words, question, attempt, previous, conflict, unconfirmed, attemptRevision } = draft;
+  return { choice, words, question, attempt, previous, conflict, unconfirmed, attemptRevision };
+}
 
 // writeProposalAnswer saves only draft content after its caller checks ownership.
 function writeProposalAnswer(storage: Storage, key: string, draft: StoredProposalAnswer): StoredProposalAnswer {
-  const { choice, words, question, attempt, previous, conflict, unconfirmed, attemptRevision } = draft;
-  const content = { choice, words, question, attempt, previous, conflict, unconfirmed, attemptRevision };
+  const content = proposalAnswerContent(draft);
   const stored = JSON.stringify(content);
   storage.setItem(key, stored);
   return { ...content, stored };
