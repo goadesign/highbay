@@ -116,11 +116,14 @@ test("the bar preserves the count for visible Design questions and shows the las
   workspace.render({ waiting: [design] });
   assert.match(workspace.bar.textContent, /No agent is waiting.*1 Design question on this page.*Needs you 1/);
   assert.equal(workspace.bar.querySelectorAll("button").length, 1);
+  Object.defineProperty(workspace.bar, "offsetHeight", { value: 141 });
   workspace.render({ agents: [checkout] });
   assert.match(workspace.bar.textContent, /Builder · Checkout.*Writing refund handler · 2 min ago/);
+  assert.equal(workspace.document.body.style.getPropertyValue("--workspace-team-clearance"), "141px");
   assert.equal(workspace.button("Team").getAttribute("aria-expanded"), "false");
   workspace.render({});
   assert.equal(workspace.bar, null);
+  assert.equal(workspace.document.body.style.getPropertyValue("--workspace-team-clearance"), "");
   let opened = 0;
   workspace.render({ newMessages: true, onOpenMessages: () => { opened++; } });
   assert.ok(workspace.button("New messages").querySelector('[data-unread][aria-hidden="true"]'));
