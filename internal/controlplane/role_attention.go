@@ -11,11 +11,11 @@ import (
 // roleAttentionContext supplies the project-level state that determines whether
 // a role's observed terminal state requires user input or error recovery.
 type roleAttentionContext struct {
-	build             *buildFile
+	builds            projectBuilds
 	buildPaused       bool
 	targetPreparing   bool
 	activeTargetID    genhighbay.BuildTargetID
-	assignedWorkers   []*genhighbay.BuildWorker
+	builderRepairs    []AssignmentGeneration
 	restartingWorkers map[string]genhighbay.BuildTargetID
 	architectOwesWork bool
 	pendingBriefs     []briefRecord

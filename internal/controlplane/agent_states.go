@@ -6,6 +6,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/agentstate"
+	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // composeAgentStates projects the saved work and current observation onto each
@@ -55,9 +56,7 @@ func teamAgentState(
 		saved.Owed = saved.Owed && role.Availability != "stopped"
 	case "builder", "test_writer":
 		if role.Role == "builder" {
-			saved.Owed = slices.ContainsFunc(work.assignedWorkers, func(worker *genhighbay.BuildWorker) bool {
-				return worker.Handle == role.Handle && worker.Role == "builder"
-			})
+			saved.Owed = work.builderOwesWork(role, activity)
 		}
 		saved.Restarting = work.activeTargetID != "" && work.restartingWorkers[role.Handle] == work.activeTargetID
 		if work.activeTargetID != "" && workerBelongsToTarget(role, activity, work) {
@@ -89,15 +88,60 @@ func workerBelongsToTarget(
 	if observed.AssignedTarget != "" && !work.buildPaused {
 		return false
 	}
-	if work.build == nil {
+	build := work.builds.Current
+	if build == nil {
 		return false
 	}
-	if role.Role == "builder" && len(work.build.WorkerSlots) != 0 {
-		_, found := resolveBuilderSlot(*work.build, role.Handle)
+	if role.Role == "builder" && len(build.WorkerSlots) != 0 {
+		_, found := resolveBuilderSlot(*build, role.Handle)
 		return found
 	}
-	return observed.BoundBuild.ChangeID == work.build.ChangeID &&
-		observed.BoundBuild.StartedAt.Equal(work.build.StartedAt)
+	return observed.BoundBuild.ChangeID == build.ChangeID &&
+		observed.BoundBuild.StartedAt.Equal(build.StartedAt)
+}
+
+// builderOwesWork uses the saved current slice or repair and the observed
+// worker binding. A terminal can keep reporting an assignment after its work
+// ends, and an unreadable original brief does not end a saved assignment.
+func (work roleAttentionContext) builderOwesWork(
+	role *genhighbay.TeamRoleState, observed ObservedWorkspaceWork,
+) bool {
+	build := work.builds.Current
+	if build == nil || work.activeTargetID == "" || build.TestWriterOnly || build.workerWaitReason() != "" ||
+		!roleHasAssignment(role) || !workerBelongsToTarget(role, observed, work) {
+		return false
+	}
+	slot, registered := resolveBuilderSlot(*build, role.Handle)
+	return (registered && work.builds.builderSlotHasWork(slot)) ||
+		slices.ContainsFunc(work.builderRepairs, func(repair AssignmentGeneration) bool {
+			return repair.Handle == role.Handle
+		})
+}
+
+// buildAgentWork binds the accepted target and its current repair assignments
+// without relying on the Build view being available.
+func (c *ControlPlane) buildAgentWork(
+	state projectBuilds, record storedChangeCard, runs []verifyrun.Run, team WorkspaceTeam,
+) (roleAttentionContext, error) {
+	work := roleAttentionContext{restartingWorkers: team.RestartingWorkers}
+	build := state.Current
+	if build == nil || !c.usableBuild(*build) {
+		return work, nil
+	}
+	target := build.newestAcceptedTarget()
+	if target == nil {
+		return work, nil
+	}
+	repairs, err := c.builderRepairAssignments(state, heldBuild{file: *build, record: record}, runs)
+	if err != nil {
+		return roleAttentionContext{}, err
+	}
+	work.builds = state
+	work.activeTargetID = genhighbay.BuildTargetID(target.ID)
+	work.buildPaused = build.Paused
+	work.targetPreparing = build.TargetSetup.State == "preparing"
+	work.builderRepairs = repairs
+	return work, nil
 }
 
 // roleHasAssignment recognizes active assignment observations shared by launch

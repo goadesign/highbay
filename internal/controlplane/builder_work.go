@@ -248,6 +248,9 @@ func (c *ControlPlane) builderRepairRun(held heldBuild, runs []verifyrun.Run) *v
 func (c *ControlPlane) builderRepairAssignments(
 	state projectBuilds, held heldBuild, runs []verifyrun.Run,
 ) ([]AssignmentGeneration, error) {
+	if len(runs) == 0 || held.file.workerWaitReason() != "" {
+		return nil, nil
+	}
 	failed := c.builderRepairRun(held, runs)
 	if failed == nil {
 		return nil, nil
@@ -265,6 +268,12 @@ func (c *ControlPlane) builderRepairAssignments(
 		slot, assigned := resolveBuilderSlot(saved, repair.Handle)
 		return assigned && state.copyUpdate(slot) != nil
 	}), nil
+}
+
+// builderSlotHasWork checks whether the saved slice still needs its worker
+// and no pending working-copy update holds the assignment.
+func (state projectBuilds) builderSlotHasWork(slot int) bool {
+	return activeSliceIndexForSlot(*state.Current, slot) >= 0 && state.copyUpdate(slot) == nil
 }
 
 // builderAfterCheck reports who can advance a checked build. The open saved

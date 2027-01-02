@@ -610,14 +610,14 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	observed.ObservedWork = map[string]ObservedWorkspaceWork{
 		managed.Handle: withFixturePrompt(managed, ObservedWorkspaceWork{AssignedTarget: genhighbay.BuildTargetID(targetID)}),
 	}
-	checked, err := cp.targetProgress(
+	checked, checkedWork, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
 		rec, observed, nil, genhighbay.BuildDispositionKindBuilding,
 	)
 	require.NoError(t, err)
 	assert.Empty(t, checked.AssignedWorkers, "the checked slices have no new work without a failed run")
 	assert.Empty(t, checked.WorkerBlockers, "a finished Builder cannot block the build")
-	requests := workspaceTerminalRequests(&projectChanges{workspaceTeam: observed, agentBuild: &saved, target: checked})
+	requests := workspaceTerminalRequests(&projectChanges{workspaceTeam: observed, agentWork: checkedWork})
 	require.Len(t, requests, 1, "the owner can still reach the prompt on the finished Builder")
 	assert.Equal(t, "auth", requests[0].Kind)
 	endedBuilder := *managed
@@ -629,13 +629,13 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			endedBuilder.Handle: {AssignedTarget: checked.Target.ID},
 		},
 	}
-	endedState := &projectChanges{workspaceTeam: ended, agentBuild: &saved, target: checked}
+	endedState := &projectChanges{workspaceTeam: ended, agentWork: checkedWork}
 	assert.Empty(t, workspaceTerminalRequests(endedState), "a stopped Builder whose slice passed needs no recovery")
-	selected := projectStatusSelection{record: rec, builds: projectBuilds{Current: &saved}, work: endedState.agentWorkContext()}
+	selected := projectStatusSelection{record: rec, builds: projectBuilds{Current: &saved}, build: &saved}
 	require.NoError(t, cp.composeStatusAgentStates(t.Context(), selected, ended))
 	assert.Empty(t, projectStatusRoleAttention(endedBuilder.Role, endedBuilder.AgentState))
 
-	beforeRepair, err := cp.targetProgress(
+	beforeRepair, repairWorkFacts, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
 		rec, observed, history, genhighbay.BuildDispositionKindBuilding,
 	)
@@ -649,7 +649,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.NotNil(t, beforeRepair.Verification)
 	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "A private acceptance test did not pass."}},
 		beforeRepair.Verification.LatestAttempt.FailureReasons)
-	endedState.target = beforeRepair
+	endedState.agentWork = repairWorkFacts
 	requests = workspaceTerminalRequests(endedState)
 	require.Len(t, requests, 1, "a failed run routed to the stopped Builder needs recovery")
 	assert.Equal(t, endedBuilder.Handle, requests[0].Handle)
@@ -665,7 +665,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 		EndedManagedWorkers: map[string]bool{"builder-1-abc": true},
 		RestartingWorkers:   map[string]genhighbay.BuildTargetID{"builder-1-abc": beforeRepair.Target.ID},
 	}
-	whileRestarting, err := cp.targetProgress(
+	whileRestarting, _, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
 		rec, restartingTeam, history, genhighbay.BuildDispositionKindBuilding,
 	)
@@ -673,7 +673,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Empty(t, whileRestarting.WorkerBlockers,
 		"an ended managed worker with an automatic restart due or underway must not report a blocker")
 	restartingTeam.RestartingWorkers = nil
-	afterRestartClears, err := cp.targetProgress(
+	afterRestartClears, _, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
 		rec, restartingTeam, history, genhighbay.BuildDispositionKindBuilding,
 	)
@@ -725,7 +725,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	afterRead.Slices[0].Read, afterRead.Slices[0].RepairNoticeKind = true, ""
 	assert.Equal(t, repairWork, afterRead.builderWork(1), "reading a repair keeps its checklist identity")
 	reopenedHoldout.Paused = true
-	duringRepair, err := cp.targetProgress(
+	duringRepair, _, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &reopenedHoldout}, testerCheckReading{},
 		rec, WorkspaceTeam{}, history, genhighbay.BuildDispositionKindBuilding,
 	)
@@ -878,7 +878,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	reviewReady := passingTargetRun(saved, eligibleBuildRuns(saved, history))
 	require.NotNil(t, reviewReady)
 	assert.Equal(t, passedRun.Request.RunID, reviewReady.Request.RunID)
-	ready, err := cp.targetProgress(
+	ready, _, err := cp.targetProgress(
 		t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &saved}, testerCheckReading{},
 		rec, WorkspaceTeam{}, history, genhighbay.BuildDispositionKindPassed,
 	)

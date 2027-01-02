@@ -169,15 +169,20 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				paused: true,
 			},
 			{
-				// GetWorkspace shows no open build for a change whose original
-				// brief is unreadable, so the pause quiets the worker only on
-				// the build's own progress.
 				name:         "paused build of an unreadable change leaves worker attention on the workspace and status",
 				role:         &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "unread"},
 				paused:       true,
 				briefMissing: true,
 				wantKind:     "permission",
 				wantStatus:   "The Builder needs your attention.",
+			},
+			{
+				name:            "failed Builder still owes its assignment when the original brief is unreadable",
+				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", ServiceKey: new("shop"), Availability: "stopped", State: "error", Attention: "none", Assignment: "unread"},
+				briefMissing:    true,
+				wantKind:        "error",
+				wantBlockerKind: "unavailable",
+				wantStatus:      "The Builder session failed.",
 			},
 		}
 
@@ -190,7 +195,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 						Roles: []*genhighbay.TeamRoleState{tc.role},
 					},
 				}
-				cp, rec, build, targetID := newOpenBuildControlPlane(t, tc.paused, team)
+				cp, rec, _, targetID := newOpenBuildControlPlane(t, tc.paused, team)
 				team.ObservedWork = map[string]ObservedWorkspaceWork{
 					tc.role.Handle: withFixturePrompt(tc.role, ObservedWorkspaceWork{AssignedTarget: targetID}),
 				}
@@ -207,10 +212,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 
 				ws, err := cp.GetWorkspace(userCtx)
 				require.NoError(t, err)
-				progress, err := cp.targetProgress(
-					t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &build},
-					testerCheckReading{}, rec, team, nil, genhighbay.BuildDispositionKindBuilding,
-				)
+				progress, err := cp.observeBuildTarget(t.Context(), cp.team.Service, string(targetID))
 				require.NoError(t, err)
 				status, err := cp.ProjectStatus(t.Context())
 				require.NoError(t, err)
@@ -228,6 +230,23 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 					require.Len(t, agentRequests, 1, "GetWorkspace should surface one agent request")
 					assert.Equal(t, tc.wantKind, agentRequests[0].Kind)
 					assert.Equal(t, tc.role.Handle, agentRequests[0].Handle)
+				}
+				if tc.briefMissing {
+					assert.Nil(t, ws.OpenBuild)
+				}
+				if tc.briefMissing && tc.wantKind == "error" {
+					assignments, err := cp.assignmentGenerations(t.Context())
+					require.NoError(t, err)
+					assert.True(t, assignments.WorkerHasWork[tc.role.Handle])
+					// Service-scoped Restart resolves the handle from this live map.
+					require.NotNil(t, tc.role.ServiceKey)
+					assert.Equal(t, *tc.role.ServiceKey, assignments.WorkerSlices[tc.role.Handle])
+					require.Len(t, ws.Team.Roles, 1)
+					recovery, needsRecovery := ws.Team.Roles[0].AgentState.AsRecovery()
+					require.True(t, needsRecovery)
+					assert.Equal(t, "session_failed", recovery.Reason)
+					_, restart := ws.Team.Roles[0].LaunchAction.AsRestart()
+					assert.True(t, restart)
 				}
 
 				switch tc.wantBlockerKind {

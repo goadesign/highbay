@@ -263,21 +263,12 @@ func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAge
 	return requests
 }
 
-// agentWorkContext binds workspace agent activity to the same saved Build and
-// requests that the owner's workspace read shows.
+// agentWorkContext adds the Architect's saved requests to the work read from
+// the build, including assignments whose original brief cannot be shown.
 func (state *projectChanges) agentWorkContext() roleAttentionContext {
-	work := roleAttentionContext{
-		build:             state.agentBuild,
-		targetPreparing:   state.agentBuild != nil && state.agentBuild.TargetSetup.State == "preparing",
-		restartingWorkers: state.workspaceTeam.RestartingWorkers,
-		architectOwesWork: state.architectOwesWork,
-		pendingBriefs:     state.pendingBriefs,
-	}
-	if state.target != nil {
-		work.activeTargetID = state.target.Target.ID
-		work.buildPaused = state.target.Paused
-		work.assignedWorkers = state.target.AssignedWorkers
-	}
+	work := state.agentWork
+	work.architectOwesWork = state.architectOwesWork
+	work.pendingBriefs = state.pendingBriefs
 	return work
 }
 
