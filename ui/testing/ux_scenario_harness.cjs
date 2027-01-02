@@ -7117,7 +7117,7 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     }
     await evaluate(reader, "document.body.scrollTop = 0, true");
     await openActivityWithPointer(reader);
-    const selectedTab = `document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')`;
+    const selectedTab = `document.querySelector('#highbay-agents[data-state="open"]:not([inert], [hidden]) [role="tab"][aria-selected="true"]')`;
     if ((await until(reader, `(${selectedTab}) === document.activeElement && !(${selectedTab}).matches(":focus-visible")`)).timed_out) {
       throw new Error("Activity showed a keyboard focus ring after a pointer open");
     }
@@ -7153,12 +7153,21 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     await pressEnter();
     const activityOption = `Array.from(document.querySelectorAll('[role="menuitem"]'))
       .find(item => item.textContent.trim() === "Activity")`;
-    if ((await until(reader, `Boolean(${activityOption})`)).timed_out) throw new Error("Project options did not open from Enter");
-    await evaluate(reader, `(${activityOption}).focus()`);
+    if ((await until(reader, `(${activityOption})?.closest('[role="menu"]')?.contains(document.activeElement) &&
+      document.activeElement?.matches('[role="menuitem"]')`)).timed_out) {
+      throw new Error("Project options did not focus its menu after Enter");
+    }
+    const down = { key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 };
+    await dt.send("Input.dispatchKeyEvent", { ...down, type: "keyDown" }, reader.sessionId);
+    await dt.send("Input.dispatchKeyEvent", { ...down, type: "keyUp" }, reader.sessionId);
+    if ((await until(reader, `document.activeElement === (${activityOption})`)).timed_out) {
+      throw new Error("ArrowDown did not focus Activity in Project options");
+    }
     await pressEnter();
     if ((await until(reader, `(${selectedTab}) === document.activeElement && (${selectedTab}).matches(":focus-visible")`)).timed_out) {
       const focus = await evaluate(reader, `({ tab: (${selectedTab})?.textContent.trim(),
-        active: document.activeElement?.id || document.activeElement?.getAttribute("role"),
+        dock: document.getElementById("highbay-agents")?.dataset.state ?? null,
+        active: document.activeElement?.getAttribute("aria-label") || document.activeElement?.id || document.activeElement?.getAttribute("role"),
         focusVisible: document.activeElement?.matches(":focus-visible") })`);
       throw new Error(`Activity did not show the keyboard focus ring after Enter: ${JSON.stringify(focus)}`);
     }

@@ -1,15 +1,23 @@
 "use strict";
 
 // clickControl waits for a reachable control to hold its bounds across two
-// frames, then sends a trusted click so Chrome measures input-driven motion correctly.
+// frames after the controls around it have stopped moving, then sends a trusted click.
 async function clickControl(tab, until, control, label) {
   const point = await until(tab, `(async () => {
     const target = ${control};
     if (target == null) return null;
+    const animating = () => {
+      for (let element = target; element !== null; element = element.parentElement) {
+        if (element.getAnimations().some(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime) &&
+            (animation.pending || animation.playState === "running"))) return true;
+      }
+      return false;
+    };
     await new Promise(requestAnimationFrame);
+    if (animating()) return null;
     const before = target.getBoundingClientRect();
     await new Promise(requestAnimationFrame);
-    if (target !== (${control})) return null;
+    if (target !== (${control}) || animating()) return null;
     const bounds = target.getBoundingClientRect();
     if (before.left !== bounds.left || before.top !== bounds.top ||
         before.width !== bounds.width || before.height !== bounds.height) return null;

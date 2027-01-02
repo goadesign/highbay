@@ -28,7 +28,7 @@ import {
   activityPreferenceKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
-import { claimAgentsSlot, waitingDetailReturnFocus } from "./ui";
+import { claimAgentsSlot, isVisibleTarget, waitingDetailReturnFocus } from "./ui";
 import { saveStoredValue } from "./browser-storage";
 import { replyUnconfirmed } from "./transport";
 
@@ -72,6 +72,8 @@ export function createAgentsController(host: AgentsControllerHost) {
   };
   let agentActivityOpener: HTMLButtonElement | undefined;
   let terminalOpener: HTMLElement | undefined;
+  // A user action may request focus before React has committed the Activity tab.
+  let activityTabFocus: { previous: Element | null; preferred?: HTMLElement } | null = null;
   const initialAgentActions: {
     pendingModelAction: ModelAction | null;
     modelActionFailure: ModelActionFailure | null;
@@ -151,7 +153,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.focusTerminalHandle = null;
       terminalOpener = undefined;
       if (previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity") {
-        focusActivityReturn(previousFocus, trigger);
+        activityTabFocus = { previous: previousFocus, preferred: trigger };
       }
     }
     modelActions.reconcileStartFailure(roles);
@@ -182,6 +184,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function resetSession() {
+    activityTabFocus = null;
     reading.reset();
     state.conversation = null;
     state.acceptedMessages = [];
@@ -391,6 +394,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     // Leaving Project channel ends a "New messages" landing still waiting
     // for its transcript, so coming back cannot revive it.
     if (tab !== "channel") reading.release();
+    if (tab !== "activity" || state.terminal !== null) activityTabFocus = null;
     state.open = true;
     state.tab = tab;
     host.render();
@@ -406,15 +410,19 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel", trigger);
   }
 
-  // openActivity focuses the list when Team or Project options opens Activity.
+  // openActivity moves focus from the control that opened the list.
   function openActivity(trigger?: HTMLElement) {
-    const previousFocus = document.activeElement;
+    const previous = document.activeElement;
+    const focus = trigger !== undefined && (previous === trigger || previous === document.body) ? { previous } : null;
+    if (trigger !== undefined) saveStoredValue(activityPreferenceKey, "open");
+    showActivity(trigger, focus);
+  }
+
+  function showActivity(opener: HTMLElement | undefined, focus: typeof activityTabFocus) {
+    activityTabFocus = focus;
     state.terminal = null;
     state.terminalExpanded = false;
-    reveal("activity", trigger);
-    if (trigger === undefined) return;
-    saveStoredValue(activityPreferenceKey, "open");
-    focusPanel(trigger, previousFocus);
+    reveal("activity", opener);
   }
 
   // The Team link starts at the list and keeps any saved reply draft.
@@ -423,21 +431,23 @@ export function createAgentsController(host: AgentsControllerHost) {
     openActivity(trigger);
   }
 
-  // Focus follows the opener only while the person has not moved on.
-  function focusPanel(trigger: HTMLElement, previousFocus: Element | null) {
-    if (previousFocus !== trigger && previousFocus !== document.body) return;
-    const terminalHandle = state.visibleTerminalHandle;
-    window.requestAnimationFrame(() => {
-      if (!state.open || state.tab !== "activity" || state.visibleTerminalHandle !== terminalHandle ||
-          !stillOwnsFocus(previousFocus)) return;
-      const selected = document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]');
-      selected?.focus({ preventScroll: true });
-    });
+  // The dock calls this after rendering its visible tab. A person who moved
+  // focus while it was opening keeps their new place.
+  function focusVisibleActivityTab(tab: HTMLElement) {
+    if (activityTabFocus === null) return;
+    const { previous, preferred } = activityTabFocus;
+    activityTabFocus = null;
+    if (!stillOwnsFocus(previous)) return;
+    const target = preferred ?? null;
+    const back = isVisibleTarget(target) && target.closest("#highbay-agents") === tab.closest("#highbay-agents")
+      ? target : tab;
+    back.focus({ preventScroll: true });
   }
 
   // offerActivity opens Activity on Highbay's own initiative, such as a
   // repair agent starting or a saved open panel on reload.
   function offerActivity() {
+    activityTabFocus = null;
     state.terminal = null;
     state.terminalExpanded = false;
     show("activity");
@@ -448,6 +458,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     opener?: HTMLButtonElement,
   ) {
     // Keep unsent words in their draft when the person opens another card.
+    activityTabFocus = null;
     state.agentComposerKey = null;
     state.selectedAgentActivity = { role: { handle, role, service_key }, subject };
     agentActivityOpener = opener;
@@ -457,17 +468,9 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function showAllActivity() {
-    const previousFocus = document.activeElement;
-    const opener = agentActivityOpener;
+    activityTabFocus = { previous: document.activeElement, preferred: agentActivityOpener };
     clearActivitySelection();
     host.render();
-    window.requestAnimationFrame(() => {
-      if (state.selectedAgentActivity !== undefined || !state.open ||
-          state.tab !== "activity" || !stillOwnsFocus(previousFocus)) return;
-      const tab = document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]');
-      const back = opener?.isConnected && opener.closest('#highbay-agents') !== null ? opener : tab;
-      back?.focus({ preventScroll: true });
-    });
   }
 
   function clearActivitySelection() {
@@ -512,6 +515,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   // Collapse can also follow a phone navigation while the destination owns focus.
   function collapse() {
+    activityTabFocus = null;
     reading.release();
     state.open = false;
     state.opener = null;
@@ -684,23 +688,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  function focusActivityReturn(previousFocus: Element | null, trigger?: HTMLElement) {
-    if (typeof window === "undefined") return;
-    window.requestAnimationFrame(() => {
-      if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
-      const dock = document.getElementById("highbay-agents");
-      const back = trigger !== undefined && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null
-        ? trigger : dock?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-      back?.focus({ preventScroll: true });
-    });
-  }
-
   function returnToAgents() {
-    const previousFocus = document.activeElement;
-    const trigger = terminalOpener;
+    const focus = { previous: document.activeElement, preferred: terminalOpener };
     terminalOpener = undefined;
-    openActivity();
-    focusActivityReturn(previousFocus, trigger);
+    showActivity(undefined, focus);
   }
 
   function respondToTerminal(role: TeamRoleState, trigger?: HTMLElement) {
@@ -793,6 +784,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     storageChanged,
     replyToPersonQuestion,
     openActivity,
+    focusVisibleActivityTab,
     openAllActivity,
     offerActivity,
     openAgentActivity,

@@ -2581,9 +2581,8 @@ async function runRespondScenario(dt, input) {
     await clickControl(tab, until, `Array.from((${teamPanel}).querySelectorAll('button'))
       .find(button => button.textContent.trim() === 'All activity')`, "All activity");
     await ready(`(${teamPanel}) === null &&
-      document.querySelector('#highbay-agents')?.dataset.state === 'open' &&
-      !document.querySelector('#highbay-agents [role="tab"][data-state="active"]')?.textContent.includes('Project channel')`,
-      "All activity did not replace Team with Activity");
+      document.activeElement === document.querySelector('#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]')`,
+      "All activity did not replace Team and focus the Activity tab");
     await capture("team-activity");
     await setViewport(tab, 1440, 900);
     await ready(`(() => {
@@ -10847,7 +10846,13 @@ async function checkPhoneTerminalOverSavedSource(tab, captureDirectory) {
   await openWorkspaceOption(tab, "Activity");
   await setViewport(tab, 390, 844, true);
   if ((await until(tab, `${readerWaiting} && ${visibleAgentFocus}`)).timed_out) {
-    throw new Error("The open phone Activity panel did not keep its focused surface.");
+    const observed = await evaluate(tab, `({
+      activity: document.querySelector('#highbay-agents')?.dataset.state,
+      readerWaiting: Boolean(${readerWaiting}),
+      visibleAgentFocus: Boolean(${visibleAgentFocus}),
+      focused: document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.id
+    })`);
+    throw new Error("The open phone Activity panel did not cover the reader and keep visible focus: " + JSON.stringify(observed));
   }
   await pressInAgents(tab, collapse, "Close Activity");
   if ((await until(tab, `${atReadingPlace} && ${readerFocused} && !document.querySelector('#highbay-agents[data-state="closing"]')`)).timed_out) {

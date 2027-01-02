@@ -41493,7 +41493,7 @@ onClose: () => setRefused(void 0)
 ] });
 }
 
-var import_react13 = __toESM(require_react(), 1);
+var import_react14 = __toESM(require_react(), 1);
 
 var React9 = __toESM(require_react(), 1);
 
@@ -47756,7 +47756,7 @@ return "".concat(baseId, "-content-").concat(value);
 }
 __name32(makeContentId, "makeContentId");
 
-var import_react11 = __toESM(require_react(), 1);
+var import_react12 = __toESM(require_react(), 1);
 
 function storedValue(key) {
 try {
@@ -47835,7 +47835,46 @@ children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("path", { d: paths[name]
 );
 }
 
-var import_react8 = __toESM(require_react(), 1), NARROW_EDITABLE_MEDIA = "(max-width: 680px)", EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]', LIVE_ITEM_POSITION = "live-item-position", REVEAL_AFTER_MOVE = "reveal-after-move";
+var import_react8 = __toESM(require_react(), 1);
+function isVisibleTarget(target) {
+if (target === null || !target.isConnected || target.closest("[hidden], [inert]") !== null) return !1;
+if (typeof target.checkVisibility == "function") return target.checkVisibility({ visibilityProperty: !0 });
+let style = target.ownerDocument.defaultView?.getComputedStyle(target);
+return style === void 0 || style.display !== "none" && style.visibility !== "hidden";
+}
+function fallbackTarget(stage, selectors) {
+if (selectors === void 0 || !isVisibleTarget(stage)) return null;
+for (let query of selectors)
+for (let candidate of stage.querySelectorAll(query))
+if (isVisibleTarget(candidate)) return candidate;
+return null;
+}
+function resolveFocusFallback(heading, stage, fallbackSelectors) {
+return isVisibleTarget(heading) ? heading : fallbackTarget(stage, fallbackSelectors);
+}
+function showsAt(element, x2, y2) {
+return element.contains(element.ownerDocument.elementFromPoint?.(x2, y2) ?? null);
+}
+function useFocusOnRemoval(heading, fallbackSelector) {
+return (0, import_react8.useCallback)((node2) => {
+if (node2 !== null)
+return () => {
+let doc = node2.ownerDocument, active = doc.activeElement;
+if (active === null || !node2.contains(active)) return;
+let stage = fallbackSelector === void 0 ? null : node2.closest("main"), bounds = active.getBoundingClientRect(), wasInView = showsAt(active, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+queueMicrotask(() => {
+let current = doc.activeElement;
+if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
+let selectors = fallbackSelector === void 0 ? void 0 : [fallbackSelector], target = resolveFocusFallback(heading.current, stage, selectors);
+if (target === null) return;
+let start = target.getBoundingClientRect();
+wasInView && !showsAt(target, start.left + start.width / 2, start.top + 1) && target.scrollIntoView?.({ block: "nearest" }), target.focus({ preventScroll: !0 });
+});
+};
+}, [heading, fallbackSelector]);
+}
+
+var import_react9 = __toESM(require_react(), 1), NARROW_EDITABLE_MEDIA = "(max-width: 680px)", EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]', LIVE_ITEM_POSITION = "live-item-position", REVEAL_AFTER_MOVE = "reveal-after-move";
 function motionDuration(style, token) {
 let duration3 = /^([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(ms|s)$/i.exec(style.getPropertyValue(token).trim());
 return duration3 === null ? Number.NaN : Number(duration3[1]) * (duration3[2].toLowerCase() === "s" ? 1e3 : 1);
@@ -47880,7 +47919,7 @@ for (let animation of container.getAnimations?.({ subtree: !0 }) ?? [])
 (animation.id === LIVE_ITEM_POSITION || animation.id === REVEAL_AFTER_MOVE) && animation.cancel();
 }
 function useCheckSettling(done, enabled) {
-let [transition, setTransition] = (0, import_react8.useState)({ done, settling: !1 });
+let [transition, setTransition] = (0, import_react9.useState)({ done, settling: !1 });
 return transition.done !== done ? setTransition({ done, settling: done && enabled }) : transition.settling && !enabled && setTransition({ done, settling: !1 }), transition.settling && enabled;
 }
 function isNarrowEditableFocused() {
@@ -47890,8 +47929,8 @@ let active = document.activeElement;
 return active instanceof HTMLElement ? active.isContentEditable || active.matches(EDITABLE_FOCUS_SELECTOR) : !1;
 }
 function usePresence2(open2, ref) {
-let [mounted, setMounted] = (0, import_react8.useState)(open2);
-return open2 && !mounted && setMounted(!0), (0, import_react8.useEffect)(() => {
+let [mounted, setMounted] = (0, import_react9.useState)(open2);
+return open2 && !mounted && setMounted(!0), (0, import_react9.useEffect)(() => {
 if (open2 || !mounted) return;
 let cancelled = !1, finish = () => {
 cancelled || setMounted(!1);
@@ -47910,7 +47949,7 @@ cancelled = !0, window.cancelAnimationFrame(frame), window.clearTimeout(fallback
 }, [open2, mounted, ref]), { mounted: open2 || mounted, state: open2 ? "open" : "closing" };
 }
 
-var import_react9 = __toESM(require_react(), 1), rightDockQuery = "(min-width: 1360px)", phoneDockQuery = "(max-width: 600px)", phoneHolder = "agents", rightHolder = "agents", agentsDocked = !1, details = [], nextDetailID = 1, foregroundDetail, dockWidths, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
+var import_react10 = __toESM(require_react(), 1), rightDockQuery = "(min-width: 1360px)", phoneDockQuery = "(max-width: 600px)", phoneHolder = "agents", rightHolder = "agents", agentsDocked = !1, details = [], nextDetailID = 1, foregroundDetail, dockWidths, shown, waitingDetail, setAside, openerClicks = !1, listeners = /* @__PURE__ */ new Set();
 function claimAgentsSlot() {
 phoneHolder = "agents", rightHolder = "agents", publish();
 }
@@ -47936,16 +47975,16 @@ function agentsWaiting() {
 return shown === "detail";
 }
 function useAgentsWaiting() {
-return (0, import_react9.useSyncExternalStore)(subscribe2, agentsWaiting, () => !1);
+return (0, import_react10.useSyncExternalStore)(subscribe2, agentsWaiting, () => !1);
 }
 function useDetailOpen() {
-return (0, import_react9.useSyncExternalStore)(subscribe2, () => details.length > 0, () => !1);
+return (0, import_react10.useSyncExternalStore)(subscribe2, () => details.length > 0, () => !1);
 }
 function useForegroundDetail(id) {
-return (0, import_react9.useSyncExternalStore)(subscribe2, () => id.current === null || details.at(-1)?.id === id.current, () => !0);
+return (0, import_react10.useSyncExternalStore)(subscribe2, () => id.current === null || details.at(-1)?.id === id.current, () => !0);
 }
 function useSetAsideDetail() {
-return (0, import_react9.useSyncExternalStore)(subscribe2, () => setAside, () => {
+return (0, import_react10.useSyncExternalStore)(subscribe2, () => setAside, () => {
 });
 }
 function waitingDetailReturnFocus() {
@@ -48001,7 +48040,7 @@ if (detail.besideAgents) return { detail, holder: rightHolder };
 }
 }
 
-var import_react10 = __toESM(require_react(), 1);
+var import_react11 = __toESM(require_react(), 1);
 
 function changeRevisionKey(revision) {
 return JSON.stringify([revision.change_id, revision.request_revision]);
@@ -48318,8 +48357,8 @@ function isNarrowViewport() {
 return typeof window < "u" && typeof window.matchMedia == "function" ? window.matchMedia(NARROW_VIEWPORT_QUERY).matches : !1;
 }
 function useNarrowViewport(beforeChange) {
-let [narrow, setNarrow] = (0, import_react10.useState)(isNarrowViewport);
-return (0, import_react10.useEffect)(() => {
+let [narrow, setNarrow] = (0, import_react11.useState)(isNarrowViewport);
+return (0, import_react11.useEffect)(() => {
 if (typeof window > "u" || typeof window.matchMedia != "function") return;
 let mq = window.matchMedia(NARROW_VIEWPORT_QUERY), update = () => {
 beforeChange?.(mq.matches), setNarrow(mq.matches);
@@ -48337,8 +48376,8 @@ readyWalk,
 proposalReadingKey,
 children
 }) {
-let frame = (0, import_react10.useRef)(null), previousMotionKey = (0, import_react10.useRef)(motionKey);
-return (0, import_react10.useLayoutEffect)(() => {
+let frame = (0, import_react11.useRef)(null), previousMotionKey = (0, import_react11.useRef)(motionKey);
+return (0, import_react11.useLayoutEffect)(() => {
 let element = frame.current, view2 = element?.ownerDocument.defaultView;
 if (element === null || view2 == null) return;
 let measure = () => {
@@ -48347,9 +48386,9 @@ view2.getComputedStyle(element).overflowY === "auto" && element.style.setPropert
 measure();
 let observer = view2.ResizeObserver === void 0 ? void 0 : new view2.ResizeObserver(measure);
 return observer?.observe(element), () => observer?.disconnect();
-}, []), (0, import_react10.useLayoutEffect)(() => {
+}, []), (0, import_react11.useLayoutEffect)(() => {
 proposalReadingKey !== void 0 && restoreDocumentReadingPlace(frame.current);
-}), (0, import_react10.useLayoutEffect)(() => {
+}), (0, import_react11.useLayoutEffect)(() => {
 let previous = previousMotionKey.current;
 previousMotionKey.current = motionKey;
 let element = frame.current;
@@ -48400,7 +48439,7 @@ children
 ] });
 }
 
-var import_jsx_runtime27 = __toESM(require_jsx_runtime(), 1), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react11.useEffect : import_react11.useLayoutEffect, dockSizeKeys = {
+var import_jsx_runtime27 = __toESM(require_jsx_runtime(), 1), useIsomorphicLayoutEffect2 = typeof window > "u" ? import_react12.useEffect : import_react12.useLayoutEffect, dockSizeKeys = {
 height: "highbay.agents.dock-height",
 width: "highbay.agents.dock-width"
 }, openingHeight = "--dock-opening-height", preferredWidthProperty = "--dock-preferred-width", workspaceWidthProperty = "--dock-workspace-width", closeTopProperty = "--dock-close-top", workspaceStage = "#highbay-workspace-view > main", fittedIn = /* @__PURE__ */ new WeakMap(), awaitingFit = /* @__PURE__ */ new WeakSet();
@@ -48458,7 +48497,7 @@ return observer?.observe(dock), observer?.observe(host, { box: "border-box" }), 
 observer?.disconnect(), window.removeEventListener("resize", update), dock.style.removeProperty(openingHeight), dock.style.removeProperty(closeTopProperty), host.style.removeProperty("--workspace-dock-h"), host.style.removeProperty(workspaceWidthProperty);
 };
 }
-var DockTabActive = import_react11.default.createContext(!0);
+var DockTabActive = import_react12.default.createContext(!0);
 function storedDockSize(axis) {
 let pixels = Number(storedValue(dockSizeKeys[axis]));
 return Number.isSafeInteger(pixels) && pixels > 0 ? pixels : void 0;
@@ -48467,12 +48506,12 @@ function boundedDockSize(pixels, size4) {
 return Math.min(size4.maximum, Math.max(size4.minimum, Math.round(pixels)));
 }
 function Dock(props) {
-let pane = (0, import_react11.useRef)(null), [preferred, setPreferred] = (0, import_react11.useState)(() => ({
+let pane = (0, import_react12.useRef)(null), [preferred, setPreferred] = (0, import_react12.useState)(() => ({
 height: storedDockSize("height"),
 width: storedDockSize("width")
 })), { mounted, state } = usePresence2(props.open, pane), waiting = useAgentsWaiting(), hidden = props.hidden || waiting, docked = props.open && !props.expanded;
 useStageScroll(props.open && !hidden), useIsomorphicLayoutEffect2(() => (reportAgentsDocked(docked), () => reportAgentsDocked(!1)), [docked]);
-let setPreference = (0, import_react11.useCallback)((axis, pixels) => {
+let setPreference = (0, import_react12.useCallback)((axis, pixels) => {
 setPreferred((current) => ({ ...current, [axis]: pixels })), saveStoredValue(dockSizeKeys[axis], pixels === void 0 ? null : String(pixels));
 }, []);
 return mounted ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
@@ -48488,7 +48527,7 @@ onSizeChange: setPreference
 ) : null;
 }
 function useStageScroll(docked) {
-let reading = (0, import_react11.useRef)({
+let reading = (0, import_react12.useRef)({
 docked: !1,
 top: 0,
 stage: null
@@ -48529,6 +48568,7 @@ value,
 tabs,
 status,
 headerExtra,
+onVisibleTab,
 onChange,
 onClose,
 pane,
@@ -48536,7 +48576,12 @@ state,
 preferred,
 onSizeChange
 }) {
-let [drag, setDrag] = (0, import_react11.useState)(), [dragTarget, setDragTarget] = (0, import_react11.useState)(), [size4, setSize2] = (0, import_react11.useState)(), canResize = open2 && !expanded && !hidden && size4 !== void 0, right = size4?.axis === "width", dragPixels = canResize && drag?.axis === size4.axis && dragTarget !== void 0 ? boundedDockSize(dragTarget, size4) : void 0, setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react11.default.useId().replace(/[^a-zA-Z0-9]/g, ""), width = (right ? dragPixels : void 0) ?? preferred.width;
+let [drag, setDrag] = (0, import_react12.useState)(), [dragTarget, setDragTarget] = (0, import_react12.useState)(), [size4, setSize2] = (0, import_react12.useState)(), selectedTab = (0, import_react12.useRef)(null);
+useIsomorphicLayoutEffect2(() => {
+let tab = selectedTab.current;
+state === "open" && !hidden && isVisibleTarget(tab) && onVisibleTab?.(tab);
+});
+let canResize = open2 && !expanded && !hidden && size4 !== void 0, right = size4?.axis === "width", dragPixels = canResize && drag?.axis === size4.axis && dragTarget !== void 0 ? boundedDockSize(dragTarget, size4) : void 0, setAside2 = useSetAsideDetail(), statusID = "ui-dock-status-" + import_react12.default.useId().replace(/[^a-zA-Z0-9]/g, ""), width = (right ? dragPixels : void 0) ?? preferred.width;
 useIsomorphicLayoutEffect2(() => {
 let host = pane.current?.parentElement;
 if (!(host == null || width === void 0))
@@ -48544,13 +48589,13 @@ return host.style.setProperty(preferredWidthProperty, "".concat(width, "px")), (
 host.style.removeProperty(preferredWidthProperty);
 };
 }, [pane, width]);
-let reportSize = (0, import_react11.useCallback)((next) => {
+let reportSize = (0, import_react12.useCallback)((next) => {
 setSize2((current) => current?.axis === next?.axis && current?.pixels === next?.pixels && current?.minimum === next?.minimum && current?.maximum === next?.maximum ? current : next);
 }, []);
 useIsomorphicLayoutEffect2(() => syncWorkspaceDockMetrics(pane.current, reportSize), [pane, reportSize]), useIsomorphicLayoutEffect2(() => {
 state === "closing" && pane.current !== null && (pane.current.style.removeProperty(openingHeight), fittedIn.delete(pane.current), awaitingFit.delete(pane.current)), measureWorkspaceDock(pane.current, reportSize);
 }, [pane, reportSize, state, value, terminal, expanded, hidden, preferred.height, preferred.width, dragPixels]);
-let commitSize = (0, import_react11.useCallback)((axis, pixels) => {
+let commitSize = (0, import_react12.useCallback)((axis, pixels) => {
 axis === "height" && pane.current !== null && (fittedIn.delete(pane.current), pixels === void 0 ? pane.current.style.removeProperty(openingHeight) : pane.current.style.setProperty(openingHeight, "".concat(pixels, "px"))), onSizeChange(axis, pixels), axis === "height" && pixels === void 0 && window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, reportSize));
 }, [pane, onSizeChange, reportSize]);
 drag !== void 0 && (!canResize || drag.axis !== size4?.axis) && (setDrag(void 0), setDragTarget(void 0)), useIsomorphicLayoutEffect2(() => {
@@ -48642,6 +48687,7 @@ dist_exports9.Trigger,
 {
 value: tab.id,
 className: "ui-dock-tab",
+ref: tab.id === value ? selectedTab : void 0,
 "aria-describedby": status === void 0 ? void 0 : statusID,
 children: tab.label
 },
@@ -48691,9 +48737,9 @@ cut === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { class
 ] });
 }
 
-var import_react12 = __toESM(require_react(), 1);
+var import_react13 = __toESM(require_react(), 1);
 function useOpenListOrder(open2, items, itemID) {
-let [visibleIDs, setVisibleIDs] = (0, import_react12.useState)([]);
+let [visibleIDs, setVisibleIDs] = (0, import_react13.useState)([]);
 if (!open2)
 return visibleIDs.length > 0 && setVisibleIDs([]), items;
 let remaining = new Map(items.map((item) => [itemID(item), item])), nextIDs = [], rows = [];
@@ -48745,12 +48791,12 @@ availability = "available",
 size: size4 = "default",
 ...aria
 }) {
-let portalContainer = useDialogPortalContainer(), active = import_react13.default.useContext(DockTabActive), [open2, setOpen] = import_react13.default.useState(!1), waiting = availability === "reconnecting", rootDisabled = disabled === !0 || availability === "unavailable" || !active, menuOpen = active && !waiting && open2, orderedOptions = useOpenListOrder(menuOpen, options, (option) => option.value), groups = /* @__PURE__ */ new Map();
+let portalContainer = useDialogPortalContainer(), active = import_react14.default.useContext(DockTabActive), [open2, setOpen] = import_react14.default.useState(!1), waiting = availability === "reconnecting", rootDisabled = disabled === !0 || availability === "unavailable" || !active, menuOpen = active && !waiting && open2, orderedOptions = useOpenListOrder(menuOpen, options, (option) => option.value), groups = /* @__PURE__ */ new Map();
 for (let option of orderedOptions) {
 let [heading, subheading] = option.group ?? [], sections = groups.get(heading) ?? /* @__PURE__ */ new Map(), items = sections.get(subheading) ?? [];
 items.push(option), sections.set(subheading, items), groups.set(heading, sections);
 }
-import_react13.default.useEffect(() => {
+import_react14.default.useEffect(() => {
 (!active || waiting) && setOpen(!1);
 }, [active, waiting]);
 let selected = options.find((option) => option.value === value) ?? options[0], renderOption = (option) => /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(
@@ -48840,45 +48886,6 @@ menu.clientHeight > 0 && menu.style.setProperty("--select-opening-height", getCo
 return () => {
 cancelAnimationFrame(frame), unmark(), menu.style.removeProperty("--select-opening-height");
 };
-}
-
-var import_react14 = __toESM(require_react(), 1);
-function isVisibleTarget(target) {
-if (target === null || !target.isConnected || target.closest("[hidden], [inert]") !== null) return !1;
-if (typeof target.checkVisibility == "function") return target.checkVisibility({ visibilityProperty: !0 });
-let style = target.ownerDocument.defaultView?.getComputedStyle(target);
-return style === void 0 || style.display !== "none" && style.visibility !== "hidden";
-}
-function fallbackTarget(stage, selectors) {
-if (selectors === void 0 || !isVisibleTarget(stage)) return null;
-for (let query of selectors)
-for (let candidate of stage.querySelectorAll(query))
-if (isVisibleTarget(candidate)) return candidate;
-return null;
-}
-function resolveFocusFallback(heading, stage, fallbackSelectors) {
-return isVisibleTarget(heading) ? heading : fallbackTarget(stage, fallbackSelectors);
-}
-function showsAt(element, x2, y2) {
-return element.contains(element.ownerDocument.elementFromPoint?.(x2, y2) ?? null);
-}
-function useFocusOnRemoval(heading, fallbackSelector) {
-return (0, import_react14.useCallback)((node2) => {
-if (node2 !== null)
-return () => {
-let doc = node2.ownerDocument, active = doc.activeElement;
-if (active === null || !node2.contains(active)) return;
-let stage = fallbackSelector === void 0 ? null : node2.closest("main"), bounds = active.getBoundingClientRect(), wasInView = showsAt(active, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-queueMicrotask(() => {
-let current = doc.activeElement;
-if (active.isConnected || current !== doc.body && current !== doc.documentElement) return;
-let selectors = fallbackSelector === void 0 ? void 0 : [fallbackSelector], target = resolveFocusFallback(heading.current, stage, selectors);
-if (target === null) return;
-let start = target.getBoundingClientRect();
-wasInView && !showsAt(target, start.left + start.width / 2, start.top + 1) && target.scrollIntoView?.({ block: "nearest" }), target.focus({ preventScroll: !0 });
-});
-};
-}, [heading, fallbackSelector]);
 }
 
 var import_jsx_runtime30 = __toESM(require_jsx_runtime(), 1);
@@ -136282,7 +136289,7 @@ firstVisibleID: null,
 following: !0,
 scrollTop: 0,
 hasOffscreenLatest: !1
-}, agentActivityOpener, terminalOpener, state = {
+}, agentActivityOpener, terminalOpener, activityTabFocus = null, state = {
 ...{
 pendingModelAction: null,
 modelActionFailure: null,
@@ -136357,7 +136364,7 @@ unconfirmedLaunches: []
 function reconcileRoles(roles, waiting = []) {
 if (state.terminal !== null && !roles.some((item) => item.handle === state.terminal?.handle)) {
 let previousFocus = typeof document > "u" ? null : document.activeElement, trigger = terminalOpener;
-state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, terminalOpener = void 0, previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity" && focusActivityReturn(previousFocus, trigger);
+state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, terminalOpener = void 0, previousFocus?.closest(".workspace-terminal") != null && state.open && state.tab === "activity" && (activityTabFocus = { previous: previousFocus, preferred: trigger });
 }
 modelActions.reconcileStartFailure(roles);
 let failure2 = state.restartFailure;
@@ -136374,7 +136381,7 @@ state.personQuestionMessageKeys.add(key), settledDismissals.delete(request.value
 for (let id of settledDismissals) state.questionDismissals.delete(id);
 }
 function resetSession() {
-reading.reset(), state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), state.restartFailure = null, state.restartModelKept = null, state.modelActionFailure = null, state.unconfirmedLaunches = [];
+activityTabFocus = null, reading.reset(), state.conversation = null, state.acceptedMessages = [], state.channelReading = { firstVisibleID: null, following: !0, scrollTop: 0, hasOffscreenLatest: !1 }, state.readConversationVersion = void 0, state.channelReadError = null, state.restartingHandle = null, state.modelsOpen = !1, state.activityFocusHandle = null, state.selectedAgentActivity = void 0, state.terminal = null, state.terminalExpanded = !1, state.focusTerminalHandle = null, state.terminalRevisions.clear(), state.questionDismissals.clear(), state.personQuestionMessageKeys = /* @__PURE__ */ new Set(), state.restartFailure = null, state.restartModelKept = null, state.modelActionFailure = null, state.unconfirmedLaunches = [];
 }
 function rememberChannelReading(position) {
 state.channelReading = position;
@@ -136470,7 +136477,7 @@ let trigger = opener ?? (typeof document < "u" && document.activeElement instanc
 show(tab, host.beforeReveal?.(trigger) ?? trigger);
 }
 function show(tab, opener) {
-(!state.open || state.tab !== tab) && (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab !== "channel" && reading.release(), state.open = !0, state.tab = tab, host.render(), host.refresh();
+(!state.open || state.tab !== tab) && (tab === "channel" && (state.terminal = null), state.opener = opener ?? (typeof document < "u" && document.activeElement instanceof HTMLElement ? document.activeElement : null)), tab !== "channel" && reading.release(), (tab !== "activity" || state.terminal !== null) && (activityTabFocus = null), state.open = !0, state.tab = tab, host.render(), host.refresh();
 }
 function openChannel() {
 reveal("channel");
@@ -136479,33 +136486,30 @@ function openChannelFrom(trigger) {
 reveal("channel", trigger);
 }
 function openActivity(trigger) {
-let previousFocus = document.activeElement;
-state.terminal = null, state.terminalExpanded = !1, reveal("activity", trigger), trigger !== void 0 && (saveStoredValue(activityPreferenceKey, "open"), focusPanel(trigger, previousFocus));
+let previous = document.activeElement, focus2 = trigger !== void 0 && (previous === trigger || previous === document.body) ? { previous } : null;
+trigger !== void 0 && saveStoredValue(activityPreferenceKey, "open"), showActivity(trigger, focus2);
+}
+function showActivity(opener, focus2) {
+activityTabFocus = focus2, state.terminal = null, state.terminalExpanded = !1, reveal("activity", opener);
 }
 function openAllActivity(trigger) {
 clearActivitySelection(), openActivity(trigger);
 }
-function focusPanel(trigger, previousFocus) {
-if (previousFocus !== trigger && previousFocus !== document.body) return;
-let terminalHandle = state.visibleTerminalHandle;
-window.requestAnimationFrame(() => {
-if (!state.open || state.tab !== "activity" || state.visibleTerminalHandle !== terminalHandle || !stillOwnsFocus(previousFocus)) return;
-document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]')?.focus({ preventScroll: !0 });
-});
+function focusVisibleActivityTab(tab) {
+if (activityTabFocus === null) return;
+let { previous, preferred } = activityTabFocus;
+if (activityTabFocus = null, !stillOwnsFocus(previous)) return;
+let target = preferred ?? null;
+(isVisibleTarget(target) && target.closest("#highbay-agents") === tab.closest("#highbay-agents") ? target : tab).focus({ preventScroll: !0 });
 }
 function offerActivity() {
-state.terminal = null, state.terminalExpanded = !1, show("activity");
+activityTabFocus = null, state.terminal = null, state.terminalExpanded = !1, show("activity");
 }
 function openAgentActivity({ role: { handle, role, service_key }, subject }, opener) {
-state.agentComposerKey = null, state.selectedAgentActivity = { role: { handle, role, service_key }, subject }, agentActivityOpener = opener, state.terminal = null, state.terminalExpanded = !1, reveal("activity", opener);
+activityTabFocus = null, state.agentComposerKey = null, state.selectedAgentActivity = { role: { handle, role, service_key }, subject }, agentActivityOpener = opener, state.terminal = null, state.terminalExpanded = !1, reveal("activity", opener);
 }
 function showAllActivity() {
-let previousFocus = document.activeElement, opener = agentActivityOpener;
-clearActivitySelection(), host.render(), window.requestAnimationFrame(() => {
-if (state.selectedAgentActivity !== void 0 || !state.open || state.tab !== "activity" || !stillOwnsFocus(previousFocus)) return;
-let tab = document.querySelector('#highbay-agents [role="tab"][aria-selected="true"]');
-(opener?.isConnected && opener.closest("#highbay-agents") !== null ? opener : tab)?.focus({ preventScroll: !0 });
-});
+activityTabFocus = { previous: document.activeElement, preferred: agentActivityOpener }, clearActivitySelection(), host.render();
 }
 function clearActivitySelection() {
 state.agentComposerKey = null, state.selectedAgentActivity = void 0, agentActivityOpener = void 0;
@@ -136532,7 +136536,7 @@ function dismissChannelReplyChoice() {
 channel.clearChoice(), host.render();
 }
 function collapse() {
-reading.release(), state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
+activityTabFocus = null, reading.release(), state.open = !1, state.opener = null, state.focusTerminalHandle = null, terminalOpener = void 0, saveStoredValue(activityPreferenceKey, "closed"), host.render();
 }
 function close(opener = state.opener) {
 let previousFocus = document.activeElement, returnToDetail = previousFocus?.closest("#highbay-agents") != null ? waitingDetailReturnFocus() : void 0;
@@ -136613,16 +136617,9 @@ state.visibleTerminalHandle === role.handle && stillOwnsFocus(previousFocus) && 
 function toggleTerminalSize() {
 state.terminalExpanded = !state.terminalExpanded, host.render();
 }
-function focusActivityReturn(previousFocus, trigger) {
-typeof window > "u" || window.requestAnimationFrame(() => {
-if (!state.open || state.tab !== "activity" || state.terminal !== null || !stillOwnsFocus(previousFocus)) return;
-let dock = document.getElementById("highbay-agents");
-(trigger !== void 0 && dock?.contains(trigger) && trigger.closest("[hidden], [inert]") === null ? trigger : dock?.querySelector('[role="tab"][aria-selected="true"]'))?.focus({ preventScroll: !0 });
-});
-}
 function returnToAgents() {
-let previousFocus = document.activeElement, trigger = terminalOpener;
-terminalOpener = void 0, openActivity(), focusActivityReturn(previousFocus, trigger);
+let focus2 = { previous: document.activeElement, preferred: terminalOpener };
+terminalOpener = void 0, showActivity(void 0, focus2);
 }
 function respondToTerminal(role, trigger) {
 role.agent_state.type === "needs_terminal_input" && host.openResponse?.({ kind: "terminal", handle: role.handle }, trigger) || openTerminal(role, trigger);
@@ -136685,6 +136682,7 @@ unreadIn: reading.unreadIn,
 storageChanged,
 replyToPersonQuestion,
 openActivity,
+focusVisibleActivityTab,
 openAllActivity,
 offerActivity,
 openAgentActivity,
@@ -147178,6 +147176,7 @@ terminal: tab === "activity" && terminalSelected,
 hidden: keyboard,
 label: "Activity",
 value: "activity",
+onVisibleTab: agents.focusVisibleActivityTab,
 onChange: () => {
 },
 onClose: () => {

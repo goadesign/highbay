@@ -418,6 +418,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       hidden={keyboard}
       label="Activity"
       value="activity"
+      onVisibleTab={agents.focusVisibleActivityTab}
       onChange={() => {}}
       onClose={() => {
         if (tab === "activity" && first?.tone === "done" && first.runID !== undefined) acknowledgeResult(first.runID);

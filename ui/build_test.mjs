@@ -18248,24 +18248,32 @@ test("the Activity shortcut hands its focus to Activity's tab and leaves an edit
     const box = document.getElementById("project-activity");
     const editor = document.querySelector("textarea");
     const tab = document.querySelector('[role="tab"]');
+    const dock = tab.parentElement;
     const cases = [
-      { name: "a click or key on the box's button moves focus into the panel", focused: box, expected: tab },
+      { name: "opening Activity moves focus to its visible tab", focused: box, expected: tab },
       { name: "a click that left focus on the page moves it into the panel", focused: null, expected: tab },
       { name: "an editor that kept focus keeps it", focused: editor, expected: editor },
-      { name: "a move to an editor before the next frame keeps the editor", focused: box, movedTo: editor, expected: editor },
+      { name: "a move to an editor while Activity is opening keeps the editor", focused: box, movedTo: editor, expected: editor },
     ];
     for (const scenario of cases) await t.test(scenario.name, () => {
       document.activeElement?.blur();
       scenario.focused?.focus();
       const agents = createAgentsController({
-        draftScope: "box-focus", canAct: () => true, isSessionActive: () => true,
+        draftScope: "activity-focus", canAct: () => true, isSessionActive: () => true,
         render: () => {}, refresh: async () => true, request: async () => ({ ok: true, result: {} }),
       });
+      dock.remove();
       agents.openActivity(box);
       assert.equal(agents.state.tab, "activity");
       scenario.movedTo?.focus();
       frames.splice(0).forEach((frame) => frame());
+      assert.equal(document.activeElement, scenario.movedTo ?? scenario.focused ?? document.body);
+      document.body.append(dock);
+      agents.focusVisibleActivityTab(tab);
       assert.equal(document.activeElement, scenario.expected);
+      editor.focus();
+      agents.focusVisibleActivityTab(tab);
+      assert.equal(document.activeElement, editor, "a later refresh must not take focus again");
     });
     await t.test("All activity opens the list after an agent was selected", () => {
       const agents = createAgentsController({
@@ -18274,10 +18282,15 @@ test("the Activity shortcut hands its focus to Activity's tab and leaves an edit
       });
       agents.openAgentActivity({ role: { handle: "guide-1", role: "guide" }, subject: { type: "project", value: {} } });
       assert.ok(agents.state.selectedAgentActivity);
-      agents.openAllActivity(box);
+      const link = document.createElement("button");
+      document.body.append(link);
+      link.focus();
+      agents.openAllActivity(link);
+      link.remove();
       assert.equal(agents.state.tab, "activity");
       assert.equal(agents.state.selectedAgentActivity, undefined);
-      frames.splice(0).forEach((frame) => frame());
+      agents.focusVisibleActivityTab(tab);
+      assert.equal(document.activeElement, tab);
     });
     await t.test("the Architect shortcut closes a waiting terminal and Team opens its prompt", () => {
       const responses = [];
