@@ -135035,8 +135035,8 @@ if (state.pendingModelAction !== null || !host.canAct()) return !1;
 state.pendingModelAction = target, state.modelActionFailure = null, target.kind === "start" && state.restartFailure?.role === target.role && state.restartFailure.serviceKey === target.serviceKey && (state.restartFailure = null), host.render();
 let result = await host.request(operation, payload), unconfirmedStart = target.kind === "start" && !result.ok && replyUnconfirmed(result);
 unconfirmedStart ? rememberUnconfirmedLaunch({ kind: "start", role: target.role, serviceKey: target.serviceKey }) : target.kind === "start" && clearUnconfirmedLaunch(target.role, target.serviceKey);
-let reconciledLive = !1;
-return target.kind === "start" && !result.ok && (result.status === 409 || unconfirmedStart) ? reconciledLive = await rereadStart(target.role, target.serviceKey) : (result.ok || result.status === 409) && await host.refresh(), state.pendingModelAction = null, !result.ok && !reconciledLive && !unconfirmedStart && (state.modelActionFailure = { target, message: result.message }), host.render(), result.ok;
+let readStart = target.kind === "start" && !result.ok && (result.status === 409 || unconfirmedStart), reconciledLive = !1;
+return readStart ? reconciledLive = await rereadStart(target.role, target.serviceKey) : (result.ok || result.status === 409) && await host.refresh(), state.pendingModelAction = null, !result.ok && !reconciledLive && !unconfirmedStart && (state.modelActionFailure = { target, message: result.message }), host.render(), target.kind === "start" && !result.ok && !readStart && host.refresh(), result.ok;
 }
 function reconcileStartFailure(roles) {
 for (let observe of startObservers) observe(roles);

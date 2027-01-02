@@ -318,6 +318,24 @@ func TestViewsPageRetriesAnInterruptedReview(t *testing.T) {
 		team.mu.Unlock()
 		setSkeptic("stopped", "ended", "none", "unconfirmed")
 	})
+	launchRead := make(chan struct{})
+	page.act("terminal ended refused start", func() {
+		team.mu.Lock()
+		team.startRole = func(ctx context.Context, _ *genhighbay.StartTeamRolePayload) error {
+			// The launch is refused only once the page has read it in progress.
+			setSkeptic("unknown", "starting", "none", "unconfirmed")
+			select {
+			case <-launchRead:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			setSkeptic("stopped", "ended", "none", "unconfirmed")
+			return genhighbay.MakeUnavailable(errors.New("The terminal service refused the launch."))
+		}
+		team.mu.Unlock()
+		setSkeptic("stopped", "ended", "none", "unconfirmed")
+	})
+	page.act("launch in progress read", func() { close(launchRead) })
 	page.act("terminal vanished", func() {
 		team.mu.Lock()
 		team.snapshot.Roles = nil
@@ -422,6 +440,36 @@ expect(!page.$$('#highbay-agents .highbay-terminal-empty button').some((b) => b.
   "unknown status after 409 must not offer Start Skeptic");
 expect(!page.text('#highbay-agents .highbay-terminal-empty').includes("Status is currently unavailable for Skeptic."),
   "409 unconfirmed stop should not repeat the generic unavailable label above the concrete failure");
+
+// A read of the launch in progress can reach the page after the launch was
+// refused. It must not pass for a started Skeptic and take the reason away.
+await control(origin, "act", { key: "terminal ended refused start" });
+const startBtnRefused = await until(() => page.$$('#highbay-agents .highbay-terminal-empty button')
+  .find((button) => button.textContent.trim() === "Start Skeptic" && !button.disabled),
+  "confirmed stopped Skeptic should offer Start Skeptic before refused-launch test");
+const refusedLaunch = () => (page.$('#highbay-agents .highbay-terminal-empty [role="alert"]')?.textContent ?? "")
+  .includes("The terminal service refused the launch.");
+const send = page.win.fetch;
+let deliverLaunchRead;
+page.win.fetch = async (path, init) => {
+  const response = await send(path, init);
+  if (deliverLaunchRead !== undefined || !String(path).endsWith("/workspace/overview")) return response;
+  const answer = await response.text();
+  if (JSON.parse(answer).team.roles[0]?.state === "starting") {
+    await new Promise((resolve) => { deliverLaunchRead = resolve; });
+  }
+  return { ...response, text: async () => answer };
+};
+startBtnRefused.click();
+await until(() => deliverLaunchRead, "the page should read the launch in progress");
+await control(origin, "act", { key: "launch in progress read" });
+await until(refusedLaunch, "a refused launch must give its reason in the empty terminal body");
+deliverLaunchRead();
+await control(origin, "act", { key: "connection unconfirmed no terminal" });
+await until(() => !page.$$('#highbay-agents .highbay-terminal-empty button')
+  .some((button) => button.textContent.trim() === "Start Skeptic"),
+  "a later read should show that the Skeptic's status is unknown");
+expect(refusedLaunch(), "a read from before the refusal must not take its reason away");
 
 // True disappearance (role absent from GetWorkspace) returns the dock cleanly
 // to Agents -> Activity with no fabricated stopped state or Start button.
