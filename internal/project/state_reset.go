@@ -24,11 +24,12 @@ import (
 
 type (
 	// ResetScope is what resetting a project removes besides its saved
-	// record, changes and credentials, and the files of finished checks and
-	// saved working-copy review references it leaves. The CLI shows it before
-	// the person confirms, and Reset reads it again under the start lock and
-	// refuses when it changed, so a reset never removes more, or leaves other
-	// check files or working-copy reviews, than was shown.
+	// record, changes and credentials, the draft folder it moves aside, and
+	// the files of finished checks and saved working-copy review references it
+	// leaves. The CLI shows it before the person confirms, and Reset reads it
+	// again under the start lock and refuses when it changed, so a reset never
+	// removes or moves more, or leaves other check files or working-copy
+	// reviews, than was shown.
 	ResetScope struct {
 		// Checkouts are the paths of the test repair and Legacy cleanup
 		// checkouts Highbay made in the project's private folders. Each
@@ -40,6 +41,9 @@ type (
 		// Settings names the saved startup settings, "verification" and
 		// "promotion", in that order.
 		Settings []string
+		// Draft is where Reset moves the Architect's draft folder, so that a
+		// new project can make its own. It is zero when there is no draft.
+		Draft controlplane.DraftMove
 		// KeptCheckFiles are the operation IDs of finished checks whose
 		// temporary folder Highbay verified is still the check's own but
 		// could not remove. Reset leaves those folders where they are.
@@ -220,11 +224,13 @@ func (r *ResetRefusal) IncludesRecovery() bool {
 // When a later checkout now holds work or was replaced, Reset keeps it and
 // the rest of the saved state and names the checkouts it already removed.
 // Last it verifies no new checkout directory appeared in the cards folder,
-// moves the state out of project discovery and removes it. When that removal
-// is interrupted, the next highbay down finishes it. Note that the final
-// recheck and git worktree remove, and the final directory check and state
-// retirement, are separate filesystem operations, so a swap racing after the
-// last check is not atomic with deletion.
+// moves the Architect's draft folder aside, then moves the state out of
+// project discovery and removes it. When Reset stops after moving the draft,
+// the error names the draft's new place, and another Reset finishes. When the
+// state's removal is interrupted, the next highbay down finishes it. Note that
+// the final recheck and git worktree remove, and the final directory check and
+// state retirement, are separate filesystem operations, so a swap racing after
+// the last check is not atomic with deletion.
 func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) error {
 	if confirmed == nil || confirmed.closed || confirmed.stateDir == "" ||
 		confirmed.stateDir != s.Dir || confirmed.projectID != s.Record.ID ||
@@ -238,6 +244,7 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) err
 	var refusal error
 	var removed []stateCheckout
 	var tailReached bool
+	var movedDraft string
 	var retirement projectRetirement
 	idle, err := controlplane.WithIdleCardStore(s.CardsDir(), func() (runErr error) {
 		var removalAttempted bool
@@ -301,9 +308,20 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) err
 		if err != nil {
 			return err
 		}
+		// The draft moves before the state does. If Reset stops in between,
+		// the person can still reset the project, which then has no draft to
+		// move. In the other order, a failed move would leave a folder that
+		// refuses the next design and no project left to reset.
+		if err := confirmed.Scope.Draft.Apply(s.Record.Directory); err != nil {
+			return err
+		}
+		if to := confirmed.Scope.Draft.To; to != "" {
+			movedDraft = filepath.Join(s.Record.Directory, to)
+		}
 		// The removal keeps this marker until every other entry is gone, so
-		// highbay down can finish an interrupted removal. If the move below
-		// fails, highbay down finds the project folder present and clears it.
+		// highbay down can finish an interrupted removal. If the state's move
+		// below fails, highbay down finds the project folder present and
+		// clears the marker.
 		removalAttempted = true
 		marker := filepath.Join(s.Dir, missingSinceFile)
 		if err := writePrivate(marker, []byte(time.Now().UTC().Format(time.RFC3339Nano))); err != nil {
@@ -326,7 +344,7 @@ func (s *State) Reset(ctx context.Context, lock *Lock, confirmed *ResetPlan) err
 		return &ResetRefusal{cause: errors.Join(refusal, err), idleChecked: err == nil}
 	}
 	if tailReached {
-		return resetRetirementFailure(removed, retirement, err)
+		return resetRetirementFailure(removed, movedDraft, retirement, err)
 	}
 	return err
 }
@@ -417,12 +435,13 @@ func openPinnedDir(path string) (pinnedDir, error) {
 }
 
 // sameResetScope reports whether two reset previews describe the same paths,
-// counts, settings, kept check files, and exact working-copy review and
-// restoration-attempt identities.
+// counts, settings, draft move, kept check files, and exact working-copy
+// review and restoration-attempt identities.
 func sameResetScope(a, b ResetScope) bool {
 	return slices.Equal(a.Checkouts, b.Checkouts) &&
 		a.Attachments == b.Attachments &&
 		slices.Equal(a.Settings, b.Settings) &&
+		a.Draft == b.Draft &&
 		slices.Equal(a.KeptCheckFiles, b.KeptCheckFiles) &&
 		slices.Equal(a.UnconfirmedCheckFiles, b.UnconfirmedCheckFiles) &&
 		sameResetWorkingCopyReviews(a.WorkingCopyReviews, b.WorkingCopyReviews)
@@ -550,15 +569,21 @@ func stoppedAfterCheckouts(removed []stateCheckout, at stateCheckout, err error)
 		"saved state are kept. Run highbay reset again to review what is left", stopped, err)
 }
 
-// resetRetirementFailure reports verified checkout removals and the state of
+// resetRetirementFailure reports verified checkout removals, the new path of
+// the Architect's draft folder when Reset moved it, and the state of
 // retirement, including late errors from closing the owner's file handles.
-func resetRetirementFailure(removed []stateCheckout, outcome projectRetirement, err error) error {
+func resetRetirementFailure(
+	removed []stateCheckout, movedDraft string, outcome projectRetirement, err error,
+) error {
 	if err == nil && outcome == savedProjectRemoved {
 		return nil
 	}
 	var details []string
 	if len(removed) > 0 {
 		details = append(details, "Reset "+removedCheckoutDescription(removed)+".")
+	}
+	if movedDraft != "" {
+		details = append(details, "The Architect's draft is now in "+movedDraft+".")
 	}
 	switch outcome {
 	case savedProjectKept:
@@ -663,6 +688,10 @@ func (s *State) inspectReset(
 		return nil, errors.Join(err, closePinnedCheckouts(pinned))
 	}
 	scope.WorkingCopyReviews = workingCopies
+	scope.Draft, err = controlplane.InspectDraftMove(s.Record.Directory)
+	if err != nil {
+		return nil, errors.Join(err, closePinnedCheckouts(pinned))
+	}
 	return &ResetPlan{
 		Scope:     scope,
 		stateDir:  s.Dir,
