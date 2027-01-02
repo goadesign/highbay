@@ -50,8 +50,9 @@ var errNoProjectToReset = errors.New("this folder has no Highbay project")
 
 // reset removes the saved state of the project in the current folder: its
 // changes, builds, verification history, questions, settings, attachments
-// and agent credentials. The project's files and every Git branch and commit
-// stay.
+// and agent credentials. The Architect's draft folder moves aside, so the
+// next project can make its own. The project's files and every Git branch and
+// commit stay.
 func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error) {
 	fs := flag.NewFlagSet("reset", flag.ContinueOnError)
 	if err := fs.Parse(args); err != nil {
@@ -184,6 +185,9 @@ func (runtime projectRuntime) reset(args []string, stdout io.Writer) (err error)
 	default:
 		report += fmt.Sprintf(" Ended %d agents.", len(ended))
 	}
+	if to := plan.Scope.Draft.To; to != "" {
+		report += " The Architect's old draft is in " + filepath.Join(state.Record.Directory, to) + "."
+	}
 	_, err = fmt.Fprintln(stdout, report)
 	return err
 }
@@ -288,7 +292,8 @@ func (s stoppedScope) shows(term hc.Terminal) bool {
 }
 
 // resetPreview states the project folder and what the reset removes, stops,
-// leaves and keeps, plus any separate warning before the person confirms.
+// moves, leaves and keeps, plus any separate warning before the person
+// confirms.
 func resetPreview(directory string, scope project.ResetScope, running stoppedScope) string {
 	removes := []string{"every change Highbay saved for this project, with its design, builds, " +
 		"verification results and questions", "the credentials its agents use"}
@@ -315,6 +320,10 @@ func resetPreview(directory string, scope project.ResetScope, running stoppedSco
 	fmt.Fprintf(&b, "Removes: %s.\n", strings.Join(removes, "; "))
 	if stops := running.describe(); stops != "" {
 		fmt.Fprintf(&b, "Stops:   %s.\n", stops)
+	}
+	if draft := scope.Draft; draft != (controlplane.DraftMove{}) {
+		fmt.Fprintf(&b, "Moves:   the Architect's draft folder from %s to %s in the project folder. "+
+			"It can hold design edits that aren't saved anywhere else.\n", draft.From, draft.To)
 	}
 	// Files a finished check left outside the project's private folders stay:
 	// those Highbay verified but could not remove, and any that remain where

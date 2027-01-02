@@ -662,9 +662,9 @@ The roles are a separation of duties, not isolation from a malicious agent.
 
 Run `highbay reset` in the project folder to permanently remove the work Highbay
 saved for that project. The command takes no arguments. It previews the full
-project path and what it will remove, stop, and keep. Confirm in an interactive
-terminal by entering the exact folder name. If the prompt says `Type the folder
-name "shop" to confirm`, enter `shop`. Stopping the project server or its
+project path and what it will remove, stop, move, and keep. Confirm in an
+interactive terminal by entering the exact folder name. If the prompt says `Type
+the folder name "shop" to confirm`, enter `shop`. Stopping the project server or its
 managed agents and removing the saved project work require that exact
 confirmation. The preview may finish removing verified temporary files from
 idle checks. After a successful reset, run `highbay` from the original project
@@ -679,6 +679,18 @@ Your project files, including Builder and Tester working copies, stay with
 their Git branches and commits. The reset stops this project's server and the
 local Herdr agents Highbay started for it. Other projects and agent sessions you
 started yourself keep running. Those sessions lose access to the reset project.
+
+The Architect's draft folder, `.highbay-draft`, can hold design edits that
+aren't saved anywhere else. The reset keeps it under a new name in the project
+folder, so that the next design can start with a new draft. The preview names
+the new folder under `Moves:`, for example `.highbay-draft-old`, or
+`.highbay-draft-old-2` when that name is taken. The last line of a successful
+reset gives its full path. Git ignores the folder, and Highbay no longer uses
+it. Delete it when you don't need its edits. If the reset stops after it moved
+the draft, the message says where the draft is. Run `highbay reset` again to
+finish. If `.highbay-draft` is a link, a file, or a folder without Highbay's
+marker, the reset stops before it removes anything. Move it out of the project
+folder, then run the command again.
 
 When a finished check left temporary files outside Highbay's private folders,
 the preview adds a `Leaves:` section. It counts the checks whose files Highbay
