@@ -15707,7 +15707,8 @@ test("build preparation steps stream live progress across initial and successor 
   }));
   assert.ok(html.includes('class="build-list"') && html.includes('class="build-detail"'),
     "preparing build renders List-Detail workspace with Prepare row and detail pane");
-  assert.match(html, /class="build-status-mark" data-status="active"/, "active setup phase mark is animated");
+  assert.match(html, /class="build-status-mark" data-status="active"[^>]* data-animated="true"/,
+    "active setup phase mark is animated");
   assert.ok(html.includes("Generate service contracts and code"));
   assert.ok(html.includes("Highbay is preparing working copies and build agents automatically."));
 
@@ -30040,7 +30041,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   };
   assert.match(
     renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: false })),
-    /class="build-status-mark" data-status="active"/,
+    /class="build-status-mark" data-status="active"[^>]* data-animated="true"/,
     "Online BuildView animates active preparation mark",
   );
   assert.doesNotMatch(
@@ -30127,7 +30128,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     testerStatus: { state: "reported", label: "Checking submitted tests", ready: false, active: true, attention: false },
     offline: false,
   }));
-  assert.match(reportedTestsHtml, /class="build-status-mark" data-status="active"/,
+  assert.match(reportedTestsHtml, /class="build-status-mark" data-status="active"[^>]* data-animated="true"/,
     "Server-owned submitted-test checking pulses Acceptance tests mark");
 
   assert.equal(
