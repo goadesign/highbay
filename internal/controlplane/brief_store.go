@@ -107,7 +107,11 @@ type (
 
 	// unevaluatedBriefs describes submitted briefs outside the readable cards.
 	unevaluatedBriefs struct {
-		pending    []briefRecord
+		pending []briefRecord
+		// cardBriefs has an entry for each unreadable card, under the hashed
+		// change ID that names both its file and its request's folder (see
+		// records.CardFileKey). The entry is the text that was submitted, or
+		// empty when that text can't name the request for the owner.
 		cardBriefs map[string]briefRecord
 		unreadable []unreadableChangeFile
 	}
@@ -258,6 +262,13 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 	return brief, true, nil
 }
 
+// ofCardFile returns the text found for the unreadable card whose file has this
+// name. It is empty for any other file.
+func (b unevaluatedBriefs) ofCardFile(name string) briefRecord {
+	key, _ := records.CardFileKey(name)
+	return b.cardBriefs[key]
+}
+
 // readUnevaluatedBriefs finds pending briefs, proofs of ownership for unreadable
 // cards, and damaged brief manifests. It skips manifests for readable cards.
 func (s *cardStore) readUnevaluatedBriefs(
@@ -271,13 +282,9 @@ func (s *cardStore) readUnevaluatedBriefs(
 		accepted[briefDirectoryName(card.card.ChangeID)] = struct{}{}
 	}
 	result := unevaluatedBriefs{cardBriefs: make(map[string]briefRecord, len(unreadable))}
-	// A request's folder and its card file share the hashed change ID.
-	failedCards := make(map[string]string, len(unreadable))
 	for _, card := range unreadable {
-		result.cardBriefs[card.name] = briefRecord{}
-		if key, isCard := records.CardFileKey(card.name); isCard {
-			failedCards[key] = card.name
-		}
+		key, _ := records.CardFileKey(card.name)
+		result.cardBriefs[key] = briefRecord{}
 	}
 	entries, err := os.ReadDir(filepath.Join(s.dir, briefsDirectory))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -293,7 +300,7 @@ func (s *cardStore) readUnevaluatedBriefs(
 		if _, exists := accepted[entry.Name()]; exists {
 			continue
 		}
-		name, cardFailed := failedCards[entry.Name()]
+		_, cardFailed := result.cardBriefs[entry.Name()]
 		brief, found, err := s.loadBriefDirectory(entry.Name())
 		if err != nil || !found {
 			if !cardFailed {
@@ -308,7 +315,7 @@ func (s *cardStore) readUnevaluatedBriefs(
 			continue
 		}
 		if cardFailed {
-			result.cardBriefs[name] = brief
+			result.cardBriefs[entry.Name()] = brief
 			continue
 		}
 		authorized, err := s.authorizedArchitectureRepair(brief)

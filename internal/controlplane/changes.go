@@ -582,7 +582,7 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		for _, problem := range append(unreadable, briefs.unreadable...) {
 			unreadableNames = append(unreadableNames, problem.name)
-			unknown = append(unknown, problem.state(briefs.cardBriefs[problem.name]))
+			unknown = append(unknown, problem.state(briefs.ofCardFile(problem.name)))
 		}
 	}
 	var target *genhighbay.BuildTargetProgress

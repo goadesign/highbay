@@ -61,9 +61,6 @@ func (s *Store) CardFileNames() ([]string, error) {
 // ReadCard returns the saved bytes of changeID's card. False means that no
 // card was saved for that ID.
 func (s *Store) ReadCard(changeID string) ([]byte, bool, error) {
-	if s.lock == nil {
-		return nil, false, ErrClosed
-	}
 	data, err := s.ReadCardFile(CardFileName(changeID))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
