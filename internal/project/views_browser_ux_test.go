@@ -112,6 +112,8 @@ type (
 		DraftPreserved   bool     `json:"draft_preserved"`
 		TypingContinued  bool     `json:"typing_continued"`
 		CLSDelta         float64  `json:"cls_delta"`
+		StageCLSDelta    float64  `json:"stage_cls_delta"`
+		ShiftSources     []string `json:"shift_sources"`
 		Captures         []string `json:"captures"`
 	}
 
@@ -598,7 +600,10 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.PhoneDraftCheck.FocusPreserved, "textarea focus must survive a person question arrival on 390x667")
 				assert.True(t, sc.PhoneDraftCheck.DraftPreserved, "unsent draft text must survive a person question arrival on 390x667")
 				assert.True(t, sc.PhoneDraftCheck.TypingContinued, "focused textarea must continue accepting input on 390x667")
-				assert.LessOrEqual(t, sc.PhoneDraftCheck.CLSDelta, 0.01, "phone focused-draft arrival CLS %.4f", sc.PhoneDraftCheck.CLSDelta)
+				assert.LessOrEqual(t, sc.PhoneDraftCheck.StageCLSDelta, 0.01,
+					"phone focused-draft page CLS %.4f, sources %v", sc.PhoneDraftCheck.StageCLSDelta, sc.PhoneDraftCheck.ShiftSources)
+				assert.LessOrEqual(t, sc.PhoneDraftCheck.CLSDelta, 0.1,
+					"phone focused-draft viewport CLS %.4f, sources %v", sc.PhoneDraftCheck.CLSDelta, sc.PhoneDraftCheck.ShiftSources)
 
 				require.NotNil(t, sc.ReplyAction)
 				assert.Equal(t, "bar", sc.ReplyAction.Opened, "the bar opens Respond on the Architect’s question")

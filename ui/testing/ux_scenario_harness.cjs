@@ -1258,6 +1258,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     tab,
     `(() => {
       const tray = document.querySelector("#highbay-workspace-team-panel");
+      const bounds = tray?.querySelector(".dp")?.getBoundingClientRect();
       const stage = document.querySelector("#highbay-workspace-view main, .workspace-stage, .stage-lead");
       if (!tray) return null;
       const summary = tray.querySelector(".workspace-team-entry-detail");
@@ -1265,7 +1266,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
       const stageRect = stage ? stage.getBoundingClientRect() : null;
       const text = (tray.textContent || "").trim();
       return {
-        tray_opened: tray.getBoundingClientRect().width > 0 && tray.getBoundingClientRect().height > 0,
+        tray_opened: Boolean(bounds && bounds.width > 0 && bounds.height > 0),
         center_stage_intact: Boolean(stageRect && stageRect.width > 0 && stageRect.height > 0),
         formatted_bold: (strong?.textContent || "").trim() === "uniform pickup window",
         preview: summary?.textContent.trim(),
@@ -1387,12 +1388,27 @@ async function probePhoneFocusedDraftSuppression(tab, origin, captureDir, scenar
   if (!focused) {
     throw new Error("identity-wake-spoof: could not focus Discover textarea on 390x667 phone");
   }
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "phone draft ready");
   await waitForPaint(tab);
   const beforeMetrics = await collectMetrics(tab);
+  const draftAndControls = `['textarea[name="brief"]', '.workspace-team-bar-actions'].map(selector => {
+    const rect = document.querySelector(selector)?.getBoundingClientRect();
+    return rect ? [rect.left, rect.top, rect.right, rect.bottom] : null;
+  })`;
+  const beforePositions = await evaluate(tab, draftAndControls);
   const nextState = await stepFn();
   await waitForPaint(tab);
-  const afterMetrics = await collectMetrics(tab);
-  const clsDelta = Math.round((afterMetrics.cls_total - beforeMetrics.cls_total) * 10000) / 10000;
+  const afterMetrics = await collectMetrics(tab, beforeMetrics.shift_sample_at);
+  const afterPositions = await evaluate(tab, draftAndControls);
+  // Chrome can attribute the footer's upward expansion to the existing
+  // controls. Verify their viewport positions and the draft directly.
+  for (const [index, label] of ["draft textarea", "bottom bar controls"].entries()) {
+    const before = beforePositions[index];
+    const after = afterPositions[index];
+    if (!before || !after || before.some((edge, side) => Math.abs(edge - after[side]) > 1)) {
+      throw new Error(`The question moved the phone ${label}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+    }
+  }
 
   const afterArrival = await evaluate(
     tab,
@@ -1453,7 +1469,9 @@ async function probePhoneFocusedDraftSuppression(tab, origin, captureDir, scenar
     nextState: dismissedState || nextState,
     check: {
       ...afterArrival,
-      cls_delta: clsDelta,
+      cls_delta: afterMetrics.cls_total,
+      stage_cls_delta: afterMetrics.cls_stage,
+      shift_sources: afterMetrics.shift_sources,
       captures,
     },
   };
@@ -1519,11 +1537,12 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
       const theme = activeThemes[tIdx];
       await setViewportAndTheme(tab, vp, theme);
       if (tIdx === 0) {
+        await waitForFiniteAnimations(tab, "document.getAnimations()", `${vp.name}: Team ready`);
         const domMetrics = await collectMetrics(tab);
         const geom = await evaluate(
           tab,
           `(() => {
-            const tray = document.querySelector("#highbay-workspace-team-panel");
+            const tray = document.querySelector("#highbay-workspace-team-panel > .dp");
             const head = tray?.querySelector(".dp-head");
             const body = tray?.querySelector(".dp-body");
             const footer = tray?.querySelector(".workspace-team-content > .ui-link-button");
@@ -1561,21 +1580,25 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
   }
 
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "Team arrival reader settled");
+  await waitForPaint(tab);
   const beforeSnapshot = await collectMetrics(tab);
   const beforeCapture = captureDir ? path.join(scenarioName, "needs-you-before-mixed-arrivals.png") : "";
   if (captureDir) await capturePNG(tab, path.join(captureDir, beforeCapture));
-  const nextState = await checkTrayReplyPosition(tab, origin, scenarioName, captureDir);
+  const { nextState, liveMetrics } = await checkTrayReplyPosition(
+    tab, origin, scenarioName, captureDir, beforeSnapshot.shift_sample_at,
+  );
   await evaluate(
     tab,
     `document.querySelector("#highbay-workspace-team-panel button[aria-label='Close Team']")?.click(), true`
   );
   await waitForPaint(tab);
-  return { nextState, beforeSnapshot, beforeCapture, check: { viewports: checksByViewport, captures } };
+  return { nextState, beforeSnapshot, beforeCapture, liveMetrics, check: { viewports: checksByViewport, captures } };
 }
 
 // checkTrayReplyPosition keeps Reply focused through three arrivals and then
 // reopens the tray to check the server's initial order.
-async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
+async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir, shiftSince) {
   await evaluate(tab, `(() => {
     const row = Array.from(document.querySelectorAll('#highbay-workspace-team-panel .workspace-team-entry'))\n      .find(entry => entry.querySelector(".ui-badge")?.textContent === "Question");
     const reply = Array.from(row.querySelectorAll("button")).find(button => button.textContent.trim() === "Respond");
@@ -1618,6 +1641,7 @@ async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
       failures.push(`${step} moved Reply or inserted above it: ${JSON.stringify(after)}`);
     }
   }
+  const liveMetrics = await collectMetrics(tab, shiftSince);
   if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, "needs-you-reply-stays-focused.png"));
   await evaluate(tab, `document.querySelector("#highbay-workspace-team-panel button[aria-label='Close Team']").click()`);
   const closed = await until(tab, 'document.querySelector("#highbay-workspace-team-panel") === null');
@@ -1635,7 +1659,7 @@ async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
   if (failures.length > 0) {
     throw new Error(`Needs you changed the open queue:\n${failures.join("\n")}\nBefore: ${JSON.stringify(before)}`);
   }
-  return next;
+  return { nextState: next, liveMetrics };
 }
 
 // checkLaunchModelsHandoff opens the Models dock from the launch settings
@@ -9603,10 +9627,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
+      liveMetrics = await collectMetrics(tab, beforeSnapshot.shift_sample_at);
       await openProjectChannel(tab);
-      lookalikeSender = await evaluate(tab, `Array.from(document.querySelectorAll(".channel-line")).find((line) =>
+      const sender = await until(tab, `Array.from(document.querySelectorAll(".channel-line")).find((line) =>
         line.querySelector(".channel-body")?.textContent.includes("Is this separate participant visible?")
       )?.querySelector(".channel-from")?.textContent.trim() ?? ""`);
+      if (sender.timed_out) throw new Error("Project channel did not show the separate participant's question and author");
+      lookalikeSender = sender.value;
       await closeProjectChannel(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "queue-scale-posted" && queueScaleCheck === null) {
@@ -9614,6 +9641,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = result.nextState;
       beforeSnapshot = result.beforeSnapshot;
       beforeCapture = result.beforeCapture;
+      liveMetrics = result.liveMetrics;
       queueScaleCheck = result.check;
     }
 
