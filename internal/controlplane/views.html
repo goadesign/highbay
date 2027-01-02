@@ -11565,7 +11565,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   .build-failed-check > strong {
     overflow-wrap: anywhere;
   }
-  .build-failed-check > .verification-reply {
+  .build-failed-check > :is(.verification-reply, .discarded-notice) {
     grid-column: 1 / -1;
   }
   .build-failure-meta {
@@ -119562,23 +119562,27 @@ var import_jsx_runtime45 = __toESM(require_jsx_runtime(), 1);
 function useDiscardUndo(place) {
 let [offered, setOffered] = (0, import_react26.useState)();
 offered !== void 0 && offered.place !== place && setOffered(void 0);
-let [restoring, setRestoring] = (0, import_react26.useState)(), { discarded, outcome } = offered ?? {}, restored = outcome === "restored" ? discarded : void 0;
+let pending = offered !== void 0 && "discarded" in offered ? offered : void 0, restored = offered !== void 0 && "restored" in offered ? offered.restored : void 0, discarded = pending?.discarded;
 return (0, import_react26.useLayoutEffect)(() => {
 restored?.control()?.focus();
 }, [restored]), {
 discarded,
-outcome,
-restoring: discarded !== void 0 && restoring === discarded,
+slot: discarded?.slot ?? restored?.slot,
+restoredName: restored?.name,
+outcome: pending?.outcome,
+restoring: pending?.restoring === !0,
 offer: (next) => setOffered({ place, discarded: next }),
 withdraw: () => setOffered(void 0),
 restore: () => {
-if (offered === void 0 || discarded === void 0 || restoring === discarded) return;
-let finish = (outcome2) => {
-setOffered((current) => current === offered ? { place, discarded, outcome: outcome2 } : current);
+if (pending === void 0 || discarded === void 0 || pending.restoring) return;
+let finish = (started, outcome) => {
+let { slot, name, control } = discarded, next = outcome === "restored" ? { place, restored: { slot, name, control } } : { place, discarded, outcome };
+setOffered((current) => current === started ? next : current);
 }, result = discarded.restore();
-result instanceof Promise ? (setRestoring(discarded), result.then(finish, () => finish("blocked")).finally(() => {
-setRestoring((current) => current === discarded ? void 0 : current);
-})) : finish(result);
+if (result instanceof Promise) {
+let started = { ...pending, restoring: !0 };
+setOffered(started), result.then((outcome) => finish(started, outcome), () => finish(started, "blocked"));
+} else finish(pending, result);
 }
 };
 }
@@ -119591,27 +119595,31 @@ let result = discard();
 result instanceof Promise ? (setBusy(!0), result.then(offer).finally(() => setBusy(!1))) : offer(result);
 }, children });
 }
-function DiscardedNotice({ undo: { discarded, outcome, restore, restoring }, undoRef }) {
-let message = (0, import_react26.useId)(), ownUndo = (0, import_react26.useRef)(null), undo = undoRef ?? ownUndo, copy = (0, import_react26.useRef)(null), field = (0, import_react26.useRef)(null), [copying, setCopying] = (0, import_react26.useState)(), accepted = copying?.discarded === discarded ? copying?.accepted : void 0;
-if ((0, import_react26.useLayoutEffect)(() => {
-undo.current?.focus();
-}, [discarded, undo]), (0, import_react26.useLayoutEffect)(() => {
-outcome === "newer" && document.activeElement === document.body && copy.current?.focus();
+function DiscardedNotice({ undo: { discarded, outcome, restore, restoredName, restoring }, undoRef }) {
+let message = (0, import_react26.useId)(), ownUndo = (0, import_react26.useRef)(null), undo = undoRef ?? ownUndo, notice = (0, import_react26.useRef)(null), copy = (0, import_react26.useRef)(null), field = (0, import_react26.useRef)(null), status = (0, import_react26.useRef)(null), copyGeneration = (0, import_react26.useRef)(0), [accepted, setAccepted] = (0, import_react26.useState)();
+if ((0, import_react26.useLayoutEffect)(() => (undo.current?.focus(), setAccepted(void 0), () => {
+copyGeneration.current += 1;
+}), [discarded, undo]), (0, import_react26.useLayoutEffect)(() => {
+outcome === "newer" && document.activeElement === document.body && (copy.current ?? notice.current?.querySelector(".brief-files button") ?? status.current)?.focus();
 }, [outcome]), (0, import_react26.useLayoutEffect)(() => {
 accepted === !1 && field.current?.focus();
-}, [accepted]), discarded === void 0) return null;
-let { name, words, files } = discarded;
-return outcome === "restored" ? /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "highbay-visually-hidden", role: "status", children: [
-name,
+}, [accepted]), restoredName !== void 0) return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("p", { className: "highbay-visually-hidden", role: "status", children: [
+restoredName,
 " restored."
-] }) : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "discarded-notice", children: [
-/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { id: message, role: "status", children: outcome === void 0 ? "".concat(name, " discarded.") : accepted === !0 ? "Draft copied." : accepted === !1 ? "Clipboard access is unavailable. Copy the selected text." : outcome === "newer" ? "Another tab saved a newer draft, so your discarded copy wasn\u2019t restored." : "This browser couldn\u2019t restore your draft." }),
+] });
+if (discarded === void 0) return null;
+let { name, words, files = [] } = discarded, newer = words === "" && files.length === 0 ? "Another tab saved a newer copy, so your discarded copy wasn\u2019t restored." : "Another tab saved a newer draft, so your discarded copy wasn\u2019t restored." + (files.length === 0 ? "" : words === "" ? " You can still download its files below." : " You can still copy its words or download its files below.");
+return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { ref: notice, className: "discarded-notice", children: [
+/* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { ref: status, id: message, role: "status", tabIndex: -1, children: outcome === void 0 ? "".concat(name, " discarded.") : accepted === !0 ? "Draft copied." : accepted === !1 ? "Clipboard access is unavailable. Copy the selected text." : outcome === "newer" ? newer : name === "Arrangement" ? "This browser couldn\u2019t restore your arrangement." : "This browser couldn\u2019t restore your draft." }),
 outcome === "newer" ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { ref: undo, variant: "secondary", busy: restoring, "aria-describedby": message, onClick: restore, children: "Undo" }),
 outcome === void 0 || words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { ref: copy, variant: "secondary", onClick: () => {
-writeClipboardText(words).then((written) => setCopying({ discarded, accepted: written }));
+let generation = copyGeneration.current;
+writeClipboardText(words).then((written) => {
+generation === copyGeneration.current && setAccepted(written);
+});
 }, children: "Copy discarded draft" }),
 accepted === !1 ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(CopyRecoveryText, { label: "Discarded draft", describedBy: message, text: words, fieldRef: field }) : null,
-outcome === void 0 || files === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(DraftFileDownloads, { files, label: "Discarded reply files" })
+outcome === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(DraftFileDownloads, { files, label: "Discarded reply files" })
 ] });
 }
 function DraftFileDownloads({ files, label }) {
@@ -120028,7 +120036,7 @@ attempt.words === "" ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { id: 
 /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(
 Button,
 {
-ref: undo.discarded?.slot === attempt.id ? restoredRetry : void 0,
+ref: undo.slot === attempt.id ? restoredRetry : void 0,
 variant: "secondary",
 type: "button",
 availability: writes,
@@ -120299,7 +120307,7 @@ let outcome = restoreStoredValue(key, words);
 return outcome === "restored" && (setAvailable(!0), setReading((open2) => open2 === void 0 ? void 0 : { options: toOptions(collectEntries()), key, entry: readEarlierDraftEntry(scope, key, 0) })), outcome;
 }
 let currentEntry = reading?.entry ?? null, pendingEntry = currentEntry?.pending ?? null, isDiscoverPending = currentEntry?.isDiscover === !0;
-return !available && reading === void 0 && undo.discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)(import_jsx_runtime47.Fragment, { children: [
+return !available && reading === void 0 && undo.slot === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)(import_jsx_runtime47.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { className: "workspace-actions", children: [
 !available && reading === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(Button, { ref: opener, variant: "secondary", "aria-haspopup": "dialog", onClick: openDrafts, children: "Earlier correction drafts" }),
 reading === void 0 ? /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(DiscardedNotice, { undo, undoRef: undoButton }) : null
@@ -120460,22 +120468,24 @@ assignmentUnavailable,
 focusOnOpen,
 saveError,
 onClose,
+discarding,
+onDiscardingChange,
 onDiscard,
 onDiscarded,
 onStored,
 onOpenProjectChannel
 }) {
-let [busy, setBusy] = (0, import_react29.useState)(!1), [error62, setError] = (0, import_react29.useState)(), close = (0, import_react29.useRef)(null), assignmentNotice = (0, import_react29.useId)();
+let [error62, setError] = (0, import_react29.useState)(), close = (0, import_react29.useRef)(null), assignmentNotice = (0, import_react29.useId)();
 (0, import_react29.useLayoutEffect)(() => {
 focusOnOpen.current && document.activeElement === document.body && close.current?.focus({ preventScroll: !0 }), focusOnOpen.current = !1;
 }, [focusOnOpen]);
 async function discardDraft() {
-setBusy(!0), setError(void 0);
+onDiscardingChange(!0), setError(void 0);
 try {
 let files = await Promise.all(draft.files.map(async (file2) => new File([await file2.arrayBuffer()], file2.name, {
 type: file2.type,
 lastModified: file2.lastModified
-})));
+}))), discarded = { ...draft, files };
 if (!await onDiscard()) {
 setError("Another tab changed this reply. Copy any words or download files you want to keep, then reload this page to open the newer draft.");
 return;
@@ -120483,18 +120493,18 @@ return;
 return onDiscarded(), {
 slot: storageKey,
 name: "Saved reply",
-words: draft.words,
+words: discarded.words,
 files,
 control: restoreControl,
 restore: async () => {
-let result = await writeVerificationReplyDraft(storageKey, void 0, { ...draft, files });
+let result = await writeVerificationReplyDraft(storageKey, void 0, discarded);
 return result.current !== void 0 && onStored(result.current), result.written ? "restored" : "newer";
 }
 };
 } catch {
 setError("This browser couldn\u2019t discard the saved reply.");
 } finally {
-setBusy(!1);
+onDiscardingChange(!1);
 }
 }
 return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "verification-reply", children: [
@@ -120504,7 +120514,7 @@ Button,
 ref: close,
 type: "button",
 variant: "ghost",
-disabled: busy,
+disabled: discarding,
 "aria-expanded": !0,
 onClick: onClose,
 "aria-describedby": assignmentUnavailable ? assignmentNotice : void 0,
@@ -133075,7 +133085,7 @@ pending.map((attempt) => /* @__PURE__ */ (0, import_jsx_runtime70.jsxs)("div", {
 onRetryProposalRefresh === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime70.jsx)(
 WorkspaceWriteButton,
 {
-ref: undo.discarded?.slot === attempt.id ? restoredRetry : void 0,
+ref: undo.slot === attempt.id ? restoredRetry : void 0,
 variant: "secondary",
 availability,
 busy: requesting,
@@ -142288,7 +142298,7 @@ section2
 var import_react64 = __toESM(require_react(), 1);
 var import_jsx_runtime90 = __toESM(require_jsx_runtime(), 1);
 function VerificationFailureReply({ actions, runID, check: check2, checkLabel, checkLine, builder, nameBuilder, open: open2, onOpen, onClose }) {
-let key = verificationReplyDraftKey(actions.draftScope, runID, check2), undo = useDiscardUndo(key), [loaded, setLoaded] = (0, import_react64.useState)(!1), [draft, setDraft] = (0, import_react64.useState)(), [error62, setError] = (0, import_react64.useState)(), [sending, setSending] = (0, import_react64.useState)(!1), [discarding, setDiscarding] = (0, import_react64.useState)(!1), [posted, setPosted] = (0, import_react64.useState)(), saved = (0, import_react64.useRef)(void 0), nextEdit = (0, import_react64.useRef)(void 0), saving = (0, import_react64.useRef)(void 0), sendingNow = (0, import_react64.useRef)(!1), field = (0, import_react64.useRef)(null), picker = (0, import_react64.useRef)(null), replyTrigger = (0, import_react64.useRef)(null), focusRecoveryOnOpen = (0, import_react64.useRef)(!1), receipt = (0, import_react64.useRef)(null), focusAfterSend = (0, import_react64.useRef)(!1), trackComposerFocus = (0, import_react64.useCallback)((form) => {
+let key = verificationReplyDraftKey(actions.draftScope, runID, check2), undo = useDiscardUndo(key), [loaded, setLoaded] = (0, import_react64.useState)(!1), [draft, setDraft] = (0, import_react64.useState)(), [error62, setError] = (0, import_react64.useState)(), [sending, setSending] = (0, import_react64.useState)(!1), [discarding, setDiscarding] = (0, import_react64.useState)(!1), [posted, setPosted] = (0, import_react64.useState)(), saved = (0, import_react64.useRef)(void 0), nextEdit = (0, import_react64.useRef)(void 0), saving = (0, import_react64.useRef)(void 0), sendingNow = (0, import_react64.useRef)(!1), field = (0, import_react64.useRef)(null), picker = (0, import_react64.useRef)(null), replyTrigger = (0, import_react64.useRef)(null), restoreControl = (0, import_react64.useCallback)(() => replyTrigger.current, []), focusRecoveryOnOpen = (0, import_react64.useRef)(!1), receipt = (0, import_react64.useRef)(null), focusAfterSend = (0, import_react64.useRef)(!1), trackComposerFocus = (0, import_react64.useCallback)((form) => {
 if (form !== null)
 return () => {
 focusRecoveryOnOpen.current = form.contains(document.activeElement);
@@ -142336,12 +142346,7 @@ let line = checkLine();
 onClose(), returnFocus && window.requestAnimationFrame(() => (replyTrigger.current ?? line)?.focus({ preventScroll: !0 }));
 }
 async function discardDraft() {
-setDiscarding(!0);
-try {
 return await saving.current, await discardVerificationReplyDraft(key, saved.current?.revision);
-} finally {
-setDiscarding(!1);
-}
 }
 let reply = draft ?? (builder === void 0 ? void 0 : {
 builder,
@@ -142395,7 +142400,7 @@ posted.recipientLabel,
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(LinkButton, { variant: "text", onClick: (event) => actions.viewChannel(posted.message.id, event.currentTarget), children: "View in Project channel" }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime90.jsx)("p", { role: "alert", className: "workspace-error", children: error62 })
 ] });
-if (!open2 || reply === void 0) {
+if (!open2 || undo.restoring || reply === void 0) {
 let label = recover ? "Open saved reply" : draft === void 0 ? "Reply" : "Open reply draft";
 return /* @__PURE__ */ (0, import_jsx_runtime90.jsxs)(import_jsx_runtime90.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime90.jsx)(
@@ -142404,6 +142409,7 @@ Button,
 ref: replyTrigger,
 type: "button",
 variant: "ghost",
+busy: discarding || undo.restoring,
 "aria-expanded": !1,
 onClick: () => {
 undo.withdraw(), focusRecoveryOnOpen.current = recover, onOpen();
@@ -142424,7 +142430,9 @@ assignmentUnavailable: !assigned,
 focusOnOpen: focusRecoveryOnOpen,
 storageKey: key,
 undo,
-restoreControl: () => replyTrigger.current,
+restoreControl,
+discarding,
+onDiscardingChange: setDiscarding,
 saveError: error62,
 onClose: () => closeReply(!0),
 onDiscard: discardDraft,
@@ -156559,7 +156567,7 @@ return;
 return setDiscardError(void 0), setEditing(!1), setPreviewed(void 0), {
 slot: result.draft.id,
 name: "Arrangement",
-words: result.draft.layout,
+words: "",
 // The restored draft keeps its original base. The toolbar compares
 // it with the latest digest before showing any of its positions.
 restore: result.restore,
@@ -157723,7 +157731,7 @@ var import_react113 = __toESM(require_react(), 1);
 var import_react112 = __toESM(require_react(), 1);
 var import_jsx_runtime145 = __toESM(require_jsx_runtime(), 1);
 function EvidenceReply({ storageKey, available, onAvailabilityChange, checkLine }) {
-let [draft, setDraft] = (0, import_react112.useState)(), [busy, setBusy] = (0, import_react112.useState)(!1), [error62, setError] = (0, import_react112.useState)(), trigger = (0, import_react112.useRef)(null), focusOnOpen = (0, import_react112.useRef)(!1), undo = useDiscardUndo(storageKey);
+let [draft, setDraft] = (0, import_react112.useState)(), [busy, setBusy] = (0, import_react112.useState)(!1), [error62, setError] = (0, import_react112.useState)(), trigger = (0, import_react112.useRef)(null), restoreControl = (0, import_react112.useCallback)(() => trigger.current, []), focusOnOpen = (0, import_react112.useRef)(!1), undo = useDiscardUndo(storageKey);
 async function openDraft() {
 let focused = document.activeElement === trigger.current;
 setBusy(!0), setError(void 0), undo.withdraw();
@@ -157744,7 +157752,9 @@ assignmentUnavailable: !1,
 focusOnOpen,
 storageKey,
 undo,
-restoreControl: () => trigger.current,
+restoreControl,
+discarding: busy,
+onDiscardingChange: setBusy,
 onClose: () => {
 setDraft(void 0), window.requestAnimationFrame(() => trigger.current?.focus({ preventScroll: !0 }));
 },
@@ -157754,8 +157764,20 @@ setDraft(void 0), onAvailabilityChange(!1);
 },
 onStored: () => onAvailabilityChange(!0)
 }
-) : !available && undo.discarded === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime145.jsxs)("div", { className: "verification-reply", children: [
-available ? /* @__PURE__ */ (0, import_jsx_runtime145.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime145.jsx)(Button, { ref: trigger, type: "button", variant: "ghost", disabled: busy, "aria-expanded": !1, onClick: () => void openDraft(), children: "Open saved reply" }) }) : null,
+) : !available && undo.slot === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime145.jsxs)("div", { className: "verification-reply", children: [
+available ? /* @__PURE__ */ (0, import_jsx_runtime145.jsx)("div", { className: "workspace-actions", children: /* @__PURE__ */ (0, import_jsx_runtime145.jsx)(
+Button,
+{
+ref: trigger,
+type: "button",
+variant: "ghost",
+disabled: busy,
+busy: undo.restoring,
+"aria-expanded": !1,
+onClick: () => void openDraft(),
+children: "Open saved reply"
+}
+) }) : null,
 /* @__PURE__ */ (0, import_jsx_runtime145.jsx)(DiscardedNotice, { undo }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime145.jsx)("p", { role: "alert", className: "workspace-error", children: error62 })
 ] });
@@ -160178,7 +160200,7 @@ return;
 return discardedAnswer(storage, source.key, value, () => restoredAnswerControl(update?.update_id, choice.key, value.words));
 }
 function editAnswer(key, storage) {
-undo.discarded?.slot === storage && undo.withdraw(), onChange(key);
+undo.slot === storage && undo.withdraw(), onChange(key);
 }
 return /* @__PURE__ */ (0, import_jsx_runtime152.jsxs)(
 "section",
@@ -160234,7 +160256,7 @@ onClick: () => editAnswer(choice.key, storage),
 children: choosingAgain ? "Choose again" : "Change"
 }
 ) : null,
-undo.discarded?.slot === storage ? /* @__PURE__ */ (0, import_jsx_runtime152.jsx)("div", { className: "answer-receipt-undo", children: /* @__PURE__ */ (0, import_jsx_runtime152.jsx)(DiscardedNotice, { undo, undoRef: undoButton }) }) : null,
+undo.slot === storage ? /* @__PURE__ */ (0, import_jsx_runtime152.jsx)("div", { className: "answer-receipt-undo", children: /* @__PURE__ */ (0, import_jsx_runtime152.jsx)(DiscardedNotice, { undo, undoRef: undoButton }) }) : null,
 editor?.key === choice.key ? /* @__PURE__ */ (0, import_jsx_runtime152.jsx)("div", { className: "answer-receipt-editor", ref: editorRef, tabIndex: -1, "aria-labelledby": label, children: editor.render(label, undo) }) : null
 ] }, choice.key);
 }) }),
@@ -160773,7 +160795,7 @@ queueAnswerFocus("row", submittedFrom), setAnswerEdit((current) => keptNewerDraf
 }
 function draftChoice(key, shown2, nextDraft, updateID, earlier2) {
 let storage = answerStorage(key, updateID);
-undo.discarded?.slot === storage && undo.withdraw();
+undo.slot === storage && undo.withdraw();
 let question = questions.find((item) => item.key === key)?.text ?? shown2.question, saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown2), nextDraft, question, earlier2);
 return setInlineDrafts((previous2) => ({ ...previous2, [storage]: saved })), saved;
 }
@@ -160941,7 +160963,7 @@ return replyNoticeFor(key, shown2, shown2.attempt);
 },
 onDraft: (nextDraft) => {
 let earlier2 = carriedDraft ?? exactDraft.earlier;
-editingAnswer !== void 0 ? draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (undo.discarded?.slot === answerStorage(activeQuestionKey) && undo.withdraw(), forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier2);
+editingAnswer !== void 0 ? draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: void 0, previous }, editingUpdate, earlier2) : decisionKey === activeQuestionKey && activeQuestion !== void 0 ? (undo.slot === answerStorage(activeQuestionKey) && undo.withdraw(), forgetDraft(answerStorage(activeQuestionKey), activeDraft), onDraft(nextDraft, activeQuestion.text, earlier2)) : draftChoice(activeQuestionKey, exactDraft, nextDraft, editingUpdate, earlier2);
 },
 onAnswer: (question, answer) => void sendAnswer(question, answer),
 onNavigate,

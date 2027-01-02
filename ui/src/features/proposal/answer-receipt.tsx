@@ -501,7 +501,7 @@ export function AnswerReceipt({
 
   // editAnswer opens the row's editor. New input there ends Undo for that row.
   function editAnswer(key: string, storage: string) {
-    if (undo.discarded?.slot === storage) undo.withdraw();
+    if (undo.slot === storage) undo.withdraw();
     onChange(key);
   }
 
@@ -555,7 +555,7 @@ export function AnswerReceipt({
                     : choice.question === undefined ? "Change answer" : "Change answer to " + choice.question}
                   onClick={() => editAnswer(choice.key, storage)}>{choosingAgain ? "Choose again" : "Change"}</Button>
               ) : null}
-              {undo.discarded?.slot === storage
+              {undo.slot === storage
                 ? <div className="answer-receipt-undo"><DiscardedNotice undo={undo} undoRef={undoButton} /></div> : null}
               {editor?.key === choice.key ? <div className="answer-receipt-editor" ref={editorRef} tabIndex={-1} aria-labelledby={label}>
                 {editor.render(label, undo)}

@@ -627,7 +627,7 @@ export function RowRequest({
                     <blockquote id={wordsID} className="row-request-pending-quote">{attempt.words}</blockquote>
                   )}
                   <div className="row-request-actions">
-                    <Button ref={undo.discarded?.slot === attempt.id ? restoredRetry : undefined}
+                    <Button ref={undo.slot === attempt.id ? restoredRetry : undefined}
                       variant="secondary" type="button" availability={writes} busy={saving}
                       aria-describedby={`${wordsID} ${listHelpID}`} onClick={() => { undo.withdraw(); onRetryAttempt?.(attempt); }}>
                       {isCorrection ? "Retry saving" : "Retry sending"}

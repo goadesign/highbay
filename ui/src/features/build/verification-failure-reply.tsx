@@ -52,6 +52,7 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const replyTrigger = useRef<HTMLButtonElement>(null);
+  const restoreControl = useCallback(() => replyTrigger.current, []);
   const focusRecoveryOnOpen = useRef(false);
   const receipt = useRef<HTMLDivElement>(null);
   const focusAfterSend = useRef(false);
@@ -133,13 +134,8 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   // Check the saved revision after any in-flight local write. Never delete
   // another tab's reply or clear this tab's words on a refusal.
   async function discardDraft() {
-    setDiscarding(true);
-    try {
-      await saving.current;
-      return await discardVerificationReplyDraft(key, saved.current?.revision);
-    } finally {
-      setDiscarding(false);
-    }
+    await saving.current;
+    return await discardVerificationReplyDraft(key, saved.current?.revision);
   }
 
   // An empty composer follows the current Builder. The first edit carrying
@@ -220,11 +216,11 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
     </div>
   );
-  if (!open || reply === undefined) {
+  if (!open || undo.restoring || reply === undefined) {
     const label = recover ? "Open saved reply" : draft === undefined ? "Reply" : "Open reply draft";
     return (
       <>
-        <Button ref={replyTrigger} type="button" variant="ghost" aria-expanded={false}
+        <Button ref={replyTrigger} type="button" variant="ghost" busy={discarding || undo.restoring} aria-expanded={false}
           onClick={() => {
             undo.withdraw();
             focusRecoveryOnOpen.current = recover;
@@ -238,7 +234,8 @@ export function VerificationFailureReply({ actions, runID, check, checkLabel, ch
   }
   if (recover) {
     return <SavedVerificationReply draft={draft} assignmentUnavailable={!assigned} focusOnOpen={focusRecoveryOnOpen}
-      storageKey={key} undo={undo} restoreControl={() => replyTrigger.current}
+      storageKey={key} undo={undo} restoreControl={restoreControl}
+      discarding={discarding} onDiscardingChange={setDiscarding}
       saveError={error} onClose={() => closeReply(true)} onDiscard={discardDraft}
       onDiscarded={() => {
         saved.current = undefined;

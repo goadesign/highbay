@@ -464,7 +464,7 @@ export function ProposalRecoveryNotice({
               {pending.map((attempt) => (
                 <div key={attempt.id} className="row-request-actions">
                   {onRetryProposalRefresh === undefined ? null : (
-                    <WorkspaceWriteButton ref={undo.discarded?.slot === attempt.id ? restoredRetry : undefined}
+                    <WorkspaceWriteButton ref={undo.slot === attempt.id ? restoredRetry : undefined}
                       variant="secondary" availability={availability} busy={requesting}
                       onClick={() => { undo.withdraw(); onRetryProposalRefresh(attempt); }}>
                       Retry sending

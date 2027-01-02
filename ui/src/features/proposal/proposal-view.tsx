@@ -403,7 +403,7 @@ export function ProposalView({
     key: string, shown: StoredProposalAnswer, nextDraft: ProposalAnswerEdit, updateID?: string, earlier?: SubmittedAnswerDraft,
   ): StoredProposalAnswer {
     const storage = answerStorage(key, updateID);
-    if (undo.discarded?.slot === storage) undo.withdraw();
+    if (undo.slot === storage) undo.withdraw();
     const question = questions.find((item) => item.key === key)?.text ?? shown.question;
     const saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown), nextDraft, question, earlier);
     setInlineDrafts((previous) => ({ ...previous, [storage]: saved }));
@@ -609,7 +609,7 @@ export function ProposalView({
         if (editingAnswer !== undefined) {
           draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: undefined, previous }, editingUpdate, earlier);
         } else if (decisionKey === activeQuestionKey && activeQuestion !== undefined) {
-          if (undo.discarded?.slot === answerStorage(activeQuestionKey)) undo.withdraw();
+          if (undo.slot === answerStorage(activeQuestionKey)) undo.withdraw();
           forgetDraft(answerStorage(activeQuestionKey), activeDraft);
           onDraft(nextDraft, activeQuestion.text, earlier);
         } else {

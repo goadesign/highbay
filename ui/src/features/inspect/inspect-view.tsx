@@ -480,7 +480,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
                   setEditing(false);
                   setPreviewed(undefined);
                   return {
-                    slot: result.draft.id, name: "Arrangement", words: result.draft.layout,
+                    slot: result.draft.id, name: "Arrangement", words: "",
                     // The restored draft keeps its original base. The toolbar compares
                     // it with the latest digest before showing any of its positions.
                     restore: result.restore,

@@ -19984,6 +19984,60 @@ test("earlier correction recovery reads drafts on demand and shows one at a time
   }
 });
 
+test("a discarded notice focuses what can be recovered and releases the draft after Undo", async () => {
+  const { JSDOM } = requirePageTestDependency("jsdom");
+  const React = requirePageTestDependency("react");
+  const { window } = new JSDOM("<!doctype html><main></main>", { pretendToBeVisual: true });
+  const { document } = window;
+  const runtime = { window, document, HTMLElement: window.HTMLElement, Promise, IS_REACT_ACT_ENVIRONMENT: true };
+  const previous = Object.fromEntries(Object.keys(runtime).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, runtime);
+  const { DiscardedNotice, useDiscardUndo } = bundleChannelModule("src/ui/discarded-draft.tsx", new Map(), runtime);
+  const host = document.querySelector("main");
+  const root = createRoot(host);
+  let undo;
+  function Check() {
+    undo = useDiscardUndo("failed check");
+    return React.createElement(React.Fragment, null,
+      React.createElement("button", { id: "reply" }, "Open saved reply"),
+      React.createElement(DiscardedNotice, { undo }));
+  }
+  try {
+    await React.act(() => root.render(React.createElement(Check)));
+    const files = [new window.File(["original bytes"], "check.txt")];
+    const control = () => host.querySelector("#reply");
+    const draft = { slot: "check", name: "Saved reply", control };
+    const draftConflict = "Another tab saved a newer draft, so your discarded copy wasn’t restored.";
+    for (const [words, attachments, message, focus] of [
+      ["Original words", files, draftConflict + " You can still copy its words or download its files below.", "Copy discarded draft"],
+      ["", files, draftConflict + " You can still download its files below.", "Download check.txt"],
+      ["Original words", [], draftConflict, "Copy discarded draft"],
+      ["", [], "Another tab saved a newer copy, so your discarded copy wasn’t restored.", undefined],
+    ]) {
+      await React.act(() => undo.offer({ ...draft, words, files: attachments, restore: () => "newer" }));
+      await React.act(() => document.activeElement.click());
+      const status = host.querySelector('[role="status"]');
+      assert.equal(status.textContent, message);
+      if (focus === undefined) assert.ok(document.activeElement === status, "focus falls back to the message");
+      else assert.equal(document.activeElement.textContent, focus);
+    }
+    let finish;
+    await React.act(() => undo.offer({ ...draft, words: "Saved words", files,
+      restore: () => new Promise((resolve) => { finish = resolve; }) }));
+    await React.act(() => document.activeElement.click());
+    assert.equal(undo.restoring, true);
+    assert.equal(undo.discarded.files, files);
+    await React.act(() => finish("restored"));
+    assert.equal(undo.discarded, undefined, "the restored announcement retains no discarded attachment or restore function");
+    assert.equal(host.querySelector('[role="status"]').textContent, "Saved reply restored.");
+    assert.ok(document.activeElement === control());
+  } finally {
+    await React.act(() => root.unmount());
+    window.close();
+    Object.assign(globalThis, previous);
+  }
+});
+
 test("RowRequest shows live storage conflict notice and DesignNoteCloseGuard protects unsaved words", async () => {
   const localRequire = createRequire(path.join(dirname, "package.json"));
   const { JSDOM } = localRequire("jsdom");
@@ -38480,6 +38534,12 @@ test("current design diagram layout drafts stay commit-scoped, atomic, and confl
     assert.equal(requests.length, reqsBeforeDiscard, "discarding writes nothing");
     assert.equal(drawn(commitA).draft, null);
     assert.ok(document.activeElement === buttonNamed("Undo"));
+    storageBlocked = true;
+    await act(async () => buttonNamed("Undo").click());
+    assert.match(rootElement.querySelector(".discarded-notice").textContent, /This browser couldn’t restore your arrangement\./);
+    assert.equal(buttonNamed("Copy discarded draft"), undefined);
+    assert.ok(document.activeElement === buttonNamed("Undo"));
+    storageBlocked = false;
     const updatedLayout = JSON.stringify({ services: { intake: { x: 990, y: 991 } } });
     currentSnapshot = { ...currentSnapshot, layout_digest: fileD3,
       view_layout_digests: { services: "7".repeat(64) }, layout_json: updatedLayout };

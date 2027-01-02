@@ -1,5 +1,5 @@
 // Evidence opens a saved failed-check reply from browser storage on request.
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   discardVerificationReplyDraft, readVerificationReplyDraft, type VerificationReplyDraft,
 } from "../../domain/verification-reply-drafts";
@@ -16,6 +16,7 @@ export function EvidenceReply({ storageKey, available, onAvailabilityChange, che
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
+  const restoreControl = useCallback(() => trigger.current, []);
   const focusOnOpen = useRef(false);
   const undo = useDiscardUndo(storageKey);
 
@@ -44,7 +45,8 @@ export function EvidenceReply({ storageKey, available, onAvailabilityChange, che
 
   if (draft !== undefined) {
     return <SavedVerificationReply draft={draft} assignmentUnavailable={false} focusOnOpen={focusOnOpen}
-      storageKey={storageKey} undo={undo} restoreControl={() => trigger.current}
+      storageKey={storageKey} undo={undo} restoreControl={restoreControl}
+      discarding={busy} onDiscardingChange={setBusy}
       onClose={() => {
         setDraft(undefined);
         window.requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
@@ -54,11 +56,12 @@ export function EvidenceReply({ storageKey, available, onAvailabilityChange, che
       onStored={() => onAvailabilityChange(true)} />;
   }
 
-  if (!available && undo.discarded === undefined) return null;
+  if (!available && undo.slot === undefined) return null;
   return (
     <div className="verification-reply">
       {available ? <div className="workspace-actions">
-        <Button ref={trigger} type="button" variant="ghost" disabled={busy} aria-expanded={false} onClick={() => void openDraft()}>
+        <Button ref={trigger} type="button" variant="ghost" disabled={busy} busy={undo.restoring}
+          aria-expanded={false} onClick={() => void openDraft()}>
           Open saved reply
         </Button>
       </div> : null}
