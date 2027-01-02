@@ -889,8 +889,8 @@ designDoc.click();
 await until(() => reader.$('main[data-view="inspect"][data-section="document"]'), "the design document did not open");
 await control(origin, "act", { key: "remove-question" });
 reader.win.history.back();
-await until(() => reviewAction(reader), "Back did not offer the new proposal");
-expect(reader.win.location.search === overviewSearch, "Back moved the unsent answer off its original address");
+await until(() => reader.win.location.search === overviewSearch && reviewAction(reader) && reader.$("main .unsent-answer-words"),
+  "Back did not restore the unsent answer's address and offer the new proposal");
 expect(reader.text("main .unsent-answer-words") === words && !reader.$("main textarea"),
   "Back did not keep the original unsent answer as a quotation");
 expect(reader.text("main h1") === input.question, "Back lost the original question shown with the unsent answer");

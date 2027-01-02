@@ -365,6 +365,7 @@ type (
 		CLSTotal         float64                 `json:"cls_total"`
 		LayoutShiftCount int                     `json:"layout_shift_count"`
 		Anchors          map[string]uxAnchorRect `json:"anchors"`
+		NeedsYouCount    string                  `json:"needs_you_count"`
 		ChecklistCount   int                     `json:"checklist_count"`
 		ShiftSources     []string                `json:"shift_sources"`
 		BuildStageRows   []uxBuildStageRow       `json:"build_stage_rows"`
@@ -689,21 +690,16 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
 				require.Len(t, sc.DesignTabs, 8, "the merge journey reopens the result, its evidence, and Models")
 				uxMilestone(t, sc, "merged-new-brief")
-				ended := uxMilestone(t, sc, "builder-ended")
-				_, hasNeedsYouEnded := ended.Metrics.Anchors["needs_you"]
-				assert.False(t, hasNeedsYouEnded, "Needs you must stay hidden while the Loans Builder has no active assignment")
-				testsAccepted := uxMilestone(t, sc, "tests-accepted")
-				_, hasNeedsYouTests := testsAccepted.Metrics.Anchors["needs_you"]
-				assert.False(t, hasNeedsYouTests, "Needs you must stay hidden before verification reopens the Loans slice")
+				for _, name := range []string{"builder-ended", "tests-accepted"} {
+					step := uxMilestone(t, sc, name)
+					assert.Equal(t, "1", step.Metrics.NeedsYouCount,
+						"%s shows only the attached Loans Builder's live prompt before repair", name)
+				}
 				failed := uxMilestone(t, sc, "verification-failed")
-				needsYouFailed, hasNeedsYouFailed := failed.Metrics.Anchors["needs_you"]
-				assert.True(t, hasNeedsYouFailed, "Needs you must appear once failed verification reopens the blocked Loans Builder")
-				assert.Contains(t, needsYouFailed.Text, "1", "Needs you must show count 1 when the Loans Builder blocks repair")
+				assert.Equal(t, "1", failed.Metrics.NeedsYouCount, "Needs you counts the one prompt when Loans blocks repair")
 				restarted := uxMilestone(t, sc, "repair-awaiting-worker")
 				assert.Empty(t, restarted.Metrics.RecoveryButton, "the managed Builder resumes without a click")
-				needsYouRepair, hasNeedsYouRepair := restarted.Metrics.Anchors["needs_you"]
-				assert.True(t, hasNeedsYouRepair, "Needs you must remain visible while the Loans Builder stays blocked during repair")
-				assert.Contains(t, needsYouRepair.Text, "1", "Needs you must show count 1 while the Loans Builder stays blocked")
+				assert.Equal(t, "1", restarted.Metrics.NeedsYouCount, "Needs you counts the one prompt during repair")
 				assigned := uxMilestone(t, sc, "repair-assignment-read")
 				_, hasNeedsYouAssigned := assigned.Metrics.Anchors["needs_you"]
 				assert.False(t, hasNeedsYouAssigned, "Needs you must disappear once the Loans Builder continues")
