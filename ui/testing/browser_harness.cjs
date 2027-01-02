@@ -796,7 +796,9 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       const spacer = document.createElement("div");
       spacer.id = "detail-geometry-spacer";
       spacer.style.height = "900px";
-      document.getElementById("highbay-workspace-view").appendChild(spacer);
+      const workspace = document.getElementById("highbay-workspace-view");
+      // Extend the scrollable page before its sticky footer, as stage content does.
+      workspace.insertBefore(spacer, workspace.querySelector(":scope > .workspace-team-bar"));
       return true;
     })()`);
     const geometryOpener = `Array.from(document.querySelectorAll("main button")).find((el) => ["answer", "Design decisions"].some((label) => el.textContent.includes(label)))`;
