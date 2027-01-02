@@ -1,7 +1,7 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  agentActivityRestartAction, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
+  agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
 import { checkObservation, observedCheckOperationIDs, slotCheckOperation, type CheckContactState } from "./domain/check-progress";
@@ -9,8 +9,8 @@ import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } 
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { agentStartResolved, matchesStart, unconfirmedLaunchMessage } from "./domain/launch-choices";
 import {
-  canStartRoleSession, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
-  isConfigurableAgentRole, needsYouLabel, terminalActivityNotice,
+  canStartRoleSession, describeRoleAttention, describeRoleChip, describeRoleError, firstTurnWithoutTools, formatSenderName,
+  isConfigurableAgentRole, terminalActivityNotice,
 } from "./domain/roles";
 import { isRunningOriginalTestProof } from "./domain/test-repair";
 import type {
@@ -723,7 +723,8 @@ function describeAgent(
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
   const roleKind = role.role;
-  const launch = agents.unconfirmedLaunch(roleKind, role.service_key);
+  const unconfirmed = agents.unconfirmedLaunch(roleKind, role.service_key);
+  const launch = unconfirmed?.kind === role.launch_action.type ? unconfirmed : undefined;
   const terminal = role.has_terminal ? terminalAction(props, role, "Open terminal") : undefined;
   const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
     id: "recovery", label: "Start", disabled: disabled || requiresReload || agents.state.pendingModelAction !== null,
@@ -738,15 +739,18 @@ function describeAgent(
   const restartError = restartFailure?.handle !== role.handle ? undefined
     : restartFailure.source === "workspace" ? restartFailure.message
     : showStart ? `Couldn't restart ${name}. ${restartFailure.message}` : undefined;
-  const firstTurnRecovery = state.type === "current" && state.value.status === "first_turn_without_tools";
-  const restartLabel = launch?.kind === "restart" && role.availability !== "connected"
-    ? "Restart" : agentActivityRestartAction(role, state, name);
+  const firstTurnRecovery = role.agent_state.type === "recovery" && role.agent_state.value.reason === "first_turn_without_tools";
+  const restartLabel = launch?.kind === "restart"
+    ? "Restart" : agentActivityRestartLabel(role, name);
   const restart = restartLabel !== undefined ? {
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : restartLabel,
     disabled: disabled || requiresReload || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
-  const detail = state.type === "stopped"
-    ? state.value.reason === "before_open" && role.state === "ended"
+  const attachedPrompt = role.agent_state.type === "needs_terminal_input" && role.agent_state.value.terminal === "attached";
+  const lastObserved = role.agent_state.type === "status_unavailable" ? role.agent_state.value.last_report : undefined;
+  const detail = lastObserved !== undefined ? agentReportHeading(lastObserved, subject, false, props.changes, serviceTitles)
+    : attachedPrompt ? "Respond in your own terminal" : state.type === "stopped"
+    ? state.value.reason === "before_open"
       ? "Stopped before opening your request"
       : describeRoleChip(role, roleKind, props.changes).statusLabel
     : state.type === "idle" ? "Finished"
@@ -757,16 +761,19 @@ function describeAgent(
     reading: "Reading your request",
     working: state.value.headline ?? "Working",
     between_steps: "Between steps",
-    auth: "Waiting for sign-in",
-    permission: "Waiting for your permission",
-    question: "Waiting for you in terminal",
+    auth: describeRoleAttention("auth"),
+    permission: describeRoleAttention("permission"),
+    question: describeRoleAttention("question"),
     error: describeRoleError(role.availability),
     first_turn_without_tools: firstTurnWithoutTools(name),
-    input: needsYouLabel,
+    input: describeRoleAttention("unknown"),
+    status_unavailable: "Status unavailable",
+    paused: "Paused",
+    queued: "Queued",
   }[state.value.status];
-  const tone = agentActivityTone(state);
-  const action = tone === "you" ? terminal : undefined;
-  const recovery = restart ?? (state.type === "stopped" ? start : undefined);
+  const tone = agentActivityTone(role, state);
+  const action = tone === "you" && role.agent_state.type === "needs_terminal_input" ? terminal : undefined;
+  const recovery = restart ?? (role.agent_state.type === "recovery" ? start : undefined);
   const shelfAction = firstTurnRecovery && recovery !== undefined && agents.state.restartingHandle !== role.handle
     ? { ...recovery, compact: { verb: "Restart", subject: name } }
     : recovery ?? action;
@@ -813,19 +820,15 @@ function describeAgent(
     working: tone === "working",
     error: startError ?? restartError,
     notice: launch === undefined || agents.state.modelsOpen ? undefined : unconfirmedLaunchMessage(launch, name),
-    actions: [recovery, tone === "you" ? terminal : undefined, compose, tone !== "you" ? terminal : undefined]
+    actions: [recovery, action, compose, action === undefined ? terminal : undefined]
       .filter((item) => item !== undefined),
-    primaryAction: recovery?.id ?? (tone === "you" ? terminal?.id : undefined),
+    primaryAction: recovery?.id ?? action?.id,
     composer: draft === undefined ? undefined : <ActivityMessageComposer name={name} agents={agents} draftKey={role.handle}
       showParentLink draft={draft} disabled={disabled || workspace.team.chorus_status === "unavailable"}
       maxLength={3500 - (isConfigurableAgentRole(role.role) ? 0 : role.handle.length + 2)}
       send={() => agents.sendAgentMessage(role)} />,
   };
-  // The bar's Needs you lists an agent waiting for the person's input or a
-  // restart after its first turn, and a row's own action (Start, Restart,
-  // Open terminal) beside its status dot says what the person can do. The box
-  // then names only the agent; its announcement keeps the status.
-  const inNeedsYou = firstTurnRecovery || state.type === "current" && state.value.status === "input";
+  const inNeedsYou = role.agent_state.type === "needs_terminal_input" || role.agent_state.type === "recovery";
   return {
     row: {
       title: name,
@@ -834,9 +837,6 @@ function describeAgent(
       announcement: tone === "working" ? `${name} has work in progress`
         : inNeedsYou || detail === "" ? `${name}.` : `${name}. ${detail}`,
     },
-    // A settled entry is the server's idle state (not working, surviving
-    // only on derived completed rows); marking it keeps its later
-    // completion path from being mistaken for lost live work.
     role: { ...roleView, settled: state.type === "idle" && roleView.error == null && roleView.notice === undefined },
   };
 }

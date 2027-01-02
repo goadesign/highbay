@@ -735,6 +735,9 @@ type ProjectTeamRoleResponseBody struct {
 
 // RoleStatusResponseBody is used to define fields on response body types.
 type RoleStatusResponseBody struct {
+	// Current state of this agent, derived from its observed session and saved
+	// work.
+	State string `form:"state" json:"state" xml:"state"`
 	// Registered role.
 	Role string `form:"role" json:"role" xml:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -749,17 +752,10 @@ type RoleStatusResponseBody struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged bool `form:"terminal_managed" json:"terminal_managed" xml:"terminal_managed"`
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State string `form:"state" json:"state" xml:"state"`
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention string `form:"attention" json:"attention" xml:"attention"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -785,10 +781,9 @@ type RoleStatusResponseBody struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported

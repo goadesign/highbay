@@ -735,6 +735,9 @@ type ProjectTeamRoleResponseBody struct {
 
 // RoleStatusResponseBody is used to define fields on response body types.
 type RoleStatusResponseBody struct {
+	// Current state of this agent, derived from its observed session and saved
+	// work.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Registered role.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -749,17 +752,10 @@ type RoleStatusResponseBody struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged *bool `form:"terminal_managed,omitempty" json:"terminal_managed,omitempty" xml:"terminal_managed,omitempty"`
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -785,10 +781,9 @@ type RoleStatusResponseBody struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -2693,6 +2688,9 @@ func validateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody, path
 
 // ValidateRoleStatusResponseBody runs the validations defined on RoleStatus
 func ValidateRoleStatusResponseBody(body *RoleStatusResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if body.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
 	}
@@ -2705,14 +2703,13 @@ func ValidateRoleStatusResponseBody(body *RoleStatusResponseBody) (err error) {
 	if body.TerminalManaged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", "body"))
 	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
-	}
-	if body.Attention == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
-	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.State != nil {
+		if utf8.RuneCountInString(*body.State) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.state", *body.State, utf8.RuneCountInString(*body.State), 1, true))
+		}
 	}
 	if body.Role != nil {
 		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
@@ -2724,18 +2721,8 @@ func ValidateRoleStatusResponseBody(body *RoleStatusResponseBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
-	if body.State != nil {
-		if !(*body.State == "not_started" || *body.State == "ended" || *body.State == "starting" || *body.State == "needs_you" || *body.State == "working" || *body.State == "waiting" || *body.State == "error" || *body.State == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-		}
-	}
 	if body.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *body.StateSince, goa.FormatDateTime))
-	}
-	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
-		}
 	}
 	if body.Assignment != nil {
 		if !(*body.Assignment == "unread" || *body.Assignment == "nothing_owed" || *body.Assignment == "no_work" || *body.Assignment == "unknown") {
@@ -2792,6 +2779,9 @@ func ValidateRoleStatusResponseBody(body *RoleStatusResponseBody) (err error) {
 // validateRoleStatusResponseBody checks RoleStatus and reports errors using
 // the path supplied by its caller
 func validateRoleStatusResponseBody(body *RoleStatusResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
 	if body.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", path))
 	}
@@ -2804,14 +2794,13 @@ func validateRoleStatusResponseBody(body *RoleStatusResponseBody, path string) (
 	if body.TerminalManaged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", path))
 	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
-	}
-	if body.Attention == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("attention", path))
-	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	if body.State != nil {
+		if utf8.RuneCountInString(*body.State) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".state", *body.State, utf8.RuneCountInString(*body.State), 1, true))
+		}
 	}
 	if body.Role != nil {
 		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
@@ -2823,18 +2812,8 @@ func validateRoleStatusResponseBody(body *RoleStatusResponseBody, path string) (
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
-	if body.State != nil {
-		if !(*body.State == "not_started" || *body.State == "ended" || *body.State == "starting" || *body.State == "needs_you" || *body.State == "working" || *body.State == "waiting" || *body.State == "error" || *body.State == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-		}
-	}
 	if body.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".state_since", *body.StateSince, goa.FormatDateTime))
-	}
-	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
-		}
 	}
 	if body.Assignment != nil {
 		if !(*body.Assignment == "unread" || *body.Assignment == "nothing_owed" || *body.Assignment == "no_work" || *body.Assignment == "unknown") {

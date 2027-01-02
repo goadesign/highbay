@@ -287,7 +287,7 @@ export function BriefView({
       adoption.next_action === "checking_service_imports");
   const architectStopped = !hasArchitectProgress && !hasDesign && !adoptionLeads && !staleDelivery &&
     architect?.availability === "stopped" &&
-    (architect.state === "ended" || architect.state === "error" || sent);
+    (architect.agent_state.type === "recovery" || architect.agent_state.type === "idle" && architect.agent_state.value.session === "stopped" || sent);
   const architectNeedsStart = !retryCheckNotice && (brief.architect_read_at !== undefined || recheckPlan) && !hasDesign && !adoptionLeads && sent &&
     architect !== undefined && canStartRoleSession(architect);
   const showManualRetry = brief.actions.notice === "retry" &&
@@ -434,6 +434,8 @@ export function BriefView({
   // A current-commit plan reports its known Architect delivery state rather
   // than "Your request is saved." beside Start. A report outranks a read.
   const planDelivery = delivery?.planning === true && !staleDelivery && delivery.state !== "saved" ? delivery : undefined;
+  const firstTurnRecovery = architect?.agent_state.type === "recovery" &&
+    architect.agent_state.value.reason === "first_turn_without_tools";
   const deliveryStatus = planDelivery !== undefined
     ? direction !== undefined ? "The Architect reported the scope and outcomes."
       : brief.architect_read_at !== undefined ? "The Architect read this request."
@@ -449,7 +451,7 @@ export function BriefView({
           : importReview !== undefined ? "Your request is saved."
           : canStartSaved ? `Saved. Choose ${startSavedLabel} to continue.`
             : adoptionLeads ? "Saved. Waiting for the repository checks."
-              : architectStopped || showManualRetry || architect?.first_turn_without_tools === true
+              : architectStopped || showManualRetry || firstTurnRecovery
                 ? "Saved. The Architect hasn’t opened this request."
                 : "Saved. Waiting to reach the Architect.";
   // A migration waiting for its checks shows its card on this page, and the

@@ -353,6 +353,9 @@ type SetTeamAgentChoiceRequestBody struct {
 // RestartTeamRoleRequestBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP request body.
 type RestartTeamRoleRequestBody struct {
+	// Exact handle the owner selected. A stale handle cannot restart a replacement
+	// agent.
+	AgentHandle *string `form:"agent_handle,omitempty" json:"agent_handle,omitempty" xml:"agent_handle,omitempty"`
 	// Exact managed terminals the owner saw and authorized Highbay to end. Use an
 	// empty list when none were shown.
 	ManagedTerminalIDs []string `form:"managed_terminal_ids,omitempty" json:"managed_terminal_ids,omitempty" xml:"managed_terminal_ids,omitempty"`
@@ -3468,6 +3471,12 @@ type AddToBuildResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -3503,6 +3512,12 @@ type PauseBuildResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -3538,6 +3553,12 @@ type ResumeBuildResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -3573,6 +3594,12 @@ type FinishBuildSetupResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -3608,6 +3635,12 @@ type StartBuildWorkersResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -3643,6 +3676,12 @@ type CheckBuildWorkingCopyResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -3836,6 +3875,12 @@ type RunChecksAgainResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -20008,6 +20053,17 @@ type DraftCorrectionResponseBody struct {
 
 // TeamRoleStateResponseBody is used to define fields on response body types.
 type TeamRoleStateResponseBody struct {
+	// Raw session observation used by Highbay to derive agent_state.
+	State string `form:"state" json:"state" xml:"state"`
+	// Kind of block reported by the terminal, or none when it did not report a
+	// block.
+	Attention string `form:"attention" json:"attention" xml:"attention"`
+	// The agent's current state, derived by Highbay from its work and the observed
+	// session.
+	AgentState AgentStateResponseBody `form:"agent_state" json:"agent_state" xml:"agent_state"`
+	// Action available to the owner for the exact agent and the currently observed
+	// managed terminal set.
+	LaunchAction AgentLaunchActionResponseBody `form:"launch_action" json:"launch_action" xml:"launch_action"`
 	// Observed terminals Highbay started that still hold this role. The page sends
 	// this list back to authorize ending those sessions. Empty when none hold the
 	// role.
@@ -20036,17 +20092,10 @@ type TeamRoleStateResponseBody struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged bool `form:"terminal_managed" json:"terminal_managed" xml:"terminal_managed"`
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State string `form:"state" json:"state" xml:"state"`
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention string `form:"attention" json:"attention" xml:"attention"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -20072,15 +20121,138 @@ type TeamRoleStateResponseBody struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
 	// progress. Empty when no milestone binds to the assignment.
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
+}
+
+// TerminalPromptResponseBody is used to define fields on response body types.
+type TerminalPromptResponseBody struct {
+	// The reported kind of block. Unspecified means the terminal reported a block
+	// without identifying what it asks for.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Managed terminals accept input in the workspace. Attached terminals accept
+	// input in the owner's own terminal window.
+	Terminal string `form:"terminal" json:"terminal" xml:"terminal"`
+	// The program's reported prompt title, for the project owner.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// The program's reported prompt message, for the project owner.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// When Herdr reports the terminal entered the blocked state. Optional while
+	// Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.
+	Since *string `form:"since,omitempty" json:"since,omitempty" xml:"since,omitempty"`
+}
+
+// AgentRecoveryResponseBody is used to define fields on response body types.
+type AgentRecoveryResponseBody struct {
+	// Work needs an agent that did not start, failed to launch, stopped, or missed
+	// Highbay's tools on its first turn.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// AgentStartingResponseBody is used to define fields on response body types.
+type AgentStartingResponseBody struct {
+}
+
+// AgentWorkingResponseBody is used to define fields on response body types.
+type AgentWorkingResponseBody struct {
+}
+
+// QueuedServiceWorkResponseBody is used to define fields on response body
+// types.
+type QueuedServiceWorkResponseBody struct {
+	// Build target the saved service work belongs to.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Service the Builder will work on once it can start.
+	ServiceKey string `form:"service_key" json:"service_key" xml:"service_key"`
+	// The prerequisite holding the service work.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// AgentStatusUnavailableResponseBody is used to define fields on response body
+// types.
+type AgentStatusUnavailableResponseBody struct {
+	// Whether Highbay cannot read the session, the live terminal gave no status,
+	// or competing terminals prevent it from identifying the session.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Last accepted progress report, with its original time and subject, when the
+	// agent has reported before. It is dated evidence of previous work.
+	LastReport *AgentReportResponseBody `form:"last_report,omitempty" json:"last_report,omitempty" xml:"last_report,omitempty"`
+}
+
+// AgentReportResponseBody is used to define fields on response body types.
+type AgentReportResponseBody struct {
+	// Headline the agent reported.
+	Headline string `form:"headline" json:"headline" xml:"headline"`
+	// UTC time when Highbay accepted this report.
+	ReportedAt string `form:"reported_at" json:"reported_at" xml:"reported_at"`
+	// Checklist the agent reported, in its original order.
+	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
+	// The project, saved request, or build assignment to which the report belongs.
+	Subject AgentReportSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+}
+
+// ProgressStepResponseBody is used to define fields on response body types.
+type ProgressStepResponseBody struct {
+	// Short plain-English description of this step.
+	Title string `form:"title" json:"title" xml:"title"`
+	// Current step status.
+	Status string `form:"status" json:"status" xml:"status"`
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// ProjectActivitySubjectResponseBody is used to define fields on response body
+// types.
+type ProjectActivitySubjectResponseBody struct {
+}
+
+// AgentBuildReportSubjectResponseBody is used to define fields on response
+// body types.
+type AgentBuildReportSubjectResponseBody struct {
+	// Exact build target the report describes.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Service this Builder was assigned when it reported.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// How the reported assignment relates to the agent's assignment now: current
+	// when it is the same, earlier when Highbay has read a different or ended
+	// assignment, and unknown while Highbay has not read the build's assignments.
+	Assignment string `form:"assignment" json:"assignment" xml:"assignment"`
+}
+
+// PausedAgentWorkResponseBody is used to define fields on response body types.
+type PausedAgentWorkResponseBody struct {
+	// The paused target the owner can resume to continue this work.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+}
+
+// AgentIdleResponseBody is used to define fields on response body types.
+type AgentIdleResponseBody struct {
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
+	Session string `form:"session" json:"session" xml:"session"`
+}
+
+// AgentStartResponseBody is used to define fields on response body types.
+type AgentStartResponseBody struct {
+}
+
+// AgentRestartResponseBody is used to define fields on response body types.
+type AgentRestartResponseBody struct {
+}
+
+// AgentLaunchBlockedResponseBody is used to define fields on response body
+// types.
+type AgentLaunchBlockedResponseBody struct {
+	// The observed assignment, terminal ownership, or launch condition that
+	// prevents the action.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
 // SavedAgentChoiceResponseBody is used to define fields on response body types.
@@ -20148,17 +20320,6 @@ type TeamRoleProgressResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
-}
-
-// ProgressStepResponseBody is used to define fields on response body types.
-type ProgressStepResponseBody struct {
-	// Short plain-English description of this step.
-	Title string `form:"title" json:"title" xml:"title"`
-	// Current step status.
-	Status string `form:"status" json:"status" xml:"status"`
-	// Optional short note describing the current observation or what this step is
-	// waiting on.
-	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
 // ProgressMilestoneResponseBody is used to define fields on response body
@@ -20586,11 +20747,6 @@ type WorkspaceActivityResponseBody struct {
 	Work []*WorkspaceActivityWorkResponseBody `form:"work" json:"work" xml:"work"`
 }
 
-// ProjectActivitySubjectResponseBody is used to define fields on response body
-// types.
-type ProjectActivitySubjectResponseBody struct {
-}
-
 // VerificationActivitySubjectResponseBody is used to define fields on response
 // body types.
 type VerificationActivitySubjectResponseBody struct {
@@ -20639,31 +20795,6 @@ type IdleAgentActivityResponseBody struct {
 // types.
 type ReportedAgentActivityResponseBody struct {
 	LastReport *AgentReportResponseBody `form:"last_report" json:"last_report" xml:"last_report"`
-}
-
-// AgentReportResponseBody is used to define fields on response body types.
-type AgentReportResponseBody struct {
-	// Headline the agent reported.
-	Headline string `form:"headline" json:"headline" xml:"headline"`
-	// UTC time when Highbay accepted this report.
-	ReportedAt string `form:"reported_at" json:"reported_at" xml:"reported_at"`
-	// Checklist the agent reported, in its original order.
-	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
-	// The project, saved request, or build assignment to which the report belongs.
-	Subject AgentReportSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
-}
-
-// AgentBuildReportSubjectResponseBody is used to define fields on response
-// body types.
-type AgentBuildReportSubjectResponseBody struct {
-	// Exact build target the report describes.
-	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
-	// Service this Builder was assigned when it reported.
-	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// How the reported assignment relates to the agent's assignment now: current
-	// when it is the same, earlier when Highbay has read a different or ended
-	// assignment, and unknown while Highbay has not read the build's assignments.
-	Assignment string `form:"assignment" json:"assignment" xml:"assignment"`
 }
 
 // StoppedAgentActivityResponseBody is used to define fields on response body
@@ -21229,6 +21360,12 @@ type BuildTargetProgressResponseBody struct {
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services" json:"queued_services" xml:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers" json:"assigned_workers" xml:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
@@ -27176,6 +27313,205 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// AgentLaunchActionResponseBody holds exactly one of its branch values.
+type AgentLaunchActionResponseBody struct {
+	kind    AgentLaunchActionResponseBodyKind
+	start   *AgentStartResponseBody
+	restart *AgentRestartResponseBody
+	blocked *AgentLaunchBlockedResponseBody
+}
+
+// AgentLaunchActionResponseBodyKind records which AgentLaunchActionResponseBody branch is selected.
+type AgentLaunchActionResponseBodyKind string
+
+const (
+	// AgentLaunchActionResponseBodyKindStart identifies the start branch.
+	AgentLaunchActionResponseBodyKindStart AgentLaunchActionResponseBodyKind = "start"
+	// AgentLaunchActionResponseBodyKindRestart identifies the restart branch.
+	AgentLaunchActionResponseBodyKindRestart AgentLaunchActionResponseBodyKind = "restart"
+	// AgentLaunchActionResponseBodyKindBlocked identifies the blocked branch.
+	AgentLaunchActionResponseBodyKindBlocked AgentLaunchActionResponseBodyKind = "blocked"
+)
+
+// Kind returns the selected branch.
+func (u AgentLaunchActionResponseBody) Kind() AgentLaunchActionResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentLaunchActionResponseBodyStart constructs AgentLaunchActionResponseBody with the start branch set.
+func NewAgentLaunchActionResponseBodyStart(v *AgentStartResponseBody) AgentLaunchActionResponseBody {
+	return AgentLaunchActionResponseBody{
+		kind:  AgentLaunchActionResponseBodyKindStart,
+		start: v,
+	}
+}
+
+// AsStart returns the value when the start branch is selected.
+func (u AgentLaunchActionResponseBody) AsStart() (_ *AgentStartResponseBody, ok bool) {
+	if u.kind != AgentLaunchActionResponseBodyKindStart {
+		return
+	}
+	return u.start, true
+}
+
+// SetStart selects the start branch and stores v.
+func (u *AgentLaunchActionResponseBody) SetStart(v *AgentStartResponseBody) {
+	*u = AgentLaunchActionResponseBody{
+		kind:  AgentLaunchActionResponseBodyKindStart,
+		start: v,
+	}
+}
+
+// NewAgentLaunchActionResponseBodyRestart constructs AgentLaunchActionResponseBody with the restart branch set.
+func NewAgentLaunchActionResponseBodyRestart(v *AgentRestartResponseBody) AgentLaunchActionResponseBody {
+	return AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindRestart,
+		restart: v,
+	}
+}
+
+// AsRestart returns the value when the restart branch is selected.
+func (u AgentLaunchActionResponseBody) AsRestart() (_ *AgentRestartResponseBody, ok bool) {
+	if u.kind != AgentLaunchActionResponseBodyKindRestart {
+		return
+	}
+	return u.restart, true
+}
+
+// SetRestart selects the restart branch and stores v.
+func (u *AgentLaunchActionResponseBody) SetRestart(v *AgentRestartResponseBody) {
+	*u = AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindRestart,
+		restart: v,
+	}
+}
+
+// NewAgentLaunchActionResponseBodyBlocked constructs AgentLaunchActionResponseBody with the blocked branch set.
+func NewAgentLaunchActionResponseBodyBlocked(v *AgentLaunchBlockedResponseBody) AgentLaunchActionResponseBody {
+	return AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// AsBlocked returns the value when the blocked branch is selected.
+func (u AgentLaunchActionResponseBody) AsBlocked() (_ *AgentLaunchBlockedResponseBody, ok bool) {
+	if u.kind != AgentLaunchActionResponseBodyKindBlocked {
+		return
+	}
+	return u.blocked, true
+}
+
+// SetBlocked selects the blocked branch and stores v.
+func (u *AgentLaunchActionResponseBody) SetBlocked(v *AgentLaunchBlockedResponseBody) {
+	*u = AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentLaunchActionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentLaunchActionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentLaunchActionResponseBodyKindStart),
+			string(AgentLaunchActionResponseBodyKindRestart),
+			string(AgentLaunchActionResponseBodyKindBlocked),
+		})
+	case AgentLaunchActionResponseBodyKindStart:
+		if u.start == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+		}
+		return u.start, nil
+	case AgentLaunchActionResponseBodyKindRestart:
+		if u.restart == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+		}
+		return u.restart, nil
+	case AgentLaunchActionResponseBodyKindBlocked:
+		if u.blocked == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+		}
+		return u.blocked, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentLaunchActionResponseBodyKindStart),
+			string(AgentLaunchActionResponseBodyKindRestart),
+			string(AgentLaunchActionResponseBodyKindBlocked),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentLaunchActionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentLaunchActionResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentLaunchActionResponseBodyKindStart):
+		var v *AgentStartResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStart(v)
+	case string(AgentLaunchActionResponseBodyKindRestart):
+		var v *AgentRestartResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestart(v)
+	case string(AgentLaunchActionResponseBodyKindBlocked):
+		var v *AgentLaunchBlockedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBlocked(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentLaunchActionResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentLaunchActionResponseBodyKindStart),
+			string(AgentLaunchActionResponseBodyKindRestart),
+			string(AgentLaunchActionResponseBodyKindBlocked),
+		})
+	}
+	return nil
+}
+
 // AgentReportSubjectResponseBody holds exactly one of its branch values.
 type AgentReportSubjectResponseBody struct {
 	kind    AgentReportSubjectResponseBodyKind
@@ -27367,6 +27703,410 @@ func (u *AgentReportSubjectResponseBody) UnmarshalJSON(data []byte) error {
 			string(AgentReportSubjectResponseBodyKindProject),
 			string(AgentReportSubjectResponseBodyKindRequest),
 			string(AgentReportSubjectResponseBodyKindBuild),
+		})
+	}
+	return nil
+}
+
+// AgentStateResponseBody holds exactly one of its branch values.
+type AgentStateResponseBody struct {
+	kind               AgentStateResponseBodyKind
+	needsTerminalInput *TerminalPromptResponseBody
+	recovery           *AgentRecoveryResponseBody
+	starting           *AgentStartingResponseBody
+	working            *AgentWorkingResponseBody
+	queued             *QueuedServiceWorkResponseBody
+	statusUnavailable  *AgentStatusUnavailableResponseBody
+	paused             *PausedAgentWorkResponseBody
+	idle               *AgentIdleResponseBody
+}
+
+// AgentStateResponseBodyKind records which AgentStateResponseBody branch is selected.
+type AgentStateResponseBodyKind string
+
+const (
+	// AgentStateResponseBodyKindNeedsTerminalInput identifies the needs_terminal_input branch.
+	AgentStateResponseBodyKindNeedsTerminalInput AgentStateResponseBodyKind = "needs_terminal_input"
+	// AgentStateResponseBodyKindRecovery identifies the recovery branch.
+	AgentStateResponseBodyKindRecovery AgentStateResponseBodyKind = "recovery"
+	// AgentStateResponseBodyKindStarting identifies the starting branch.
+	AgentStateResponseBodyKindStarting AgentStateResponseBodyKind = "starting"
+	// AgentStateResponseBodyKindWorking identifies the working branch.
+	AgentStateResponseBodyKindWorking AgentStateResponseBodyKind = "working"
+	// AgentStateResponseBodyKindQueued identifies the queued branch.
+	AgentStateResponseBodyKindQueued AgentStateResponseBodyKind = "queued"
+	// AgentStateResponseBodyKindStatusUnavailable identifies the status_unavailable branch.
+	AgentStateResponseBodyKindStatusUnavailable AgentStateResponseBodyKind = "status_unavailable"
+	// AgentStateResponseBodyKindPaused identifies the paused branch.
+	AgentStateResponseBodyKindPaused AgentStateResponseBodyKind = "paused"
+	// AgentStateResponseBodyKindIdle identifies the idle branch.
+	AgentStateResponseBodyKindIdle AgentStateResponseBodyKind = "idle"
+)
+
+// Kind returns the selected branch.
+func (u AgentStateResponseBody) Kind() AgentStateResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentStateResponseBodyNeedsTerminalInput constructs AgentStateResponseBody with the needs_terminal_input branch set.
+func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalPromptResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
+		needsTerminalInput: v,
+	}
+}
+
+// AsNeedsTerminalInput returns the value when the needs_terminal_input branch is selected.
+func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalPromptResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindNeedsTerminalInput {
+		return
+	}
+	return u.needsTerminalInput, true
+}
+
+// SetNeedsTerminalInput selects the needs_terminal_input branch and stores v.
+func (u *AgentStateResponseBody) SetNeedsTerminalInput(v *TerminalPromptResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
+		needsTerminalInput: v,
+	}
+}
+
+// NewAgentStateResponseBodyRecovery constructs AgentStateResponseBody with the recovery branch set.
+func NewAgentStateResponseBodyRecovery(v *AgentRecoveryResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindRecovery,
+		recovery: v,
+	}
+}
+
+// AsRecovery returns the value when the recovery branch is selected.
+func (u AgentStateResponseBody) AsRecovery() (_ *AgentRecoveryResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindRecovery {
+		return
+	}
+	return u.recovery, true
+}
+
+// SetRecovery selects the recovery branch and stores v.
+func (u *AgentStateResponseBody) SetRecovery(v *AgentRecoveryResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindRecovery,
+		recovery: v,
+	}
+}
+
+// NewAgentStateResponseBodyStarting constructs AgentStateResponseBody with the starting branch set.
+func NewAgentStateResponseBodyStarting(v *AgentStartingResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindStarting,
+		starting: v,
+	}
+}
+
+// AsStarting returns the value when the starting branch is selected.
+func (u AgentStateResponseBody) AsStarting() (_ *AgentStartingResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindStarting {
+		return
+	}
+	return u.starting, true
+}
+
+// SetStarting selects the starting branch and stores v.
+func (u *AgentStateResponseBody) SetStarting(v *AgentStartingResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindStarting,
+		starting: v,
+	}
+}
+
+// NewAgentStateResponseBodyWorking constructs AgentStateResponseBody with the working branch set.
+func NewAgentStateResponseBodyWorking(v *AgentWorkingResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:    AgentStateResponseBodyKindWorking,
+		working: v,
+	}
+}
+
+// AsWorking returns the value when the working branch is selected.
+func (u AgentStateResponseBody) AsWorking() (_ *AgentWorkingResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindWorking {
+		return
+	}
+	return u.working, true
+}
+
+// SetWorking selects the working branch and stores v.
+func (u *AgentStateResponseBody) SetWorking(v *AgentWorkingResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:    AgentStateResponseBodyKindWorking,
+		working: v,
+	}
+}
+
+// NewAgentStateResponseBodyQueued constructs AgentStateResponseBody with the queued branch set.
+func NewAgentStateResponseBodyQueued(v *QueuedServiceWorkResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindQueued,
+		queued: v,
+	}
+}
+
+// AsQueued returns the value when the queued branch is selected.
+func (u AgentStateResponseBody) AsQueued() (_ *QueuedServiceWorkResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindQueued {
+		return
+	}
+	return u.queued, true
+}
+
+// SetQueued selects the queued branch and stores v.
+func (u *AgentStateResponseBody) SetQueued(v *QueuedServiceWorkResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindQueued,
+		queued: v,
+	}
+}
+
+// NewAgentStateResponseBodyStatusUnavailable constructs AgentStateResponseBody with the status_unavailable branch set.
+func NewAgentStateResponseBodyStatusUnavailable(v *AgentStatusUnavailableResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:              AgentStateResponseBodyKindStatusUnavailable,
+		statusUnavailable: v,
+	}
+}
+
+// AsStatusUnavailable returns the value when the status_unavailable branch is selected.
+func (u AgentStateResponseBody) AsStatusUnavailable() (_ *AgentStatusUnavailableResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindStatusUnavailable {
+		return
+	}
+	return u.statusUnavailable, true
+}
+
+// SetStatusUnavailable selects the status_unavailable branch and stores v.
+func (u *AgentStateResponseBody) SetStatusUnavailable(v *AgentStatusUnavailableResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:              AgentStateResponseBodyKindStatusUnavailable,
+		statusUnavailable: v,
+	}
+}
+
+// NewAgentStateResponseBodyPaused constructs AgentStateResponseBody with the paused branch set.
+func NewAgentStateResponseBodyPaused(v *PausedAgentWorkResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindPaused,
+		paused: v,
+	}
+}
+
+// AsPaused returns the value when the paused branch is selected.
+func (u AgentStateResponseBody) AsPaused() (_ *PausedAgentWorkResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindPaused {
+		return
+	}
+	return u.paused, true
+}
+
+// SetPaused selects the paused branch and stores v.
+func (u *AgentStateResponseBody) SetPaused(v *PausedAgentWorkResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindPaused,
+		paused: v,
+	}
+}
+
+// NewAgentStateResponseBodyIdle constructs AgentStateResponseBody with the idle branch set.
+func NewAgentStateResponseBodyIdle(v *AgentIdleResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind: AgentStateResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u AgentStateResponseBody) AsIdle() (_ *AgentIdleResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *AgentStateResponseBody) SetIdle(v *AgentIdleResponseBody) {
+	*u = AgentStateResponseBody{
+		kind: AgentStateResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentStateResponseBodyKindNeedsTerminalInput),
+			string(AgentStateResponseBodyKindRecovery),
+			string(AgentStateResponseBodyKindStarting),
+			string(AgentStateResponseBodyKindWorking),
+			string(AgentStateResponseBodyKindQueued),
+			string(AgentStateResponseBodyKindStatusUnavailable),
+			string(AgentStateResponseBodyKindPaused),
+			string(AgentStateResponseBodyKindIdle),
+		})
+	case AgentStateResponseBodyKindNeedsTerminalInput:
+		if u.needsTerminalInput == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.needsTerminalInput, nil
+	case AgentStateResponseBodyKindRecovery:
+		if u.recovery == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.recovery, nil
+	case AgentStateResponseBodyKindStarting:
+		if u.starting == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.starting, nil
+	case AgentStateResponseBodyKindWorking:
+		if u.working == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.working, nil
+	case AgentStateResponseBodyKindQueued:
+		if u.queued == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.queued, nil
+	case AgentStateResponseBodyKindStatusUnavailable:
+		if u.statusUnavailable == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.statusUnavailable, nil
+	case AgentStateResponseBodyKindPaused:
+		if u.paused == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.paused, nil
+	case AgentStateResponseBodyKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.idle, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentStateResponseBodyKindNeedsTerminalInput),
+			string(AgentStateResponseBodyKindRecovery),
+			string(AgentStateResponseBodyKindStarting),
+			string(AgentStateResponseBodyKindWorking),
+			string(AgentStateResponseBodyKindQueued),
+			string(AgentStateResponseBodyKindStatusUnavailable),
+			string(AgentStateResponseBodyKindPaused),
+			string(AgentStateResponseBodyKindIdle),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentStateResponseBodyKindNeedsTerminalInput):
+		var v *TerminalPromptResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsTerminalInput(v)
+	case string(AgentStateResponseBodyKindRecovery):
+		var v *AgentRecoveryResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecovery(v)
+	case string(AgentStateResponseBodyKindStarting):
+		var v *AgentStartingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStarting(v)
+	case string(AgentStateResponseBodyKindWorking):
+		var v *AgentWorkingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorking(v)
+	case string(AgentStateResponseBodyKindQueued):
+		var v *QueuedServiceWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQueued(v)
+	case string(AgentStateResponseBodyKindStatusUnavailable):
+		var v *AgentStatusUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStatusUnavailable(v)
+	case string(AgentStateResponseBodyKindPaused):
+		var v *PausedAgentWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPaused(v)
+	case string(AgentStateResponseBodyKindIdle):
+		var v *AgentIdleResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentStateResponseBodyKindNeedsTerminalInput),
+			string(AgentStateResponseBodyKindRecovery),
+			string(AgentStateResponseBodyKindStarting),
+			string(AgentStateResponseBodyKindWorking),
+			string(AgentStateResponseBodyKindQueued),
+			string(AgentStateResponseBodyKindStatusUnavailable),
+			string(AgentStateResponseBodyKindPaused),
+			string(AgentStateResponseBodyKindIdle),
 		})
 	}
 	return nil
@@ -54026,6 +54766,30 @@ func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResp
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.QueuedServices != nil {
+		body.QueuedServices = make([]*QueuedServiceWorkResponseBody, len(res.QueuedServices))
+		for i, val := range res.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = marshalHighbayQueuedServiceWorkToQueuedServiceWorkResponseBody(val)
+		}
+	} else {
+		body.QueuedServices = []*QueuedServiceWorkResponseBody{}
+	}
+	if res.AssignedWorkers != nil {
+		body.AssignedWorkers = make([]*BuildWorkerResponseBody, len(res.AssignedWorkers))
+		for i, val := range res.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+		}
+	} else {
+		body.AssignedWorkers = []*BuildWorkerResponseBody{}
+	}
 	if res.WorkerBlockers != nil {
 		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
 		for i, val := range res.WorkerBlockers {
@@ -54078,6 +54842,30 @@ func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResp
 		}
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.QueuedServices != nil {
+		body.QueuedServices = make([]*QueuedServiceWorkResponseBody, len(res.QueuedServices))
+		for i, val := range res.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = marshalHighbayQueuedServiceWorkToQueuedServiceWorkResponseBody(val)
+		}
+	} else {
+		body.QueuedServices = []*QueuedServiceWorkResponseBody{}
+	}
+	if res.AssignedWorkers != nil {
+		body.AssignedWorkers = make([]*BuildWorkerResponseBody, len(res.AssignedWorkers))
+		for i, val := range res.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+		}
+	} else {
+		body.AssignedWorkers = []*BuildWorkerResponseBody{}
 	}
 	if res.WorkerBlockers != nil {
 		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
@@ -54132,6 +54920,30 @@ func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildRe
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.QueuedServices != nil {
+		body.QueuedServices = make([]*QueuedServiceWorkResponseBody, len(res.QueuedServices))
+		for i, val := range res.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = marshalHighbayQueuedServiceWorkToQueuedServiceWorkResponseBody(val)
+		}
+	} else {
+		body.QueuedServices = []*QueuedServiceWorkResponseBody{}
+	}
+	if res.AssignedWorkers != nil {
+		body.AssignedWorkers = make([]*BuildWorkerResponseBody, len(res.AssignedWorkers))
+		for i, val := range res.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+		}
+	} else {
+		body.AssignedWorkers = []*BuildWorkerResponseBody{}
+	}
 	if res.WorkerBlockers != nil {
 		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
 		for i, val := range res.WorkerBlockers {
@@ -54184,6 +54996,30 @@ func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBu
 		}
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.QueuedServices != nil {
+		body.QueuedServices = make([]*QueuedServiceWorkResponseBody, len(res.QueuedServices))
+		for i, val := range res.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = marshalHighbayQueuedServiceWorkToQueuedServiceWorkResponseBody(val)
+		}
+	} else {
+		body.QueuedServices = []*QueuedServiceWorkResponseBody{}
+	}
+	if res.AssignedWorkers != nil {
+		body.AssignedWorkers = make([]*BuildWorkerResponseBody, len(res.AssignedWorkers))
+		for i, val := range res.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+		}
+	} else {
+		body.AssignedWorkers = []*BuildWorkerResponseBody{}
 	}
 	if res.WorkerBlockers != nil {
 		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
@@ -54238,6 +55074,30 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.QueuedServices != nil {
+		body.QueuedServices = make([]*QueuedServiceWorkResponseBody, len(res.QueuedServices))
+		for i, val := range res.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = marshalHighbayQueuedServiceWorkToQueuedServiceWorkResponseBody(val)
+		}
+	} else {
+		body.QueuedServices = []*QueuedServiceWorkResponseBody{}
+	}
+	if res.AssignedWorkers != nil {
+		body.AssignedWorkers = make([]*BuildWorkerResponseBody, len(res.AssignedWorkers))
+		for i, val := range res.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+		}
+	} else {
+		body.AssignedWorkers = []*BuildWorkerResponseBody{}
+	}
 	if res.WorkerBlockers != nil {
 		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
 		for i, val := range res.WorkerBlockers {
@@ -54290,6 +55150,30 @@ func NewCheckBuildWorkingCopyResponseBody(res *highbay.BuildTargetProgress) *Che
 		}
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.QueuedServices != nil {
+		body.QueuedServices = make([]*QueuedServiceWorkResponseBody, len(res.QueuedServices))
+		for i, val := range res.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = marshalHighbayQueuedServiceWorkToQueuedServiceWorkResponseBody(val)
+		}
+	} else {
+		body.QueuedServices = []*QueuedServiceWorkResponseBody{}
+	}
+	if res.AssignedWorkers != nil {
+		body.AssignedWorkers = make([]*BuildWorkerResponseBody, len(res.AssignedWorkers))
+		for i, val := range res.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+		}
+	} else {
+		body.AssignedWorkers = []*BuildWorkerResponseBody{}
 	}
 	if res.WorkerBlockers != nil {
 		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
@@ -54622,6 +55506,30 @@ func NewRunChecksAgainResponseBody(res *highbay.BuildTargetProgress) *RunChecksA
 		}
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.QueuedServices != nil {
+		body.QueuedServices = make([]*QueuedServiceWorkResponseBody, len(res.QueuedServices))
+		for i, val := range res.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = marshalHighbayQueuedServiceWorkToQueuedServiceWorkResponseBody(val)
+		}
+	} else {
+		body.QueuedServices = []*QueuedServiceWorkResponseBody{}
+	}
+	if res.AssignedWorkers != nil {
+		body.AssignedWorkers = make([]*BuildWorkerResponseBody, len(res.AssignedWorkers))
+		for i, val := range res.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+		}
+	} else {
+		body.AssignedWorkers = []*BuildWorkerResponseBody{}
 	}
 	if res.WorkerBlockers != nil {
 		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
@@ -68479,7 +69387,9 @@ func NewSetTeamAgentChoicePayload(body *SetTeamAgentChoiceRequestBody, role stri
 // NewRestartTeamRolePayload builds a highbay service restart_team_role
 // endpoint payload.
 func NewRestartTeamRolePayload(body *RestartTeamRoleRequestBody, role string, serviceKey *string) *highbay.RestartTeamRolePayload {
-	v := &highbay.RestartTeamRolePayload{}
+	v := &highbay.RestartTeamRolePayload{
+		AgentHandle: *body.AgentHandle,
+	}
 	v.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
 	for i, val := range body.ManagedTerminalIDs {
 		v.ManagedTerminalIDs[i] = val
@@ -70696,8 +71606,14 @@ func ValidateSetTeamAgentChoiceRequestBody(body *SetTeamAgentChoiceRequestBody) 
 // ValidateRestartTeamRoleRequestBody runs the validations defined on
 // RestartTeamRoleRequestBody
 func ValidateRestartTeamRoleRequestBody(body *RestartTeamRoleRequestBody) (err error) {
+	if body.AgentHandle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_handle", "body"))
+	}
 	if body.ManagedTerminalIDs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
+	}
+	if body.AgentHandle != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.agent_handle", *body.AgentHandle, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
 	}
 	for _, e := range body.ManagedTerminalIDs {
 		if utf8.RuneCountInString(e) < 1 {

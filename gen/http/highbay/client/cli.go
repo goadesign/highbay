@@ -1287,11 +1287,12 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 		}
 		err = json.Unmarshal([]byte(*highbayRestartTeamRoleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"agent_handle\": \"5\",\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Fugiat occaecati repudiandae aut.\",\n         \"program\": \"nh3\",\n         \"thinking\": \"Consequatur rerum corporis excepturi vero placeat autem.\"\n      },\n      \"managed_terminal_ids\": [\n         \"0ar\",\n         \"xce\",\n         \"i\"\n      ]\n   }'")
 		}
 		if body.ManagedTerminalIDs == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.agent_handle", body.AgentHandle, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
 		for _, e := range body.ManagedTerminalIDs {
 			if utf8.RuneCountInString(e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
@@ -1331,7 +1332,9 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 			}
 		}
 	}
-	v := &highbay.RestartTeamRolePayload{}
+	v := &highbay.RestartTeamRolePayload{
+		AgentHandle: body.AgentHandle,
+	}
 	if body.ManagedTerminalIDs != nil {
 		v.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
 		for i, val := range body.ManagedTerminalIDs {

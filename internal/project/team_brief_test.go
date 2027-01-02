@@ -79,9 +79,11 @@ func TestArchitectFirstAssignedTurn(t *testing.T) {
 	const listChanges = `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_changes","arguments":{}}}`
 	assert.Contains(t, frame(listChanges, launch), `"structuredContent"`, "an unrelated tool call preceded the brief")
 
-	require.NoError(t, server.WakeArchitect(ctx, controlplane.ArchitectNotice{
-		Task: controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"},
-	}))
+	_, err = cp.SubmitBrief(ctx, &genhighbay.SubmitBriefPayload{
+		SubmissionKey: "c2160ba1-a466-44f5-8b72-77fbbb20e5ab",
+		Brief:         "Show stock changes on the order timeline.", Attachments: []*genhighbay.TeamMessageAttachment{},
+	})
+	require.NoError(t, err)
 	finishTurn(1, "done")
 	finishTurn(2, "blocked")
 	assert.False(t, warning(), "an old completion or a permission pause should not ask for restart")
@@ -113,7 +115,7 @@ func TestManagedToolCallBeforeRunReturns(t *testing.T) {
 			var observed teamObservation
 			finish := observed.beginManagedLaunch(role, true)
 			observed.managedToolAdmitted(role.Handle, test.caller)
-			finish(terminal.Address)
+			finish(terminal.Address, false)
 			assert.Equal(t, test.warning, observed.needsManagedToolRecovery(role, terminal))
 		})
 	}
@@ -158,10 +160,11 @@ func TestObserveArchitectDuringManagedLaunch(t *testing.T) {
 			assert.Equal(t, "starting", starting.State)
 			assert.EqualValues(t, "unknown", starting.Availability)
 			assert.False(t, starting.HasTerminal)
-			refused("")
-			stopped := observed.roleState(now, role, "")
+			refused("", true)
+			stopped, _, _, work := observed.observeRole(now, role, "")
 			assert.Equal(t, test.idleState, stopped.State)
 			assert.EqualValues(t, "stopped", stopped.Availability)
+			assert.True(t, work.Observation.LaunchFailed)
 
 			accepted := observed.beginManagedLaunch(role, true)
 			observed.terminals = map[string]observedTerminal{
@@ -174,7 +177,7 @@ func TestObserveArchitectDuringManagedLaunch(t *testing.T) {
 			assert.Equal(t, "starting", live.State)
 			assert.EqualValues(t, "running", live.Availability)
 			assert.True(t, live.HasTerminal)
-			accepted("t2")
+			accepted("t2", false)
 		})
 	}
 }

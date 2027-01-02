@@ -296,14 +296,17 @@ export function removePendingDesignNoteAttempt(scope: string, addressKey: string
   return saveStoredValue(key, null);
 }
 
-// removePendingAttemptKeyIfUnchanged deletes one explicit pending-request key
-// from EarlierCorrectionDrafts only when it still holds the displayed text.
-export function removePendingAttemptKeyIfUnchanged(key: string, expectedWords: string): boolean {
+// PendingAttemptRemoval is what deleting one saved copy did. "changed" means
+// that another tab had already removed or replaced the copy the person saw.
+export type PendingAttemptRemoval = "removed" | "changed" | "blocked";
+
+// removePendingAttemptKey deletes one explicit pending-request key from
+// EarlierCorrectionDrafts only when it still holds the displayed text.
+export function removePendingAttemptKey(key: string, expectedWords: string): PendingAttemptRemoval {
   const current = readRawSlot(key);
-  if (current.status === "missing") return true;
-  if (current.status === "blocked") return false;
-  if (current.raw !== expectedWords) return true;
-  return saveStoredValue(key, null);
+  if (current.status === "blocked") return "blocked";
+  if (current.status === "missing" || current.raw !== expectedWords) return "changed";
+  return saveStoredValue(key, null) ? "removed" : "blocked";
 }
 
 // clearLegacyRetrySlot removes a retired bare retry ID only if unchanged.

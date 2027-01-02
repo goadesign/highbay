@@ -621,7 +621,9 @@ its receipt.
 
 Closing an editor keeps your unsent words or choice. Select **Unsent change ·
 Open** to resume the draft, or select **Discard draft** inside the editor to
-remove it.
+remove it. Select **Undo** to bring a discarded draft back. You can undo until
+you answer, edit or discard again in the same place, or leave the page. Undo also
+ends when a newer proposal opens.
 
 After the Architect applies the answer, open the changes from its receipt.
 For example, **View 3 changes** opens links to three places in the saved
@@ -872,7 +874,8 @@ and links to the proposal you answered. Highbay notifies the Architect and
 anyone you mention in your answer, then opens the confirmed post in Project
 channel.
 If you saved a newer version of the draft in another tab, **Discard draft** keeps
-it and shows its words, so you can send or discard that version.
+it and shows its words, so you can send or discard that version. **Undo** never
+replaces a newer draft either. It offers to copy your discarded words instead.
 If the browser cannot clear the draft after a confirmed send, the page shows
 the result and offers **Discard draft** again. Check Project channel before
 sending again if delivery was unconfirmed or the draft reappears after reopening.
@@ -1142,9 +1145,10 @@ operator action.
 
 Open **Needs you** to find proposals to review, unanswered questions even
 while the Architect is drafting their flows, agent requests (sign-in,
-permission, questions, blocked terminal input, non-responding
-agents that owe work, failed active sessions, and questions agents asked
-you), and passing verifications. **Open activity** takes you to
+permission, questions, blocked terminal input, failed active sessions, and
+questions agents asked you), and passing verifications. If Highbay cannot
+observe an agent that owes work, **Activity** shows **Status unavailable** and
+the last report if the agent sent one. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
 to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. Everyone in **Project channel** can read

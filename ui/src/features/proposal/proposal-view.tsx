@@ -2,11 +2,11 @@
 // option-impact preview, flow lane, and agreement action on one non-morphing surface.
 import React, { useCallback, useContext, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import {
-  Button, DesignDiagram, DesignNoteSwitchSlot, DesignStudioHeader, DetailPane, EarlierCorrectionDrafts, FlowStepLane, Icon, isReturningToDesignReading, Ledger, LedgerRow, LinkButton,
+  Button, DesignDiagram, DesignNoteSwitchSlot, DesignStudioHeader, DetailPane, DiscardButton, DiscardedNotice, EarlierCorrectionDrafts, FlowStepLane, Icon,
+  isReturningToDesignReading, Ledger, LedgerRow, LinkButton,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, TechnicalDetails, WorkspaceLink, WorkspaceReloadContext, WorkspaceStage,
-  useNarrowViewport, workspaceWriteAvailability,
-  type QuestionDraft,
-  type DocumentEdits,
+  useDiscardUndo, useNarrowViewport, workspaceWriteAvailability,
+  type DiscardedDraft, type DocumentEdits, type QuestionDraft,
 } from "../../ui";
 import { matchesCorrectionRow, proposalRefreshDraftKey, rowCorrection, type CorrectionRow, type CorrectionTarget, type CorrectionVersion } from "../../domain/corrections";
 import { isCurrentUpdate } from "../../domain/design-note";
@@ -25,10 +25,10 @@ import type {
   AcceptedDecisionAnswer, AnswerChangeConflict, ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
 import { replyUnconfirmed, type Outcome } from "../../transport";
-import { savedUpdateAnswers, type DesignNoteDraft, type WorkspaceActionAvailability } from "../../workspace-route";
+import type { DesignNoteDraft, WorkspaceActionAvailability } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, answerPostsToChannel, focusQuestionAfterDiscard, nextUnansweredDecisionKey,
-  proposalQuestions, type ProposalQuestionItem,
+  proposalQuestions, questionControl, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, ProposalDesignChecks, type ProposalAgreementProps } from "./proposal-agreement";
 import { architectureOnlyAgreementBlocker } from "./proposal-architecture";
@@ -39,9 +39,10 @@ import {
 } from "./proposal-preview";
 import { ProposalReviewRecovery, type ProposalReviewRecoveryProps } from "./proposal-review-recovery";
 import { ReviewRecordContent, reviewRecordSubtitle } from "./review-record";
-import { finishInlineAnswer, proposalAnswerDrafts, type ReadInlineAnswerDrafts } from "./proposal-answer-drafts";
+import { architectPendingItems } from "./proposal-pending-updates";
+import { discardedAnswer, finishInlineAnswer, proposalAnswerDrafts, type ReadInlineAnswerDrafts } from "./proposal-answer-drafts";
 import { AnswerReceipt, ReceiptEditorActions, ReceiptEditorNotice, proposalAnswerReview, receiptChoiceSelected,
-  reviewSavedAnswerNotice, savedReceiptChoices, useAnswerEditorFocus, type ReceiptDraftActions } from "./answer-receipt";
+  restoredAnswerControl, reviewSavedAnswerNotice, savedReceiptChoices, useAnswerEditorFocus, type ReceiptDraftActions } from "./answer-receipt";
 import type { SavedAnswerReply } from "./saved-answer-reply";
 import { UnsentAnswer } from "./unsent-answer";
 import { useDeclineProposal, type DeclineProposal } from "./proposal-decline";
@@ -97,6 +98,8 @@ interface ProposalViewProps {
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   onDraft: (draft: QuestionDraft, question: string, source?: SubmittedAnswerDraft) => StoredProposalAnswer | undefined;
+  // onReadDraft shows the focused question's saved draft again after Undo.
+  onReadDraft: () => void;
   onSendUnsentAnswer: React.ComponentProps<typeof UnsentAnswer>["onSend"];
   onRecoverMessage: (opener: HTMLButtonElement) => void;
   openCurrent?: OpenDesignAction;
@@ -139,7 +142,7 @@ export function ProposalView({
   draftScope, showEarlierDrafts, changeID, revision, snapshot, documentEdits, decisionKey, receipt, receiptUpdate, designUpdates,
   questionsToAnswer, deferred, original, feedback, editableFeedback = true,
   updateNotice, commitStart, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
-  availability, error, errorDetails, draft, observeInlineDrafts, activeNote, sendingNote, onDraft, onSendUnsentAnswer, onRecoverMessage, openCurrent, onOpenAgreed,
+  availability, error, errorDetails, draft, observeInlineDrafts, activeNote, sendingNote, onDraft, onReadDraft, onSendUnsentAnswer, onRecoverMessage, openCurrent, onOpenAgreed,
   agreement, prominentAgreement = true, reviewRecovery, walkFlows, walkAddress, designAddress, overviewAddress, onNavigate, onOpenChannel,
   onDecision, reviewOpen, onToggleReview, onCloseReview, onAnswer, onChangeAnswer, onCheckSavedAnswer, onDefer, replacingBuild, decline,
   onCorrect, onDraftNote, onCancelNote, onSendNote, onDismissNoteAttempt, onCancelUnbackedNote, onOpenHistory,
@@ -185,6 +188,9 @@ export function ProposalView({
   };
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, StoredProposalAnswer>>({});
   const [answerEdit, setAnswerEdit] = useState<AnswerEdit>();
+  // The page can move to a newer proposal by itself. A draft discarded on the
+  // earlier one has no editor there, so its Undo ends with that proposal.
+  const undo = useDiscardUndo(JSON.stringify([changeID, revision.request_revision, decisionKey, receipt]));
   const { feedback: answerFeedback, setFeedback: setAnswerFeedback, check: readAnswer } = useAnswerRecovery();
   const [preview, setPreview] = useState<{ decision: string; option: string; outgrewRail?: boolean }>();
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -330,38 +336,7 @@ export function ProposalView({
   const checksLabel = runningBlocker !== undefined ? agreementBlockerPersonText(runningBlocker)
     : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft."
     : "Agreement opens after the design checks pass.";
-  const savedAnswers = new Map<string, "pending" | "applying">();
-  for (const update of designUpdates) {
-    if (update.status.state !== "pending" && update.status.state !== "applying") continue;
-    for (const answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
-    if (update.input.kind === "resolve_removal") savedAnswers.set(update.input.decision_key, update.status.state);
-    if (update.input.kind === "resolve_question_answer") savedAnswers.set(update.input.previous.question_id, update.status.state);
-    if (update.input.kind === "resolve_example_review") savedAnswers.set(update.input.previous.example_id, update.status.state);
-    if (update.input.kind === "resolve_preserved_review") savedAnswers.set(update.input.previous.text, update.status.state);
-  }
-  const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
-    const state = item.target_key === undefined ? undefined : savedAnswers.get(item.target_key);
-    if (item.kind === "decision" && item.target_key !== undefined && state !== undefined && !receiptChoices.has(item.target_key)) {
-      const match = snapshot.decisions.find((entry) => entry.key === item.target_key);
-      const status = state === "pending" ? "Saved · waiting for the Architect to pick it up" : "The Architect has taken this answer";
-      return [{
-        key: `${item.kind}-${item.target_key}`,
-        text: match === undefined ? status : `${match.prompt} · ${status}`,
-        waiting: state === "pending",
-      }];
-    }
-    if (item.kind === "review_note") {
-      const match = findings.find((entry) => entry.id === item.target_key);
-      return [{
-        key: `${item.kind}-${item.target_key ?? "review"}`,
-        text: match !== undefined
-          ? `Design review item still needs to be linked to a decision: ${match.title}`
-          : "A design review item still needs to be linked to a decision.",
-        waiting: false,
-      }];
-    }
-    return [];
-  }) ?? [];
+  const architectPending = architectPendingItems(snapshot, designUpdates, receiptChoices);
 
   function toggleCorrection(row: CorrectionRow) {
     if (rowCorrection(activeNote, changeID, version, row.target) !== null) onCancelNote();
@@ -428,6 +403,7 @@ export function ProposalView({
     key: string, shown: StoredProposalAnswer, nextDraft: ProposalAnswerEdit, updateID?: string, earlier?: SubmittedAnswerDraft,
   ): StoredProposalAnswer {
     const storage = answerStorage(key, updateID);
+    if (undo.discarded?.slot === storage) undo.withdraw();
     const question = questions.find((item) => item.key === key)?.text ?? shown.question;
     const saved = editProposalAnswer(proposalAnswerEditTarget(storage, shown), nextDraft, question, earlier);
     setInlineDrafts((previous) => ({ ...previous, [storage]: saved }));
@@ -497,21 +473,35 @@ export function ProposalView({
     }
     finishEdit();
   }
-  function discardDraft(key: string) {
+  // discardDraft clears the draft in the open question or receipt editor. Undo
+  // saves it again and opens that editor.
+  function discardDraft(key: string): DiscardedDraft | undefined {
     const source = proposalAnswerSource(carriedDraft?.key ?? key, activeDraft);
     const opener = document.activeElement;
     const focusedQuestion = editingAnswer === undefined && decisionKey === activeQuestionKey ? activeQuestion : undefined;
-    const discarded = focusedQuestion === undefined ? undefined : onDraft({ choice: "", words: "" }, focusedQuestion.text, source);
+    const cleared = focusedQuestion === undefined ? undefined : onDraft({ choice: "", words: "" }, focusedQuestion.text, source);
     const saveProblem = focusedQuestion === undefined ? discardProposalAnswer(source)
-      : discarded === undefined ? "clear_storage" : discarded.saveProblem;
+      : cleared === undefined ? "clear_storage" : cleared.saveProblem;
     if (saveProblem !== undefined && saveProblem !== "clear_changed") {
       setInlineDrafts((current) => ({ ...current, [key]: { ...activeDraft,
         earlier: carriedDraft === undefined ? activeDraft.earlier : source, carryFailure: undefined, saveProblem } }));
-      return;
+      return undefined;
     }
     forgetDraft(key, activeDraft);
     finishEdit(opener, saveProblem === "clear_changed");
-    if (editingAnswer === undefined) focusQuestionAfterDiscard(questionIdentity, opener);
+    const discarded = saveProblem === "clear_changed" ? undefined
+      : discardedAnswer(key, source.key, activeDraft, () => editingAnswer === undefined ? questionControl(document, questionIdentity)
+        : restoredAnswerControl(receiptUpdate?.update_id, editingAnswer, activeDraft.words));
+    if (discarded === undefined) {
+      if (editingAnswer === undefined) focusQuestionAfterDiscard(questionIdentity, opener);
+      return undefined;
+    }
+    return { ...discarded, restore: () => {
+      const outcome = discarded.restore();
+      if (focusedQuestion !== undefined) onReadDraft();
+      if (editingAnswer !== undefined && outcome === "restored") setAnswerEdit(openEdit);
+      return outcome;
+    } };
   }
 
   async function saveEditedAnswer(against: AcceptedDecisionAnswer | undefined, retryMessage = false) {
@@ -587,7 +577,8 @@ export function ProposalView({
   const pendingNotice = pendingAnswerConflict === undefined ? undefined : reviewSavedAnswerNotice({
     conflict: pendingAnswerConflict, attempt: attempted, disabled, onReview: () => reviewSavedAnswer(pendingAnswerConflict),
     draftNotice: draftSaveNotice,
-    onDiscard: editingAnswer === undefined ? () => discardDraft(answerStorage(pendingAnswerConflict.decision_key)) : undefined,
+    discard: editingAnswer !== undefined ? undefined : <DiscardButton undo={undo} disabled={disabled}
+      discard={() => discardDraft(answerStorage(pendingAnswerConflict.decision_key))} />,
   });
   function replyNoticeFor(key: string | undefined, shown: StoredProposalAnswer, attempt?: DecisionSubmission, updateID?: string, onSendAgain?: () => void) {
     const feedback = key === undefined || answerFeedback?.key !== answerStorage(key, updateID) ? undefined : answerFeedback;
@@ -618,6 +609,7 @@ export function ProposalView({
         if (editingAnswer !== undefined) {
           draftChoice(activeQuestionKey, exactDraft, { ...activeDraft, ...nextDraft, attempt: undefined, previous }, editingUpdate, earlier);
         } else if (decisionKey === activeQuestionKey && activeQuestion !== undefined) {
+          if (undo.discarded?.slot === answerStorage(activeQuestionKey)) undo.withdraw();
           forgetDraft(answerStorage(activeQuestionKey), activeDraft);
           onDraft(nextDraft, activeQuestion.text, earlier);
         } else {
@@ -635,15 +627,15 @@ export function ProposalView({
       changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]} decisions={snapshot.decisions}
       compact={nextQuestion !== undefined} disabled={disabled} draftActions={receiptDrafts}
       editor={editingAnswer === undefined ? undefined : { key: editingAnswer, comparison: currentAnswer !== undefined,
-        render: (labelledBy) => renderQuestion({
+        render: (labelledBy, receiptUndo) => renderQuestion({
         labelledBy,
         selected: (answer) => receiptChoiceSelected(answer, attempted, currentAnswer ?? savedChoice?.accepted),
         submit: () => { if (pendingAnswerConflict === undefined) void saveEditedAnswer(currentAnswer ?? previous); },
         notice: <ReceiptEditorNotice current={currentAnswer} attempt={attempted} error={openEdit?.error}
           changed={draftConflict !== undefined || changedWhileEditing} taken={laterAnswer !== undefined} />,
         actions: <ReceiptEditorActions save={() => void saveEditedAnswer(currentAnswer ?? previous)} cancel={keepSavedAnswer}
-          discard={activeDraftKey !== undefined && (hasProposalAnswerDraft(activeDraft) || activeDraft.saveProblem === "clear_storage")
-            ? () => discardDraft(activeDraftKey) : undefined}
+          discard={activeDraftKey === undefined || !hasProposalAnswerDraft(activeDraft) && activeDraft.saveProblem !== "clear_storage"
+            ? undefined : <DiscardButton undo={receiptUndo} discard={() => discardDraft(activeDraftKey)} />}
           saveDisabled={disabled || requiresReload || attempted === undefined || activeDraft.unconfirmed !== undefined ||
             replyNotice.recorded !== undefined} taken={laterAnswer !== undefined}
           replacing={currentAnswer !== undefined} pending={pendingAnswerConflict !== undefined || activeQuestion === undefined} />,
@@ -744,9 +736,10 @@ export function ProposalView({
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     <EarlierCorrectionDrafts key={changeID} scope={draftScope} changeID={changeID} current={version} refreshDraft={currentRefreshDraft}
       onOpenHistory={onOpenHistory === undefined ? undefined : (opener) => onOpenHistory(undefined, opener)} />
+    <DiscardedNotice undo={undo} />
     {unplaced.map(({ draft, removed }) => <UnsentAnswer key={draft.key} draft={draft}
       removed={removed} currentRevision={revision.request_revision} changeID={changeID}
-      disabled={disabled} onNavigate={onNavigate} onOpenChannel={onRecoverMessage} onSend={onSendUnsentAnswer} onSettled={rereadDrafts} />)}
+      disabled={disabled} undo={undo} onNavigate={onNavigate} onOpenChannel={onRecoverMessage} onSend={onSendUnsentAnswer} onSettled={rereadDrafts} />)}
     {openCurrent === undefined && readAgreed === undefined && focusedReview === undefined ? null : (
       <div className="workspace-actions">
         {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}

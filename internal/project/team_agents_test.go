@@ -1505,7 +1505,13 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		snapBefore, err := server.ReadTeam(t.Context())
+		cp, err := newControlPlaneFixture(controlplane.Options{
+			CardsDir: server.state.CardsDir(), WorkspaceDir: server.state.Record.Directory,
+			Team: &controlplane.TeamBinding{Owner: server.state.Record.Owner, Service: server},
+		})
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, cp.Close()) })
+		snapBefore, err := cp.GetTeam(userContext(server.state))
 		require.NoError(t, err)
 		require.NoError(t, genhighbay.ValidateTeamSnapshotValue(snapBefore))
 		require.NotNil(t, snapBefore.SavedChoices["guide"])

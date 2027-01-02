@@ -1,7 +1,6 @@
 // The request and design overviews show Architect work for their own change.
 import React from "react";
 import { agentReportHeading, agentReportLabel, agentReportStep, agentReportStepLine } from "../../domain/activity";
-import { agentActivityIsWorking } from "../../domain/roles";
 import type { CurrentAgentActivity } from "../../types";
 import { Button, ProgressChecklist, RoleAvatar } from "../../ui";
 import type { GuideStageWork } from "../../workspace-stage-activity";
@@ -14,7 +13,7 @@ export function ArchitectWork({ work, showChecklist = false, onMessage, onTermin
   onMessage?: { disabled: boolean; open: () => void };
   onTerminal?: { open: boolean; disabled: boolean; toggle: (trigger: HTMLButtonElement) => void };
 }) {
-  const working = agentActivityIsWorking(work.state);
+  const working = work.role.agent_state.type === "working";
   const steps = work.state.type === "reported" ? work.state.value.last_report.steps : work.state.value.steps;
   return (
     <section className="architect-work" aria-label="Architect activity">

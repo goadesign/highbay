@@ -88,6 +88,8 @@ type (
 		Status   *Status
 		Records  map[string]Status
 		Reported bool
+		// StatusMS is the time the effective state changed, when the core sends it.
+		StatusMS uint64
 	}
 
 	// TurnEnded reports that the status left "working": Turn is the counter
@@ -290,9 +292,12 @@ func decodeChange(kind string, data json.RawMessage) (Change, error) {
 			Status   *Status           `json:"status"`
 			Records  map[string]Status `json:"records"`
 			Reported bool              `json:"reported"`
+			StatusMS uint64            `json:"status_ms"`
 		}
 		err := json.Unmarshal(data, &body)
-		return StatusChanged{Status: body.Status, Records: body.Records, Reported: body.Reported}, err
+		return StatusChanged{
+			Status: body.Status, Records: body.Records, Reported: body.Reported, StatusMS: body.StatusMS,
+		}, err
 	case "turn":
 		var body struct {
 			Turn  uint64 `json:"turn"`

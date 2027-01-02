@@ -58,6 +58,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		},
 	})
 
+	guideState, builderState := "needs_terminal_input", "idle"
 	check := func(stage, attention string, card *genhighbay.ChangeCard) {
 		t.Helper()
 		status, err := cp.ProjectStatus(t.Context())
@@ -68,12 +69,11 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		assert.Equal(t, filepath.Base(workspace), status.ProjectName)
 		assert.Equal(t, workspace, status.Directory)
 		assert.Equal(t, "test-project", status.Team)
-		// Each role keeps whether it has a terminal the page can open: the
-		// guide does, the builder that has not started does not.
+		// Each role exposes its current state and whether the page can open its terminal.
 		assert.Equal(t, []*genproject.RoleStatus{
 			{
-				Role: guide.Role, Handle: guide.Handle, HasTerminal: true, TerminalManaged: true, State: guide.State,
-				Attention: guide.Attention, Assignment: guide.Assignment,
+				Role: guide.Role, Handle: guide.Handle, HasTerminal: true, TerminalManaged: true, State: guideState,
+				Assignment: guide.Assignment,
 				Choice: &genproject.SavedAgentChoice{
 					Client: "codex", Program: "/bin/codex",
 					Permission: genproject.NewRolePermissionUnattended(&genproject.AgentExecutable{Client: "codex", Program: "/bin/codex"}),
@@ -81,8 +81,9 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 				ActiveChangeID: guide.ActiveChangeID, Activity: guide.Activity,
 			},
 			{
-				Role: builder.Role, Handle: builder.Handle, HasTerminal: false, TerminalManaged: false, State: builder.State,
-				Attention: builder.Attention, Assignment: builder.Assignment,
+				Role: builder.Role, Handle: builder.Handle, HasTerminal: builder.HasTerminal,
+				TerminalManaged: builder.TerminalManaged, State: builderState,
+				Assignment: builder.Assignment,
 			},
 		}, status.Roles)
 		if card == nil {
@@ -96,6 +97,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 
 	check("describe", "The Architect needs your attention.", nil)
 	guide.State, guide.Attention = "waiting", "none"
+	guideState = "idle"
 	questions := []*genhighbay.PersonQuestionRequest{{
 		QuestionID: "q-status-1", Role: "guide", Handle: guide.Handle,
 		Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
@@ -189,12 +191,13 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		return kinds
 	}
 	builder.State, builder.Attention, builder.Assignment = "needs_you", "permission", "unread"
+	builder.HasTerminal, builder.TerminalManaged, builder.Availability = true, true, "running"
+	builderState = "needs_terminal_input"
 	check("approve", "Review the passing check for approval.", confirmed)
-	assert.Empty(t, builderRequests())
+	assert.Equal(t, []string{"permission"}, builderRequests(), "a live prompt remains reachable while the build is paused")
 
-	// Taking the passed commit outside Highbay closes the build, so its pause
-	// no longer quiets the Builder in either view. With the build closed, the
-	// postponed revision is the change's next step, as once the take is recorded.
+	// Taking the passed commit outside Highbay closes the build. The postponed
+	// revision is the change's next step, and the live prompt stays reachable.
 	productionBuildGit(t, workspace, "merge", "--quiet", "--ff-only", candidate)
 	check("agree", "The Builder needs your attention.", confirmed)
 	assert.Equal(t, []string{"permission"}, builderRequests())
@@ -212,6 +215,8 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	check("build", "The Builder needs your attention.", adopted)
 	assert.Equal(t, []string{"permission"}, builderRequests())
 	builder.State, builder.Attention, builder.Assignment = "not_started", "none", "no_work"
+	builder.HasTerminal, builder.TerminalManaged, builder.Availability = false, false, "stopped"
+	builderState = "idle"
 	// Whether the branch took the open build decides which card the status
 	// follows, so a failed Git read fails the status as it fails the
 	// workspace, whether or not the build is paused.

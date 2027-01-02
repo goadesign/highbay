@@ -203,6 +203,8 @@ func (fixture *ignoredPathsPageFixture) GetWorkspace(ctx context.Context) (*genh
 		Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipments"),
 		Assignment: "nothing_owed", Availability: "connected", State: "waiting", Attention: "none", HasTerminal: true,
 		ManagedTerminalIDs: []string{},
+		AgentState:         genhighbay.NewAgentStateIdle(&genhighbay.AgentIdle{Session: "waiting"}),
+		LaunchAction:       genhighbay.NewAgentLaunchActionBlocked(&genhighbay.AgentLaunchBlocked{Reason: "attached_session"}),
 	}}
 	return workspace, nil
 }

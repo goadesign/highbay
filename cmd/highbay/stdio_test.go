@@ -1533,8 +1533,14 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	// Restart retires the previous managed terminal. Its old MCP process
 	// cannot bind as the Architect once the replacement is registered.
+	team, err := management.ReadTeam(t.Context())
+	require.NoError(t, err)
+	guideIndex := slices.IndexFunc(team.Roles, func(role *genhighbay.TeamRoleState) bool {
+		return role.Role == "guide"
+	})
+	require.NotEqual(t, -1, guideIndex)
 	restarted, err := management.RestartRole(t.Context(), &genhighbay.RestartTeamRolePayload{
-		Role: "guide", ManagedTerminalIDs: []string{"t1"},
+		Role: "guide", AgentHandle: team.Roles[guideIndex].Handle, ManagedTerminalIDs: []string{"t1"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "launched", restarted.Outcome)

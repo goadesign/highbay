@@ -2152,6 +2152,12 @@ type (
 		Paused bool
 		// User-owned worker sessions still observed running after a pause.
 		RunningAttachedWorkers []*BuildWorker
+		// Saved service work waiting for setup or an available Builder. Unassigned
+		// work carries the service key without an agent handle.
+		QueuedServices []*QueuedServiceWork
+		// Exact workers with unfinished work on this target, including a Builder asked
+		// to repair a previously checked service.
+		AssignedWorkers []*BuildWorker
 		// Assigned workers observed unable to continue after setup. An open working
 		// copy review remains visible when the build is paused.
 		WorkerBlockers []*BuildWorkerBlocker
@@ -3766,6 +3772,15 @@ type (
 	}
 	// QuestionSubjectChangeID is a nested type used by the generated JSON contract.
 	QuestionSubjectChangeID = string
+	// QueuedServiceWork is a nested type used by the generated JSON contract.
+	QueuedServiceWork = struct {
+		// Build target the saved service work belongs to.
+		TargetID BuildTargetID
+		// Service the Builder will work on once it can start.
+		ServiceKey string
+		// The prerequisite holding the service work.
+		Reason string
+	}
 	// ReadingSavedRepositoryCheck is a nested type used by the generated JSON contract.
 	ReadingSavedRepositoryCheck = struct{}
 	// ReadyToDraft is a nested type used by the generated JSON contract.

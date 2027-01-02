@@ -284,12 +284,14 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	})
 	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
+	Attribute("queued_services", ArrayOf(QueuedServiceWork), "Saved service work waiting for setup or an available Builder. Unassigned work carries the service key without an agent handle.")
+	Attribute("assigned_workers", ArrayOf(BuildWorker), "Exact workers with unfinished work on this target, including a Builder asked to repair a previously checked service.")
 	Attribute("worker_blockers", ArrayOf(BuildWorkerBlocker), "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.")
 	Attribute("assembled_commit", String, "Exact candidate available for verification or trial when the target has assembled.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("auto_verify_failure", AutoVerifyFailure, "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.")
 	Attribute("verification", BuildVerificationProgress, "Saved verification attempts when this target has been checked.")
 	Attribute("service_startup", ServiceStartupStatus, "Startup for project-owned commands after Highbay publishes their locations. A target with only Highbay-generated commands has no review.")
-	Required("target", "setup", "phase", "paused", "running_attached_workers", "worker_blockers")
+	Required("target", "setup", "phase", "paused", "running_attached_workers", "queued_services", "assigned_workers", "worker_blockers")
 })
 
 // VerifiedBuildTarget links a saved target to its eligible passing proof.

@@ -45,7 +45,7 @@ import type { AdoptionService, AdoptionStrategy } from "./domain/adoption";
 import { designUpdateConflictAttention } from "./domain/design-note";
 import { isActiveTestRepair } from "./domain/test-repair";
 import { architectRefreshRecovery } from "./domain/drawing-review";
-import { roleNeedsUserInput, serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
+import { type ConfigurableAgentRole } from "./domain/roles";
 import {
   agreementArchitectureForProposal, canOfferAgreementAction, type ArchitectRefreshAction,
 } from "./features/proposal/proposal-architecture";
@@ -140,6 +140,7 @@ export interface WorkspaceStageBodyProps {
   observeInlineDrafts: (read: ReadInlineAnswerDrafts) => () => void;
   unsentAnswers: readonly UnsentProposalAnswer[];
   onDraftAnswer: (draft: QuestionDraft, question: string, source?: SubmittedAnswerDraft) => StoredProposalAnswer | undefined;
+  onReadDraftAnswer: () => void;
   historyButton: React.ReactNode;
   request: Transport;
   documentDrafts: ReturnType<typeof keepDocumentDrafts>;
@@ -198,7 +199,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildPress, pendingBuild, buildRecovery, agreementPhase,
     mergedDesign, verdict, verdictError, verdictActionError, verdictReplyRecovery, verdictPending, onSelectSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, changeTitle, subjectError, designReload, proposalError, proposalPending, agreementReview,
-    questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, historyButton, request,
+    questionDraft, observeInlineDrafts, unsentAnswers, onDraftAnswer, onReadDraftAnswer, historyButton, request,
     draftScope, visit, projectName, documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice,
     onAgreeProposal, onDeferProposal, onUpdateProposal, proposalReplies, requestActions, savedServiceChoices, savedStrategyChoices,
     onChangeSavedService, onChangeSavedStrategy, onStartSavedBrief,
@@ -211,9 +212,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const subjectNotice = subjectError === null ? null : subjectReadNotice(subjectError);
 
   const { team, waiting } = workspace;
-  const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting")
+  const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.agent_state.type === "idle" && role.agent_state.value.session === "waiting")
     ? agents.openChannel : undefined;
-  const roleAttention = serverRoleAttentionByHandle(waiting);
   const workspaceAdoption = workspace.adoption;
   const workspaceMigration = workspace.migration;
   const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
@@ -225,7 +225,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       migration={showMigration ? workspaceMigration : undefined}
       designing={workspace.designing}
       roles={team.roles}
-      roleAttention={roleAttention}
       adoption={adoption} request={request}
       availability={actionAvailability}
       primaryBaselineAction={false}
@@ -666,7 +665,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const workProposal = workspace.designing.find((row) => row.change_id === changeID && row.request_revision === requestRevision);
     const recovery = editableFeedback ? currentReviewRecovery(workProposal?.review_recovery, design.snapshot.review_recovery) : undefined;
     const reviewStatus = design.snapshot.review_recovery === undefined ? design.snapshot.skeptic_status : undefined;
-    const reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && roleNeedsUserInput(role, roleAttention)))?.review_delivery;
+    const reviewDelivery = workspace.team.roles.find((role) => role.role === "skeptic" && !(role.review_delivery === "joining" && role.agent_state.type === "needs_terminal_input"))?.review_delivery;
     const navigateWithinProposal = (destination: WorkspaceAddress) => onNavigate(destination, selected);
     const reviewRecovery = recovery === undefined
       ? editableFeedback ? pendingReviewText(reviewStatus, reviewDelivery) : undefined
@@ -882,7 +881,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         draft={questionDraft} observeInlineDrafts={observeInlineDrafts}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
-        onDraft={onDraftAnswer}
+        onDraft={onDraftAnswer} onReadDraft={onReadDraftAnswer}
         onRecoverMessage={agents.openChannelFrom}
         onSendUnsentAnswer={(draft) => sendUnsentAnswer(request, agents, changeID, draft)}
         openCurrent={revisionNotice === undefined && (subjectError !== null || (successor !== undefined &&
@@ -948,7 +947,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testRepair={workspace.test_repair}
         migration={workspaceMigration}
         team={team}
-        roleAttention={roleAttention}
         adoption={adoption}
         actionAvailability={subjectError === null ? actionAvailability : "unavailable"}
         requestActions={requestActions}

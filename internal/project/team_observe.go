@@ -169,6 +169,9 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			if statusWord(terminal.Status) != statusWord(change.Status) {
 				terminal.StatusMS, terminal.statusObservedAt = 0, time.Now()
 			}
+			if change.StatusMS != 0 {
+				terminal.StatusMS = change.StatusMS
+			}
 			terminal.Status, terminal.Records, terminal.Reported = change.Status, change.Records, change.Reported
 			o.clearGuideActivityIfWaiting(terminal.Terminal)
 		case hc.TurnEnded:
@@ -378,6 +381,9 @@ func (o *teamObservation) observeRole(
 	}
 	assigned := o.currentWorkerTask(role.Role, role.Handle)
 	work.AssignedTarget = genhighbay.BuildTargetID(assigned.TargetID)
+	if workerRole(role.Role) && o.assignmentsKnown && o.assignments.BuildIdentity != nil {
+		work.BoundBuild = *o.assignments.BuildIdentity
+	}
 	var live, idle []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
@@ -416,6 +422,8 @@ func (o *teamObservation) observeRole(
 	// status, so Highbay cannot see whether it is working or waiting.
 	var unreported bool
 	managedLaunch := o.launches[role.Handle]
+	work.Observation.LaunchFailed = managedLaunch != nil && managedLaunch.refused &&
+		state.Availability == "stopped"
 	var awaitingSkepticTerminal bool
 	if role.Role == "skeptic" && o.terminalsKnown && role.ManagedTerminal != "" &&
 		managedLaunch != nil && managedLaunch.address == role.ManagedTerminal {
@@ -425,7 +433,7 @@ func (o *teamObservation) observeRole(
 	var skepticLaunching bool
 	switch {
 	case state.Availability != "running" && state.Availability != "connected" &&
-		managedLaunch != nil && (managedLaunch.address == "" || awaitingSkepticTerminal):
+		managedLaunch != nil && !managedLaunch.refused && (managedLaunch.address == "" || awaitingSkepticTerminal):
 		// The last snapshot predates this launch. Wait for the new terminal
 		// before treating an earlier end as the state of the launched role.
 		state.Availability = "unknown"
@@ -433,7 +441,7 @@ func (o *teamObservation) observeRole(
 		skepticLaunching = role.Role == "skeptic"
 	case len(live) > 1:
 		// Two live terminals claim the role: neither can be called its state.
-		state.HasTerminal = true
+		work.Observation.CompetingTerminals = true
 	case len(live) == 1:
 		state.HasTerminal = true
 		state.TerminalManaged = live[0].Labels[labelManaged] == "true"
@@ -443,6 +451,9 @@ func (o *teamObservation) observeRole(
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
+		if state.State == "needs_you" {
+			work.Observation.Prompt = observedTerminalPrompt(terminal.Terminal, state.TerminalManaged, state.Attention)
+		}
 		unreported = terminal.Reason == "" && !terminal.Reported && terminal.Status == nil && terminal.CreatedMS != 0
 		if unreported && (state.State == "starting" || state.State == "unknown") {
 			// A report this program made shows it has started, though not
@@ -451,6 +462,7 @@ func (o *teamObservation) observeRole(
 				state.State = "unknown"
 			}
 			parked := watching && foregroundChorusWatch(terminal.Foreground, role.Handle)
+			work.Observation.Parked = parked
 			applyUnreportedWork(state, step, parked)
 		}
 		// A foreground watch blocks the terminal. A background watch can
@@ -491,6 +503,7 @@ func (o *teamObservation) observeRole(
 		state.State = "not_started"
 	}
 	observedState := state.State
+	work.Observation.WaitingForAssignment = step != nil && step.pending && step.step == controlplane.WaitingForAssignment
 	if activeTeamState(state.State) && state.State != "waiting" && step != nil {
 		applyRoleActivity(state, step)
 	}
@@ -925,6 +938,42 @@ func terminalState(
 		return "needs_you", "unknown", since
 	}
 	return "unknown", "none", time.Time{}
+}
+
+// observedTerminalPrompt passes through the blocked live program's report for
+// the owner. The platform timestamp is available on snapshots and on newer
+// status events. The time Highbay saw a report is not the time the state changed.
+func observedTerminalPrompt(terminal hc.Terminal, managed bool, reason string) *genhighbay.TerminalPrompt {
+	if reason == "unknown" {
+		reason = "unspecified"
+	}
+	prompt := &genhighbay.TerminalPrompt{
+		Reason: reason, Terminal: "attached",
+		Title:   boundedPromptText(terminal.Status.Title, 160),
+		Message: boundedPromptText(terminal.Status.Msg, 512),
+	}
+	if managed {
+		prompt.Terminal = "managed"
+	}
+	if terminal.StatusMS != 0 {
+		prompt.Since = new(terminalTime(terminal.StatusMS).UTC().Format(time.RFC3339Nano))
+	}
+	return prompt
+}
+
+// boundedPromptText keeps a report's original characters at the workspace's
+// display limit, without splitting a multibyte character or making up text.
+func boundedPromptText(message string, limit int) *string {
+	if message == "" {
+		return nil
+	}
+	for index := range message {
+		if limit == 0 {
+			return new(message[:index])
+		}
+		limit--
+	}
+	return &message
 }
 
 // terminalProgramFailed recognizes an abnormal end even when Herdr has

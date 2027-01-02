@@ -16,8 +16,8 @@ import { createChannelReading } from "./features/agents/channel-reading";
 import { createActivityDraftActions, personReplyKey, postedFromSend, type AgentMessageDraft } from "./features/agents/message-draft";
 import { createModelActions, type PendingRestart } from "./features/agents/model-actions";
 import {
-  formatMessageSender, hasCompetingManagedTerminals, roleOwesRestart, serverRoleAttentionByHandle,
-  type ConfigurableAgentRole, type RoleAttentionMap,
+  formatMessageSender, hasCompetingManagedTerminals, canRestartErroredRole,
+  type ConfigurableAgentRole,
 } from "./domain/roles";
 import type {
   ConversationActivity, ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations,
@@ -180,9 +180,9 @@ export function createAgentsController(host: AgentsControllerHost) {
       const matching = roles.find((item) => item.handle === failure.handle);
       // Models can restart a healthy terminal to apply a preference. Recovery
       // from a stopped terminal follows the server's attention state instead.
-      if (matching === undefined || matching.availability === "connected" || matching.state === "starting" ||
+      if (matching === undefined || matching.availability === "connected" || matching.agent_state.type === "starting" ||
         (failure.source === "workspace" && !hasCompetingManagedTerminals(matching) &&
-          !roleOwesRestart(matching, serverRoleAttentionByHandle(waiting)))) {
+          !canRestartErroredRole(matching))) {
         state.restartFailure = null;
       }
     }
@@ -311,11 +311,10 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function deliveryTracker(
     team: TeamSnapshot | undefined,
-    roleAttention: RoleAttentionMap = new Map(),
   ): MessageDeliveryTracker | undefined {
     if (team === undefined) return undefined;
     const source = mergedMessages(team);
-    return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention);
+    return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel);
   }
 
   function setNeedsYouOpen(open: boolean) {

@@ -327,10 +327,11 @@ type ReplaceBuildPayload struct {
 	Next string
 }
 
-// Observed activity, terminal, attention, and assignment of one registered
-// role. This shape lets the CLI read a running server from before role
-// availability was added.
+// An agent's current state for the project status command.
 type RoleStatus struct {
+	// Current state of this agent, derived from its observed session and saved
+	// work.
+	State string
 	// Registered role.
 	Role string
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -345,17 +346,10 @@ type RoleStatus struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged bool
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State string
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention string
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -381,10 +375,9 @@ type RoleStatus struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *TeamRoleProgress
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -1067,6 +1060,9 @@ func validatejsonProjectTeamTransport(value *jsonProjectTeamTransport) (err erro
 
 // jsonRoleStatusTransport stores JSON fields until they have been validated.
 type jsonRoleStatusTransport struct {
+	// Current state of this agent, derived from its observed session and saved
+	// work.
+	State *string `json:"state"`
 	// Registered role.
 	Role *string `json:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -1081,17 +1077,10 @@ type jsonRoleStatusTransport struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged *bool `json:"terminal_managed"`
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State *string `json:"state"`
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string `json:"state_since,omitempty"`
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention *string `json:"attention"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -1117,10 +1106,9 @@ type jsonRoleStatusTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *projectStatusIntTransport `json:"channel_read_seq,omitempty"`
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -1132,6 +1120,9 @@ type jsonRoleStatusTransport struct {
 func validatejsonRoleStatusTransport(value *jsonRoleStatusTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
 	if value.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
@@ -1145,14 +1136,13 @@ func validatejsonRoleStatusTransport(value *jsonRoleStatusTransport) (err error)
 	if value.TerminalManaged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", "body"))
 	}
-	if value.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
-	}
-	if value.Attention == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
-	}
 	if value.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.State != nil {
+		if utf8.RuneCountInString(*value.State) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.state", *value.State, utf8.RuneCountInString(*value.State), 1, true))
+		}
 	}
 	if value.Role != nil {
 		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair" || *value.Role == "legacy_cleanup") {
@@ -1164,18 +1154,8 @@ func validatejsonRoleStatusTransport(value *jsonRoleStatusTransport) (err error)
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
 	}
-	if value.State != nil {
-		if !(*value.State == "not_started" || *value.State == "ended" || *value.State == "starting" || *value.State == "needs_you" || *value.State == "working" || *value.State == "waiting" || *value.State == "error" || *value.State == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-		}
-	}
 	if value.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *value.StateSince, goa.FormatDateTime))
-	}
-	if value.Attention != nil {
-		if !(*value.Attention == "none" || *value.Attention == "permission" || *value.Attention == "question" || *value.Attention == "auth" || *value.Attention == "silent" || *value.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
-		}
 	}
 	if value.Assignment != nil {
 		if !(*value.Assignment == "unread" || *value.Assignment == "nothing_owed" || *value.Assignment == "no_work" || *value.Assignment == "unknown") {
@@ -1634,6 +1614,9 @@ func validateProjectStatusOriginal(value *ProjectStatus) (err error) {
 
 // validateRoleStatusOriginal checks the original typed value before JSON conversion.
 func validateRoleStatusOriginal(value *RoleStatus) (err error) {
+	if utf8.RuneCountInString(value.State) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.state", value.State, utf8.RuneCountInString(value.State), 1, true))
+	}
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
@@ -1642,14 +1625,8 @@ func validateRoleStatusOriginal(value *RoleStatus) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
 	}
-	if !(value.State == "not_started" || value.State == "ended" || value.State == "starting" || value.State == "needs_you" || value.State == "working" || value.State == "waiting" || value.State == "error" || value.State == "unknown") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-	}
 	if value.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("value.state_since", *value.StateSince, goa.FormatDateTime))
-	}
-	if !(value.Attention == "none" || value.Attention == "permission" || value.Attention == "question" || value.Attention == "auth" || value.Attention == "silent" || value.Attention == "unknown") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attention", value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
 	}
 	if !(value.Assignment == "unread" || value.Assignment == "nothing_owed" || value.Assignment == "no_work" || value.Assignment == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.assignment", value.Assignment, []any{"unread", "nothing_owed", "no_work", "unknown"}))
@@ -3224,14 +3201,13 @@ func EncodeRoleStatus(in *RoleStatus) ([]byte, error) {
 	var body *jsonRoleStatusTransport
 	{
 		body = &jsonRoleStatusTransport{
+			State:            &in.State,
 			Role:             &in.Role,
 			ServiceKey:       in.ServiceKey,
 			Handle:           &in.Handle,
 			HasTerminal:      &in.HasTerminal,
 			TerminalManaged:  &in.TerminalManaged,
-			State:            &in.State,
 			StateSince:       in.StateSince,
-			Attention:        &in.Attention,
 			Assignment:       &in.Assignment,
 			AttachedClient:   in.AttachedClient,
 			ActiveChangeID:   in.ActiveChangeID,
@@ -3291,14 +3267,13 @@ func ValidateRoleStatusValue(in *RoleStatus) error {
 	var body *jsonRoleStatusTransport
 	{
 		body = &jsonRoleStatusTransport{
+			State:            &in.State,
 			Role:             &in.Role,
 			ServiceKey:       in.ServiceKey,
 			Handle:           &in.Handle,
 			HasTerminal:      &in.HasTerminal,
 			TerminalManaged:  &in.TerminalManaged,
-			State:            &in.State,
 			StateSince:       in.StateSince,
-			Attention:        &in.Attention,
 			Assignment:       &in.Assignment,
 			AttachedClient:   in.AttachedClient,
 			ActiveChangeID:   in.ActiveChangeID,
@@ -3362,14 +3337,13 @@ func DecodeRoleStatus(data []byte) (out *RoleStatus, err error) {
 	}
 	{
 		out = &RoleStatus{
+			State:            *body.State,
 			Role:             *body.Role,
 			ServiceKey:       body.ServiceKey,
 			Handle:           *body.Handle,
 			HasTerminal:      *body.HasTerminal,
 			TerminalManaged:  *body.TerminalManaged,
-			State:            *body.State,
 			StateSince:       body.StateSince,
-			Attention:        *body.Attention,
 			Assignment:       *body.Assignment,
 			AttachedClient:   body.AttachedClient,
 			ActiveChangeID:   body.ActiveChangeID,
@@ -3993,14 +3967,13 @@ func decodeProjectTeamRoleTransportToProjectTeamRole(v *jsonProjectTeamRoleTrans
 
 func decodeRoleStatusTransportToRoleStatus(v *jsonRoleStatusTransport) *RoleStatus {
 	res := &RoleStatus{
+		State:            *v.State,
 		Role:             *v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           *v.Handle,
 		HasTerminal:      *v.HasTerminal,
 		TerminalManaged:  *v.TerminalManaged,
-		State:            *v.State,
 		StateSince:       v.StateSince,
-		Attention:        *v.Attention,
 		Assignment:       *v.Assignment,
 		AttachedClient:   v.AttachedClient,
 		ActiveChangeID:   v.ActiveChangeID,
@@ -4174,14 +4147,13 @@ func encodeProjectTeamRoleToProjectTeamRoleTransport(v *ProjectTeamRole) *jsonPr
 
 func encodeRoleStatusToRoleStatusTransport(v *RoleStatus) *jsonRoleStatusTransport {
 	res := &jsonRoleStatusTransport{
+		State:            &v.State,
 		Role:             &v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           &v.Handle,
 		HasTerminal:      &v.HasTerminal,
 		TerminalManaged:  &v.TerminalManaged,
-		State:            &v.State,
 		StateSince:       v.StateSince,
-		Attention:        &v.Attention,
 		Assignment:       &v.Assignment,
 		AttachedClient:   v.AttachedClient,
 		ActiveChangeID:   v.ActiveChangeID,
@@ -4990,13 +4962,6 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 			); err != nil {
 				return err
 			}
-		case "attention":
-			if err := validateAgentExecutableJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.",
-			); err != nil {
-				return err
-			}
 		case "channel_read_seq":
 			if err := validateProjectStatusJSONValue4(
 				generatedJSONChildPath(path, key, false),
@@ -5049,7 +5014,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 		case "progress":
 			if err := validateProjectStatusJSONValue8(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Last checklist this role's program reported, present only while Highbay sees the role working, or waiting between turns of the build assignment the checklist belongs to. Activity shows any other report as the role's dated last report. The state field still describes the terminal's current activity.",
+				typed[key], "Last checklist this role's program reported, present while Highbay sees the role working or waiting between turns of the assignment the checklist belongs to. Activity shows other reports as dated history.",
 			); err != nil {
 				return err
 			}
@@ -5070,14 +5035,14 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 		case "state":
 			if err := validateAgentExecutableJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Current role state; unknown means herdr-core and Chorus cannot establish it.",
+				typed[key], "Current state of this agent, derived from its observed session and saved work.",
 			); err != nil {
 				return err
 			}
 		case "state_since":
 			if err := validateAgentExecutableJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.",
+				typed[key], "UTC time of the latest observed session transition, when known. Highbay uses the terminal's recorded time or the time it received the transition in the live stream.",
 			); err != nil {
 				return err
 			}
@@ -5095,7 +5060,6 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 				"activity_since",
 				"assignment",
 				"attached_client",
-				"attention",
 				"channel_read_seq",
 				"choice",
 				"handle",
@@ -6248,6 +6212,9 @@ func checkProjectStatusRoleStatusValue(in *RoleStatus, active map[any]bool) (str
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if !utf8.ValidString(string(in.State)) {
+			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
+		}
 		if !utf8.ValidString(string(in.Role)) {
 			return generatedJSONChildPath("", "role", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -6259,16 +6226,10 @@ func checkProjectStatusRoleStatusValue(in *RoleStatus, active map[any]bool) (str
 		if !utf8.ValidString(string(in.Handle)) {
 			return generatedJSONChildPath("", "handle", false), fmt.Errorf("invalid UTF-8")
 		}
-		if !utf8.ValidString(string(in.State)) {
-			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
-		}
 		if in.StateSince != nil {
 			if !utf8.ValidString(string(*in.StateSince)) {
 				return generatedJSONChildPath("", "state_since", false), fmt.Errorf("invalid UTF-8")
 			}
-		}
-		if !utf8.ValidString(string(in.Attention)) {
-			return generatedJSONChildPath("", "attention", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Assignment)) {
 			return generatedJSONChildPath("", "assignment", false), fmt.Errorf("invalid UTF-8")

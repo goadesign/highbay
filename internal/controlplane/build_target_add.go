@@ -127,7 +127,7 @@ func (c *ControlPlane) addToOpenBuild(
 	} else {
 		finish()
 	}
-	return saved.targetProgress(WorkspaceTeam{}, false), nil
+	return saved.targetProgress(WorkspaceTeam{}, roleAttentionContext{}), nil
 }
 
 // acceptAddedAgreements updates one project build record after checking both

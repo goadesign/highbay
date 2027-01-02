@@ -390,6 +390,8 @@ paths:
                             - phase
                             - paused
                             - running_attached_workers
+                            - queued_services
+                            - assigned_workers
                             - worker_blockers
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -497,6 +499,8 @@ paths:
                             - phase
                             - paused
                             - running_attached_workers
+                            - queued_services
+                            - assigned_workers
                             - worker_blockers
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -573,6 +577,8 @@ paths:
                             - phase
                             - paused
                             - running_attached_workers
+                            - queued_services
+                            - assigned_workers
                             - worker_blockers
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -635,6 +641,8 @@ paths:
                             - phase
                             - paused
                             - running_attached_workers
+                            - queued_services
+                            - assigned_workers
                             - worker_blockers
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -694,6 +702,8 @@ paths:
                             - phase
                             - paused
                             - running_attached_workers
+                            - queued_services
+                            - assigned_workers
                             - worker_blockers
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -1369,6 +1379,8 @@ paths:
                             - phase
                             - paused
                             - running_attached_workers
+                            - queued_services
+                            - assigned_workers
                             - worker_blockers
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -1668,6 +1680,8 @@ paths:
                             - phase
                             - paused
                             - running_attached_workers
+                            - queued_services
+                            - assigned_workers
                             - worker_blockers
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -8958,6 +8972,7 @@ paths:
                   schema:
                     $ref: '#/definitions/HighbayRestartTeamRoleRequestBody'
                     required:
+                        - agent_handle
                         - managed_terminal_ids
             responses:
                 "200":
@@ -8980,7 +8995,7 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        conflict: More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
+                        conflict: The selected agent changed, more than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
 
                         role_not_running: The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
                     schema:
@@ -13953,6 +13968,44 @@ definitions:
         required:
             - client
             - program
+    AgentIdle:
+        title: AgentIdle
+        type: object
+        properties:
+            session:
+                type: string
+                description: Whether the agent never started, is waiting, reported an error from a live session, has stopped, or has no current session observation.
+                example: stopped
+                enum:
+                    - not_started
+                    - waiting
+                    - failed
+                    - stopped
+                    - unknown
+        description: The agent has no active work that needs its attention. A dated report or completed service check can still be shown as history.
+        example:
+            session: stopped
+        required:
+            - session
+    AgentLaunchBlocked:
+        title: AgentLaunchBlocked
+        type: object
+        properties:
+            reason:
+                type: string
+                description: The observed assignment, terminal ownership, or launch condition that prevents the action.
+                example: launch_in_progress
+                enum:
+                    - attached_session
+                    - observation_unavailable
+                    - launch_in_progress
+                    - no_assignment
+                    - operation_owned
+        description: The agent cannot be started or restarted directly from its current workspace entry.
+        example:
+            reason: launch_in_progress
+        required:
+            - reason
     AgentPolicy:
         title: AgentPolicy
         type: object
@@ -14013,6 +14066,26 @@ definitions:
             - keep_recent_turns
             - cache_after_system
             - cache_after_tools
+    AgentRecovery:
+        title: AgentRecovery
+        type: object
+        properties:
+            reason:
+                type: string
+                description: Work needs an agent that did not start, failed to launch, stopped, or missed Highbay's tools on its first turn.
+                example: launch_failed
+                enum:
+                    - not_started
+                    - session_failed
+                    - launch_failed
+                    - first_turn_without_tools
+                    - stopped_while_owed
+                    - stopped_before_open
+        description: The observed reason an agent cannot continue work Highbay needs it to perform.
+        example:
+            reason: launch_failed
+        required:
+            - reason
     AgentReport:
         title: AgentReport
         type: object
@@ -14111,6 +14184,59 @@ definitions:
             - reported_at
             - steps
             - subject
+    AgentRestart:
+        title: AgentRestart
+        type: object
+        description: The project owner can confirm ending the observed managed terminals and restarting the exact agent.
+        example: {}
+    AgentStart:
+        title: AgentStart
+        type: object
+        description: The project owner can start the registered agent without ending any running program.
+        example: {}
+    AgentStarting:
+        title: AgentStarting
+        type: object
+        description: Highbay accepted a start or automatic replacement, or observed the live terminal starting its program.
+        example: {}
+    AgentStatusUnavailable:
+        title: AgentStatusUnavailable
+        type: object
+        properties:
+            last_report:
+                $ref: '#/definitions/AgentReport'
+            reason:
+                type: string
+                description: Whether Highbay cannot read the session, the live terminal gave no status, or competing terminals prevent it from identifying the session.
+                example: observation_unavailable
+                enum:
+                    - observation_unavailable
+                    - no_terminal_status
+                    - competing_terminals
+        description: The agent owes work, and Highbay has no confirmed current work or prompt. The owner can inspect the available terminal or use an admitted recovery action.
+        example:
+            last_report:
+                headline: 3f
+                reported_at: "2001-11-20T00:00:21Z"
+                steps:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                subject:
+                    type: request
+                    value: 2j2
+            reason: observation_unavailable
+        required:
+            - reason
     AgentToolWork:
         title: AgentToolWork
         type: object
@@ -14132,6 +14258,11 @@ definitions:
         required:
             - agent_id
             - name
+    AgentWorking:
+        title: AgentWorking
+        type: object
+        description: A current agent turn, foreground process, or pending operation that Highbay observed doing work.
+        example: {}
     AgreedChangeSummary:
         title: AgreedChangeSummary
         type: object
@@ -17300,6 +17431,24 @@ definitions:
                 description: Exact candidate available for verification or trial when the target has assembled.
                 example: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            assigned_workers:
+                type: array
+                items:
+                    $ref: '#/definitions/BuildWorker'
+                description: Exact workers with unfinished work on this target, including a Builder asked to repair a previously checked service.
+                example:
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
             auto_verify_failure:
                 $ref: '#/definitions/AutoVerifyFailure'
             paused:
@@ -17322,6 +17471,18 @@ definitions:
                     - review_ready
             previous_target:
                 $ref: '#/definitions/BuildTarget'
+            queued_services:
+                type: array
+                items:
+                    $ref: '#/definitions/QueuedServiceWork'
+                description: Saved service work waiting for setup or an available Builder. Unassigned work carries the service key without an agent handle.
+                example:
+                    - reason: builder_slot
+                      service_key: akg
+                      target_id: 592dfbd056af2253afdd30b581624d0a
+                    - reason: builder_slot
+                      service_key: akg
+                      target_id: 592dfbd056af2253afdd30b581624d0a
             running_attached_workers:
                 type: array
                 items:
@@ -17375,6 +17536,19 @@ definitions:
         description: The newest accepted target and the current state of its build. A worker still on an earlier target keeps its copy until its own next step.
         example:
             assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+            assigned_workers:
+                - handle: z
+                  role: test_writer
+                  service_key: p
+                - handle: z
+                  role: test_writer
+                  service_key: p
+                - handle: z
+                  role: test_writer
+                  service_key: p
+                - handle: z
+                  role: test_writer
+                  service_key: p
             auto_verify_failure:
                 failed_at: "1991-02-13T07:56:09Z"
                 reason: f
@@ -17391,6 +17565,13 @@ definitions:
                 id: 592dfbd056af2253afdd30b581624d0a
                 project_branch: o
                 project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+            queued_services:
+                - reason: builder_slot
+                  service_key: akg
+                  target_id: 592dfbd056af2253afdd30b581624d0a
+                - reason: builder_slot
+                  service_key: akg
+                  target_id: 592dfbd056af2253afdd30b581624d0a
             running_attached_workers:
                 - handle: z
                   role: test_writer
@@ -17548,6 +17729,8 @@ definitions:
             - phase
             - paused
             - running_attached_workers
+            - queued_services
+            - assigned_workers
             - worker_blockers
     BuildTargetSetup:
         title: BuildTargetSetup
@@ -19842,6 +20025,19 @@ definitions:
                         state: building
                     target_progress:
                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                        assigned_workers:
+                            - handle: z
+                              role: test_writer
+                              service_key: p
+                            - handle: z
+                              role: test_writer
+                              service_key: p
+                            - handle: z
+                              role: test_writer
+                              service_key: p
+                            - handle: z
+                              role: test_writer
+                              service_key: p
                         auto_verify_failure:
                             failed_at: "1991-02-13T07:56:09Z"
                             reason: f
@@ -19858,6 +20054,13 @@ definitions:
                             id: 592dfbd056af2253afdd30b581624d0a
                             project_branch: o
                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        queued_services:
+                            - reason: builder_slot
+                              service_key: akg
+                              target_id: 592dfbd056af2253afdd30b581624d0a
+                            - reason: builder_slot
+                              service_key: akg
+                              target_id: 592dfbd056af2253afdd30b581624d0a
                         running_attached_workers:
                             - handle: z
                               role: test_writer
@@ -20676,6 +20879,19 @@ definitions:
                     state: building
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                    assigned_workers:
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
@@ -20692,6 +20908,13 @@ definitions:
                         id: 592dfbd056af2253afdd30b581624d0a
                         project_branch: o
                         project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                    queued_services:
+                        - reason: builder_slot
+                          service_key: akg
+                          target_id: 592dfbd056af2253afdd30b581624d0a
+                        - reason: builder_slot
+                          service_key: akg
+                          target_id: 592dfbd056af2253afdd30b581624d0a
                     running_attached_workers:
                         - handle: z
                           role: test_writer
@@ -26102,7 +26325,7 @@ definitions:
             status:
                 type: string
                 description: Observed status. Between steps keeps the checklist of the role's current build assignment while the role waits between turns.
-                example: permission
+                example: queued
                 enum:
                     - starting
                     - waiting_to_open
@@ -26115,6 +26338,9 @@ definitions:
                     - error
                     - input
                     - first_turn_without_tools
+                    - queued
+                    - paused
+                    - status_unavailable
             steps:
                 type: array
                 items:
@@ -26136,7 +26362,7 @@ definitions:
         description: A registered agent's current work, waiting state, or need for input.
         example:
             headline: Deleniti repellendus.
-            status: permission
+            status: queued
             steps:
                 - detail: "12"
                   status: pending
@@ -52918,6 +53144,11 @@ definitions:
         title: HighbayRestartTeamRoleRequestBody
         type: object
         properties:
+            agent_handle:
+                type: string
+                description: Exact handle the owner selected. A stale handle cannot restart a replacement agent.
+                example: "5"
+                pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
             choice:
                 $ref: '#/definitions/RoleAgentModel'
             managed_terminal_ids:
@@ -52932,6 +53163,7 @@ definitions:
                     - xce
                     - i
         example:
+            agent_handle: "5"
             choice:
                 client: antigravity
                 model: Fugiat occaecati repudiandae aut.
@@ -52942,6 +53174,7 @@ definitions:
                 - xce
                 - i
         required:
+            - agent_handle
             - managed_terminal_ids
     HighbayRestartTeamRoleResponseBody:
         title: HighbayRestartTeamRoleResponseBody
@@ -65254,6 +65487,19 @@ definitions:
                     state: building
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                    assigned_workers:
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
@@ -65270,6 +65516,13 @@ definitions:
                         id: 592dfbd056af2253afdd30b581624d0a
                         project_branch: o
                         project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                    queued_services:
+                        - reason: builder_slot
+                          service_key: akg
+                          target_id: 592dfbd056af2253afdd30b581624d0a
+                        - reason: builder_slot
+                          service_key: akg
+                          target_id: 592dfbd056af2253afdd30b581624d0a
                     running_attached_workers:
                         - handle: z
                           role: test_writer
@@ -67186,6 +67439,20 @@ definitions:
         type: object
         description: The design dependency check passed. Its saved result keeps the slot until the next step, such as the baseline tests, takes it or the slot is released.
         example: {}
+    PausedAgentWork:
+        title: PausedAgentWork
+        type: object
+        properties:
+            target_id:
+                type: string
+                description: The paused target the owner can resume to continue this work.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+        description: Work bound to a build target that the owner paused. The agent may still have an attached terminal the owner controls.
+        example:
+            target_id: 592dfbd056af2253afdd30b581624d0a
+        required:
+            - target_id
     PendingBriefCorrection:
         title: PendingBriefCorrection
         type: object
@@ -68673,7 +68940,6 @@ definitions:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: claude
@@ -68739,7 +69005,7 @@ definitions:
                         updated_at: "2014-03-11T06:07:44Z"
                       role: skeptic
                       service_key: j
-                      state: starting
+                      state: ph
                       state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
                     - active_change_id: Nemo quia rerum.
@@ -68747,7 +69013,6 @@ definitions:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: claude
@@ -68813,7 +69078,7 @@ definitions:
                         updated_at: "2014-03-11T06:07:44Z"
                       role: skeptic
                       service_key: j
-                      state: starting
+                      state: ph
                       state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
                     - active_change_id: Nemo quia rerum.
@@ -68821,7 +69086,6 @@ definitions:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: claude
@@ -68887,7 +69151,7 @@ definitions:
                         updated_at: "2014-03-11T06:07:44Z"
                       role: skeptic
                       service_key: j
-                      state: starting
+                      state: ph
                       state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
                     - active_change_id: Nemo quia rerum.
@@ -68895,7 +69159,6 @@ definitions:
                       activity_since: "1999-05-11T14:38:52Z"
                       assignment: unread
                       attached_client: claude
-                      attention: question
                       channel_read_seq: 1586972001593170715
                       choice:
                         client: claude
@@ -68961,7 +69224,7 @@ definitions:
                         updated_at: "2014-03-11T06:07:44Z"
                       role: skeptic
                       service_key: j
-                      state: starting
+                      state: ph
                       state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
             stage:
@@ -68992,7 +69255,6 @@ definitions:
                   activity_since: "1999-05-11T14:38:52Z"
                   assignment: unread
                   attached_client: claude
-                  attention: question
                   channel_read_seq: 1586972001593170715
                   choice:
                     client: claude
@@ -69058,7 +69320,7 @@ definitions:
                     updated_at: "2014-03-11T06:07:44Z"
                   role: skeptic
                   service_key: j
-                  state: starting
+                  state: ph
                   state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
                 - active_change_id: Nemo quia rerum.
@@ -69066,7 +69328,6 @@ definitions:
                   activity_since: "1999-05-11T14:38:52Z"
                   assignment: unread
                   attached_client: claude
-                  attention: question
                   channel_read_seq: 1586972001593170715
                   choice:
                     client: claude
@@ -69132,7 +69393,7 @@ definitions:
                     updated_at: "2014-03-11T06:07:44Z"
                   role: skeptic
                   service_key: j
-                  state: starting
+                  state: ph
                   state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
                 - active_change_id: Nemo quia rerum.
@@ -69140,7 +69401,6 @@ definitions:
                   activity_since: "1999-05-11T14:38:52Z"
                   assignment: unread
                   attached_client: claude
-                  attention: question
                   channel_read_seq: 1586972001593170715
                   choice:
                     client: claude
@@ -69206,7 +69466,7 @@ definitions:
                     updated_at: "2014-03-11T06:07:44Z"
                   role: skeptic
                   service_key: j
-                  state: starting
+                  state: ph
                   state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
                 - active_change_id: Nemo quia rerum.
@@ -69214,7 +69474,6 @@ definitions:
                   activity_since: "1999-05-11T14:38:52Z"
                   assignment: unread
                   attached_client: claude
-                  attention: question
                   channel_read_seq: 1586972001593170715
                   choice:
                     client: claude
@@ -69280,7 +69539,7 @@ definitions:
                     updated_at: "2014-03-11T06:07:44Z"
                   role: skeptic
                   service_key: j
-                  state: starting
+                  state: ph
                   state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
             stage: merged
@@ -71473,6 +71732,36 @@ definitions:
             - previous
             - decision_key
             - option
+    QueuedServiceWork:
+        title: QueuedServiceWork
+        type: object
+        properties:
+            reason:
+                type: string
+                description: The prerequisite holding the service work.
+                example: builder_slot
+                enum:
+                    - builder_slot
+                    - build_setup
+            service_key:
+                type: string
+                description: Service the Builder will work on once it can start.
+                example: akg
+                minLength: 1
+            target_id:
+                type: string
+                description: Build target the saved service work belongs to.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+        description: Saved service work that must wait for an available Builder or for Highbay to prepare the build target.
+        example:
+            reason: builder_slot
+            service_key: akg
+            target_id: 592dfbd056af2253afdd30b581624d0a
+        required:
+            - target_id
+            - service_key
+            - reason
     ReadCheckOutputPayload:
         title: ReadCheckOutputPayload
         type: object
@@ -74213,17 +74502,6 @@ definitions:
                     - antigravity
                     - cursor
                     - opencode
-            attention:
-                type: string
-                description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
-                example: question
-                enum:
-                    - none
-                    - permission
-                    - question
-                    - auth
-                    - silent
-                    - unknown
             channel_read_seq:
                 type: integer
                 description: Highest project-channel message sequence number Chorus reports this role has read, when known.
@@ -74287,34 +74565,25 @@ definitions:
                 minLength: 1
             state:
                 type: string
-                description: Current role state; unknown means herdr-core and Chorus cannot establish it.
-                example: starting
-                enum:
-                    - not_started
-                    - ended
-                    - starting
-                    - needs_you
-                    - working
-                    - waiting
-                    - error
-                    - unknown
+                description: Current state of this agent, derived from its observed session and saved work.
+                example: ph
+                minLength: 1
             state_since:
                 type: string
-                description: UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.
+                description: UTC time of the latest observed session transition, when known. Highbay uses the terminal's recorded time or the time it received the transition in the live stream.
                 example: "1992-09-08T17:31:18Z"
                 format: date-time
             terminal_managed:
                 type: boolean
                 description: True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.
                 example: false
-        description: Observed activity, terminal, attention, and assignment of one registered role. This shape lets the CLI read a running server from before role availability was added.
+        description: An agent's current state for the project status command.
         example:
             active_change_id: Nemo quia rerum.
             activity: Rerum ipsum voluptatum ut sed.
             activity_since: "1999-05-11T14:38:52Z"
             assignment: unread
             attached_client: claude
-            attention: question
             channel_read_seq: 1586972001593170715
             choice:
                 client: claude
@@ -74380,16 +74649,15 @@ definitions:
                 updated_at: "2014-03-11T06:07:44Z"
             role: skeptic
             service_key: j
-            state: starting
+            state: ph
             state_since: "1992-09-08T17:31:18Z"
             terminal_managed: false
         required:
+            - state
             - role
             - handle
             - has_terminal
             - terminal_managed
-            - state
-            - attention
             - assignment
     RunningChecks:
         title: RunningChecks
@@ -80249,6 +80517,19 @@ definitions:
                 state: building
             target_progress:
                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                assigned_workers:
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
                 auto_verify_failure:
                     failed_at: "1991-02-13T07:56:09Z"
                     reason: f
@@ -80265,6 +80546,13 @@ definitions:
                     id: 592dfbd056af2253afdd30b581624d0a
                     project_branch: o
                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                queued_services:
+                    - reason: builder_slot
+                      service_key: akg
+                      target_id: 592dfbd056af2253afdd30b581624d0a
+                    - reason: builder_slot
+                      service_key: akg
+                      target_id: 592dfbd056af2253afdd30b581624d0a
                 running_attached_workers:
                     - handle: z
                       role: test_writer
@@ -95212,6 +95500,102 @@ definitions:
                 description: UTC time when Highbay started the operation described by activity, when known.
                 example: "2001-05-16T00:18:51Z"
                 format: date-time
+            agent_state:
+                type: object
+                description: The agent's current state, derived by Highbay from its work and the observed session.
+                example:
+                    type: paused
+                    value:
+                        target_id: 592dfbd056af2253afdd30b581624d0a
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - needs_terminal_input
+                        value:
+                            $ref: '#/definitions/TerminalPrompt'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - recovery
+                        value:
+                            $ref: '#/definitions/AgentRecovery'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - starting
+                        value:
+                            $ref: '#/definitions/AgentStarting'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - working
+                        value:
+                            $ref: '#/definitions/AgentWorking'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - queued
+                        value:
+                            $ref: '#/definitions/QueuedServiceWork'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - status_unavailable
+                        value:
+                            $ref: '#/definitions/AgentStatusUnavailable'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - paused
+                        value:
+                            $ref: '#/definitions/PausedAgentWork'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - idle
+                        value:
+                            $ref: '#/definitions/AgentIdle'
+                      required:
+                        - type
+                        - value
             assignment:
                 type: string
                 description: unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).
@@ -95233,14 +95617,13 @@ definitions:
                     - opencode
             attention:
                 type: string
-                description: Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.
+                description: Kind of block reported by the terminal, or none when it did not report a block.
                 example: permission
                 enum:
                     - none
                     - permission
                     - question
                     - auth
-                    - silent
                     - unknown
             availability:
                 type: string
@@ -95271,6 +95654,46 @@ definitions:
                 type: boolean
                 description: True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.
                 example: false
+            launch_action:
+                type: object
+                description: Action available to the owner for the exact agent and the currently observed managed terminal set.
+                example:
+                    type: start
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - start
+                        value:
+                            $ref: '#/definitions/AgentStart'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - restart
+                        value:
+                            $ref: '#/definitions/AgentRestart'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - blocked
+                        value:
+                            $ref: '#/definitions/AgentLaunchBlocked'
+                      required:
+                        - type
+                        - value
             launched:
                 $ref: '#/definitions/ManagedAgentLaunch'
             managed_terminal_ids:
@@ -95332,7 +95755,7 @@ definitions:
                 minLength: 1
             state:
                 type: string
-                description: Current role state; unknown means herdr-core and Chorus cannot establish it.
+                description: Raw session observation used by Highbay to derive agent_state.
                 example: ended
                 enum:
                     - not_started
@@ -95345,7 +95768,7 @@ definitions:
                     - unknown
             state_since:
                 type: string
-                description: UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.
+                description: UTC time of the latest observed session transition, when known. Highbay uses the terminal's recorded time or the time it received the transition in the live stream.
                 example: "1997-11-01T16:28:56Z"
                 format: date-time
             terminal_managed:
@@ -95357,6 +95780,10 @@ definitions:
             active_change_id: Doloribus numquam aliquam.
             activity: Error placeat amet atque et.
             activity_since: "2001-05-16T00:18:51Z"
+            agent_state:
+                type: paused
+                value:
+                    target_id: 592dfbd056af2253afdd30b581624d0a
             assignment: nothing_owed
             attached_client: cursor
             attention: permission
@@ -95373,6 +95800,9 @@ definitions:
             first_turn_without_tools: false
             handle: Libero at velit sunt quae.
             has_terminal: false
+            launch_action:
+                type: start
+                value: {}
             launched:
                 client: opencode
                 model: "9"
@@ -95430,6 +95860,10 @@ definitions:
             state_since: "1997-11-01T16:28:56Z"
             terminal_managed: false
         required:
+            - state
+            - attention
+            - agent_state
+            - launch_action
             - managed_terminal_ids
             - availability
             - first_turn_without_tools
@@ -95437,8 +95871,6 @@ definitions:
             - handle
             - has_terminal
             - terminal_managed
-            - state
-            - attention
             - assignment
     TeamSnapshot:
         title: TeamSnapshot
@@ -95572,6 +96004,10 @@ definitions:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
+                      agent_state:
+                        type: paused
+                        value:
+                            target_id: 592dfbd056af2253afdd30b581624d0a
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -95588,6 +96024,9 @@ definitions:
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_action:
+                        type: start
+                        value: {}
                       launched:
                         client: opencode
                         model: "9"
@@ -95647,6 +96086,10 @@ definitions:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
+                      agent_state:
+                        type: paused
+                        value:
+                            target_id: 592dfbd056af2253afdd30b581624d0a
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -95663,6 +96106,9 @@ definitions:
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_action:
+                        type: start
+                        value: {}
                       launched:
                         client: opencode
                         model: "9"
@@ -95722,6 +96168,10 @@ definitions:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
+                      agent_state:
+                        type: paused
+                        value:
+                            target_id: 592dfbd056af2253afdd30b581624d0a
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -95738,6 +96188,9 @@ definitions:
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_action:
+                        type: start
+                        value: {}
                       launched:
                         client: opencode
                         model: "9"
@@ -95797,6 +96250,10 @@ definitions:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
+                      agent_state:
+                        type: paused
+                        value:
+                            target_id: 592dfbd056af2253afdd30b581624d0a
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -95813,6 +96270,9 @@ definitions:
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_action:
+                        type: start
+                        value: {}
                       launched:
                         client: opencode
                         model: "9"
@@ -95987,6 +96447,10 @@ definitions:
                 - active_change_id: Doloribus numquam aliquam.
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
+                  agent_state:
+                    type: paused
+                    value:
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
@@ -96003,6 +96467,9 @@ definitions:
                   first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_action:
+                    type: start
+                    value: {}
                   launched:
                     client: opencode
                     model: "9"
@@ -96062,6 +96529,10 @@ definitions:
                 - active_change_id: Doloribus numquam aliquam.
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
+                  agent_state:
+                    type: paused
+                    value:
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
@@ -96078,6 +96549,9 @@ definitions:
                   first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_action:
+                    type: start
+                    value: {}
                   launched:
                     client: opencode
                     model: "9"
@@ -96137,6 +96611,10 @@ definitions:
                 - active_change_id: Doloribus numquam aliquam.
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
+                  agent_state:
+                    type: paused
+                    value:
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
@@ -96153,6 +96631,9 @@ definitions:
                   first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_action:
+                    type: start
+                    value: {}
                   launched:
                     client: opencode
                     model: "9"
@@ -96212,6 +96693,10 @@ definitions:
                 - active_change_id: Doloribus numquam aliquam.
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
+                  agent_state:
+                    type: paused
+                    value:
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
@@ -96228,6 +96713,9 @@ definitions:
                   first_turn_without_tools: false
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_action:
+                    type: start
+                    value: {}
                   launched:
                     client: opencode
                     model: "9"
@@ -96336,6 +96824,51 @@ definitions:
         required:
             - name
             - cause
+    TerminalPrompt:
+        title: TerminalPrompt
+        type: object
+        properties:
+            message:
+                type: string
+                description: The program's reported prompt message, for the project owner.
+                example: ooe
+                maxLength: 512
+            reason:
+                type: string
+                description: The reported kind of block. Unspecified means the terminal reported a block without identifying what it asks for.
+                example: permission
+                enum:
+                    - permission
+                    - auth
+                    - question
+                    - unspecified
+            since:
+                type: string
+                description: When Herdr reports the terminal entered the blocked state. Optional while Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.
+                example: "1981-01-24T21:47:44Z"
+                format: date-time
+            terminal:
+                type: string
+                description: Managed terminals accept input in the workspace. Attached terminals accept input in the owner's own terminal window.
+                example: managed
+                enum:
+                    - managed
+                    - attached
+            title:
+                type: string
+                description: The program's reported prompt title, for the project owner.
+                example: bum
+                maxLength: 160
+        description: A live agent terminal is waiting for the owner. The reason comes from the terminal's reported block kind.
+        example:
+            message: ooe
+            reason: permission
+            since: "1981-01-24T21:47:44Z"
+            terminal: managed
+            title: bum
+        required:
+            - reason
+            - terminal
     TerminalServerFrame:
         title: TerminalServerFrame
         type: object
@@ -106712,6 +107245,19 @@ definitions:
             started_at: "2015-06-17T02:56:48Z"
             target_progress:
                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                assigned_workers:
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
+                    - handle: z
+                      role: test_writer
+                      service_key: p
                 auto_verify_failure:
                     failed_at: "1991-02-13T07:56:09Z"
                     reason: f
@@ -106728,6 +107274,13 @@ definitions:
                     id: 592dfbd056af2253afdd30b581624d0a
                     project_branch: o
                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                queued_services:
+                    - reason: builder_slot
+                      service_key: akg
+                      target_id: 592dfbd056af2253afdd30b581624d0a
+                    - reason: builder_slot
+                      service_key: akg
+                      target_id: 592dfbd056af2253afdd30b581624d0a
                 running_attached_workers:
                     - handle: z
                       role: test_writer
@@ -107730,6 +108283,19 @@ definitions:
                 started_at: "2015-06-17T02:56:48Z"
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                    assigned_workers:
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
@@ -107746,6 +108312,13 @@ definitions:
                         id: 592dfbd056af2253afdd30b581624d0a
                         project_branch: o
                         project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                    queued_services:
+                        - reason: builder_slot
+                          service_key: akg
+                          target_id: 592dfbd056af2253afdd30b581624d0a
+                        - reason: builder_slot
+                          service_key: akg
+                          target_id: 592dfbd056af2253afdd30b581624d0a
                     running_attached_workers:
                         - handle: z
                           role: test_writer
@@ -108019,6 +108592,10 @@ definitions:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
+                      agent_state:
+                        type: paused
+                        value:
+                            target_id: 592dfbd056af2253afdd30b581624d0a
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -108035,6 +108612,9 @@ definitions:
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_action:
+                        type: start
+                        value: {}
                       launched:
                         client: opencode
                         model: "9"
@@ -108094,6 +108674,10 @@ definitions:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
+                      agent_state:
+                        type: paused
+                        value:
+                            target_id: 592dfbd056af2253afdd30b581624d0a
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -108110,6 +108694,9 @@ definitions:
                       first_turn_without_tools: false
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_action:
+                        type: start
+                        value: {}
                       launched:
                         client: opencode
                         model: "9"

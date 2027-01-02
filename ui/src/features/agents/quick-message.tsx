@@ -66,7 +66,7 @@ export function DeliveryStatusLine({
   const animate = !offline && agent.availability === "running" && phase === "waking";
   const countPrefix = queuedCount > 1 ? `${queuedCount} messages sent` : "Sent";
   const showRecovery = recovery !== undefined && !offline && phase === "unread" &&
-    agent.state === "waiting" && agent.has_terminal;
+    agent.agent_state.type === "idle" && agent.agent_state.value.session === "waiting" && agent.has_terminal;
 
   let summary: string;
   switch (phase) {

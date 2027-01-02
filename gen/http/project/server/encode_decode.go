@@ -885,14 +885,13 @@ func marshalProjectProjectTeamRoleToProjectTeamRoleResponseBody(v *project.Proje
 // *RoleStatusResponseBody from a value of type *project.RoleStatus.
 func marshalProjectRoleStatusToRoleStatusResponseBody(v *project.RoleStatus) *RoleStatusResponseBody {
 	res := &RoleStatusResponseBody{
+		State:            v.State,
 		Role:             v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           v.Handle,
 		HasTerminal:      v.HasTerminal,
 		TerminalManaged:  v.TerminalManaged,
-		State:            v.State,
 		StateSince:       v.StateSince,
-		Attention:        v.Attention,
 		Assignment:       v.Assignment,
 		AttachedClient:   v.AttachedClient,
 		ActiveChangeID:   v.ActiveChangeID,

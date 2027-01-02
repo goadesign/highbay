@@ -11,7 +11,11 @@ const view = `
   import { TerminalPane } from "./src/ui/terminal";
 
   const root = createRoot(document.getElementById("terminal"));
-  const role = { role: "guide", has_terminal: true, terminal_managed: false };
+  const role = {
+    role: "guide", has_terminal: true, terminal_managed: false,
+    agent_state: { type: "idle", value: { session: "waiting" } },
+    launch_action: { type: "blocked", value: { reason: "attached_session" } },
+  };
   export { act };
   export function mount() {
     root.render(<TerminalPane role="guide" roleState={role} working={false} changes={[]}

@@ -239,7 +239,7 @@ func (build buildFile) workerWaitReason() string {
 // The project owner can distinguish a paused build from a user-owned process
 // whose terminal the server can only observe.
 func (build buildFile) targetProgress(
-	team WorkspaceTeam, testerOwesWork bool,
+	team WorkspaceTeam, attentionCtx roleAttentionContext,
 ) *genhighbay.BuildTargetProgress {
 	accepted := build.newestAcceptedTarget()
 	if accepted == nil {
@@ -249,6 +249,8 @@ func (build buildFile) targetProgress(
 		Target: buildTargetResult(accepted), Paused: build.Paused,
 		Setup:                  &genhighbay.BuildTargetSetup{},
 		RunningAttachedWorkers: []*genhighbay.BuildWorker{},
+		QueuedServices:         []*genhighbay.QueuedServiceWork{},
+		AssignedWorkers:        []*genhighbay.BuildWorker{},
 		WorkerBlockers:         []*genhighbay.BuildWorkerBlocker{},
 	}
 	if count := len(build.Targets); count > 0 && build.Targets[count-1].ID != accepted.ID {
@@ -279,6 +281,18 @@ func (build buildFile) targetProgress(
 		progress.Phase = "implementing"
 		progress.Setup.Progress = genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{})
 	}
+	for _, slice := range build.Slices {
+		if slice.State != "queued" {
+			continue
+		}
+		reason := "builder_slot"
+		if build.TargetSetup.State != "ready" {
+			reason = "build_setup"
+		}
+		progress.QueuedServices = append(progress.QueuedServices, &genhighbay.QueuedServiceWork{
+			TargetID: progress.Target.ID, ServiceKey: slice.ServiceKey, Reason: reason,
+		})
+	}
 	// The owner can review the saved evidence while worker activity is paused.
 	if build.TargetSetup.State == "ready" {
 		for _, saved := range build.CopyReviews {
@@ -298,17 +312,26 @@ func (build buildFile) targetProgress(
 	if team.Snapshot == nil {
 		return progress
 	}
-	attentionCtx := roleAttentionContext{
-		buildPaused:       build.Paused,
-		activeTargetID:    progress.Target.ID,
-		restartingWorkers: team.RestartingWorkers,
-		testerOwesWork:    testerOwesWork,
-	}
 	for _, role := range team.Snapshot.Roles {
 		if role.Role != "builder" && role.Role != "test_writer" {
 			continue
 		}
 		worker := &genhighbay.BuildWorker{Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey}
+		observed := team.ObservedWork[role.Handle]
+		assigned := roleHasAssignment(role)
+		owed := assigned && attentionCtx.testerOwesWork && workerBelongsToTarget(role, observed, attentionCtx)
+		canBlock := assigned && (observed.AssignedTarget == "" || observed.AssignedTarget == progress.Target.ID)
+		if role.Role == "builder" {
+			assignment := attentionCtx.builderAssignment(role, observed)
+			owed = assignment != nil
+			canBlock = owed
+			if assignment != nil {
+				worker.ServiceKey = &assignment.ServiceKey
+			}
+		}
+		if owed {
+			progress.AssignedWorkers = append(progress.AssignedWorkers, worker)
+		}
 		if build.Paused && role.Availability == "connected" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
 		}
@@ -319,7 +342,7 @@ func (build buildFile) targetProgress(
 			})
 			continue
 		}
-		if build.TargetSetup.State != "ready" || (role.Assignment != "unread" && role.Assignment != "nothing_owed") {
+		if build.Paused || build.TargetSetup.State != "ready" || !canBlock {
 			continue
 		}
 		if slices.ContainsFunc(progress.WorkerBlockers, func(item *genhighbay.BuildWorkerBlocker) bool {

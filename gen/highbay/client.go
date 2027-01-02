@@ -1053,7 +1053,7 @@ func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePa
 // RestartTeamRole calls the "restart_team_role" endpoint of the "highbay"
 // service.
 // RestartTeamRole may return the following errors:
-//   - "conflict" (type *goa.ServiceError): More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
+//   - "conflict" (type *goa.ServiceError): The selected agent changed, more than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.
 //   - "role_not_running" (type *goa.ServiceError): The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.
 //   - "unprocessable" (type *goa.ServiceError): The selected coding-agent client is not installed or does not support the requested options.
 //   - "unavailable" (type *goa.ServiceError): The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.

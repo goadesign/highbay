@@ -25,6 +25,22 @@ const retiredRequestCopy = [
   /\b(?:read this change|changes? could not be read|set this change aside)\b/i,
 ];
 
+// A person can undo discarding a draft, so a discard label belongs to
+// DiscardButton. These files discard without it, and why.
+const discardLabel = /^(?:Discard|Delete saved)\b/;
+const discardsWithoutUndo = new Map([
+  ["ui/discarded-draft.tsx", "owns DiscardButton"],
+  ["features/project/migration-panel.tsx", "Work keeps the discarded cleanup and can reopen it"],
+  ["features/project/test-repair-panel.tsx", "Work keeps the discarded repair and can reopen it"],
+  ["features/proposal/proposal-decline.tsx", "its dialog asks first, and Highbay keeps the proposal"],
+  // Remove each of these when its discard gets Undo.
+  ["features/agents/activity-reply-recovery.tsx", "Activity has no Undo yet"],
+  ["features/inspect/inspect-view.tsx", "the diagram has no Undo yet"],
+  ["features/proposal/proposal-dependency-review.tsx", "unconfirmed requests have no Undo yet"],
+  ["ui/design-review.tsx", "unconfirmed requests have no Undo yet"],
+  ["ui/saved-verification-reply.tsx", "saved verification replies have no Undo yet"],
+]);
+
 // checkWorkspaceArchitecture checks source imports and styles against the browser guide.
 export function checkWorkspaceArchitecture(directory, shell) {
   const sourceDirectory = path.join(directory, "src");
@@ -168,12 +184,8 @@ function checkTypeScript(file, source, classes, docs, errors) {
   if (/\bdecision_answers\s*\.\s*filter\([\s\S]{0,160}\.status\b/.test(source)) {
     errors.push(`${file}: read open questions from workspace.waiting instead of filtering decision_answers by status`);
   }
-  if (file !== "domain/launch-choices.ts" &&
-    /\.state\s*===\s*"needs_you"/.test(source)) {
-    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle/roleNeedsUserInput instead of raw .state === "needs_you"`);
-  }
-  if (/\b(?:role|roleState|agent)\.attention\b/.test(source)) {
-    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle instead of raw role.attention`);
+  if (/\.state\s*===\s*["']needs_you["']/.test(source)) {
+    errors.push(`${file}: use agent_state for a terminal block`);
   }
   const checkImport = (node, specifier) => {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
@@ -196,15 +208,29 @@ function checkTypeScript(file, source, classes, docs, errors) {
       report(node, "access headless controls, terminals, and diagrams through src/ui");
     }
   };
+  let discardLabels = 0;
   const visit = (node) => {
+    if (ts.isPropertyAccessExpression(node) && /^(state|attention|first_turn_without_tools)$/.test(node.name.text) &&
+      ts.isIdentifier(node.expression) && /^(agent|architect|builder|candidate|instance|matching|role|roleState|testerRole|worker)$/.test(node.expression.text)) {
+      // A terminal can be active while its saved assignment is complete.
+      const terminalNotice = file === "domain/roles.ts" && node.name.text === "state" &&
+        ts.findAncestor(node, ts.isFunctionDeclaration)?.name?.text === "terminalActivityNotice";
+      if (!terminalNotice) report(node, "use agent_state instead of raw agent observation");
+    }
     const copy = authoredCopy(node);
+    if (copy !== undefined && discardLabel.test(copy)) {
+      discardLabels++;
+      if (!discardsWithoutUndo.has(file) && !isInside(node, "DiscardButton")) {
+        report(node, "discard a draft with DiscardButton, so the person can undo it");
+      }
+    }
     if (copy !== undefined && retiredRequestCopy.some((pattern) => pattern.test(copy))) {
       report(node, "use \"request\" for the person's work in visible copy");
     }
     if (copy !== undefined && /\b(?:Build team|Team activity)\b/i.test(copy)) {
       report(node, 'use "Build agents" or "Activity" for these labels');
     }
-    if (copy !== undefined && /\bNeeds your input\b/i.test(copy)) {
+    if (file !== "domain/roles.ts" && copy !== undefined && /\bNeeds your input\b/i.test(copy)) {
       report(node, "use the shared \"Needs you\" label for work that requires the person to act");
     }
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
@@ -303,6 +329,17 @@ function checkTypeScript(file, source, classes, docs, errors) {
     ts.forEachChild(node, visit);
   };
   visit(ast);
+  if (discardsWithoutUndo.has(file) && discardLabels === 0) {
+    errors.push(`${file}: remove this file from discardsWithoutUndo in arch_check.mjs`);
+  }
+}
+
+// isInside reports whether a node belongs to the children of the named component.
+function isInside(node, component) {
+  for (let parent = node.parent; parent !== undefined; parent = parent.parent) {
+    if (ts.isJsxElement(parent) && parent.openingElement.tagName.getText() === component) return true;
+  }
+  return false;
 }
 
 // mapsAvailability reports whether an expression compares a value with an

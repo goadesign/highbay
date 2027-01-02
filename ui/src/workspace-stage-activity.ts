@@ -2,7 +2,7 @@
 // same workspace read, so work on another request still has a home.
 import { backgroundActivity } from "./domain/activity";
 import type { WorkspaceAddress } from "./domain/journey";
-import { agentActivityIsWorking, workingAgentHandles } from "./domain/roles";
+import { workingAgentHandles } from "./domain/roles";
 import { buildStageWork } from "./features/build/build-model";
 import type {
   ChangeBuild, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity, WorkspaceOverview,
@@ -46,7 +46,7 @@ export function selectStageActivity(
     const state = actor?.type === "agent" ? actor.value.state : undefined;
     if (role !== undefined && change !== undefined && actor !== undefined && state !== undefined && (
       state.type === "reported" || state.type === "current" &&
-        (agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open"))) {
+        (role.agent_state.type === "working" || role.agent_state.type === "starting" || state.value.status === "between_steps" || state.value.status === "waiting_to_open"))) {
       guideWork = { role, subject: change.subject, state };
       displayed.add(actor);
     }
@@ -75,6 +75,6 @@ export function selectStageActivity(
   return {
     buildWork, guideWork, backgroundWork: backgroundActivity(activity, displayed),
     stageAgents: roles.filter(({ handle }) => stageHandles.has(handle)),
-    working: workingAgentHandles(activity),
+    working: workingAgentHandles(roles, activity),
   };
 }

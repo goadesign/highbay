@@ -32931,6 +32931,8 @@ func unmarshalDraftCorrectionResponseBodyToHighbayDraftCorrection(v *DraftCorrec
 // type *highbay.TeamRoleState from a value of type *TeamRoleStateResponseBody.
 func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateResponseBody) *highbay.TeamRoleState {
 	res := &highbay.TeamRoleState{
+		State:                 *v.State,
+		Attention:             *v.Attention,
 		Availability:          highbay.RoleAvailability(*v.Availability),
 		FirstTurnWithoutTools: *v.FirstTurnWithoutTools,
 		Role:                  *v.Role,
@@ -32938,9 +32940,7 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 		Handle:                *v.Handle,
 		HasTerminal:           *v.HasTerminal,
 		TerminalManaged:       *v.TerminalManaged,
-		State:                 *v.State,
 		StateSince:            v.StateSince,
-		Attention:             *v.Attention,
 		Assignment:            *v.Assignment,
 		AttachedClient:        v.AttachedClient,
 		ActiveChangeID:        v.ActiveChangeID,
@@ -32952,6 +32952,109 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 	if v.ReviewDelivery != nil {
 		reviewDelivery := highbay.ReviewDelivery(*v.ReviewDelivery)
 		res.ReviewDelivery = &reviewDelivery
+	}
+	switch string(v.AgentState.Kind()) {
+	case "needs_terminal_input":
+		actual, _ := v.AgentState.AsNeedsTerminalInput()
+		var obj *highbay.TerminalPrompt
+		if actual != nil {
+			obj = unmarshalTerminalPromptResponseBodyToHighbayTerminalPrompt(actual)
+		}
+		u := res.AgentState
+		u.SetNeedsTerminalInput((*highbay.TerminalPrompt)(obj))
+		res.AgentState = u
+	case "recovery":
+		actual, _ := v.AgentState.AsRecovery()
+		var obj *highbay.AgentRecovery
+		if actual != nil {
+			obj = unmarshalAgentRecoveryResponseBodyToHighbayAgentRecovery(actual)
+		}
+		u := res.AgentState
+		u.SetRecovery((*highbay.AgentRecovery)(obj))
+		res.AgentState = u
+	case "starting":
+		actual, _ := v.AgentState.AsStarting()
+		var obj *highbay.AgentStarting
+		if actual != nil {
+			obj = unmarshalAgentStartingResponseBodyToHighbayAgentStarting(actual)
+		}
+		u := res.AgentState
+		u.SetStarting((*highbay.AgentStarting)(obj))
+		res.AgentState = u
+	case "working":
+		actual, _ := v.AgentState.AsWorking()
+		var obj *highbay.AgentWorking
+		if actual != nil {
+			obj = unmarshalAgentWorkingResponseBodyToHighbayAgentWorking(actual)
+		}
+		u := res.AgentState
+		u.SetWorking((*highbay.AgentWorking)(obj))
+		res.AgentState = u
+	case "queued":
+		actual, _ := v.AgentState.AsQueued()
+		var obj *highbay.QueuedServiceWork
+		if actual != nil {
+			obj = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(actual)
+		}
+		u := res.AgentState
+		u.SetQueued((*highbay.QueuedServiceWork)(obj))
+		res.AgentState = u
+	case "status_unavailable":
+		actual, _ := v.AgentState.AsStatusUnavailable()
+		var obj *highbay.AgentStatusUnavailable
+		if actual != nil {
+			obj = unmarshalAgentStatusUnavailableResponseBodyToHighbayAgentStatusUnavailable(actual)
+		}
+		u := res.AgentState
+		u.SetStatusUnavailable((*highbay.AgentStatusUnavailable)(obj))
+		res.AgentState = u
+	case "paused":
+		actual, _ := v.AgentState.AsPaused()
+		var obj *highbay.PausedAgentWork
+		if actual != nil {
+			obj = unmarshalPausedAgentWorkResponseBodyToHighbayPausedAgentWork(actual)
+		}
+		u := res.AgentState
+		u.SetPaused((*highbay.PausedAgentWork)(obj))
+		res.AgentState = u
+	case "idle":
+		actual, _ := v.AgentState.AsIdle()
+		var obj *highbay.AgentIdle
+		if actual != nil {
+			obj = unmarshalAgentIdleResponseBodyToHighbayAgentIdle(actual)
+		}
+		u := res.AgentState
+		u.SetIdle((*highbay.AgentIdle)(obj))
+		res.AgentState = u
+	}
+	switch string(v.LaunchAction.Kind()) {
+	case "start":
+		actual, _ := v.LaunchAction.AsStart()
+		var obj *highbay.AgentStart
+		if actual != nil {
+			obj = unmarshalAgentStartResponseBodyToHighbayAgentStart(actual)
+		}
+		u := res.LaunchAction
+		u.SetStart((*highbay.AgentStart)(obj))
+		res.LaunchAction = u
+	case "restart":
+		actual, _ := v.LaunchAction.AsRestart()
+		var obj *highbay.AgentRestart
+		if actual != nil {
+			obj = unmarshalAgentRestartResponseBodyToHighbayAgentRestart(actual)
+		}
+		u := res.LaunchAction
+		u.SetRestart((*highbay.AgentRestart)(obj))
+		res.LaunchAction = u
+	case "blocked":
+		actual, _ := v.LaunchAction.AsBlocked()
+		var obj *highbay.AgentLaunchBlocked
+		if actual != nil {
+			obj = unmarshalAgentLaunchBlockedResponseBodyToHighbayAgentLaunchBlocked(actual)
+		}
+		u := res.LaunchAction
+		u.SetBlocked((*highbay.AgentLaunchBlocked)(obj))
+		res.LaunchAction = u
 	}
 	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
 	for i, val := range v.ManagedTerminalIDs {
@@ -32975,6 +33078,202 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 			}
 			res.Milestones[i] = unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(val)
 		}
+	}
+
+	return res
+}
+
+// unmarshalTerminalPromptResponseBodyToHighbayTerminalPrompt builds a value of
+// type *highbay.TerminalPrompt from a value of type
+// *TerminalPromptResponseBody.
+func unmarshalTerminalPromptResponseBodyToHighbayTerminalPrompt(v *TerminalPromptResponseBody) *highbay.TerminalPrompt {
+	res := &highbay.TerminalPrompt{
+		Reason:   *v.Reason,
+		Terminal: *v.Terminal,
+		Title:    v.Title,
+		Message:  v.Message,
+		Since:    v.Since,
+	}
+
+	return res
+}
+
+// unmarshalAgentRecoveryResponseBodyToHighbayAgentRecovery builds a value of
+// type *highbay.AgentRecovery from a value of type *AgentRecoveryResponseBody.
+func unmarshalAgentRecoveryResponseBodyToHighbayAgentRecovery(v *AgentRecoveryResponseBody) *highbay.AgentRecovery {
+	res := &highbay.AgentRecovery{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+// unmarshalAgentStartingResponseBodyToHighbayAgentStarting builds a value of
+// type *highbay.AgentStarting from a value of type *AgentStartingResponseBody.
+func unmarshalAgentStartingResponseBodyToHighbayAgentStarting(v *AgentStartingResponseBody) *highbay.AgentStarting {
+	res := &highbay.AgentStarting{}
+
+	return res
+}
+
+// unmarshalAgentWorkingResponseBodyToHighbayAgentWorking builds a value of
+// type *highbay.AgentWorking from a value of type *AgentWorkingResponseBody.
+func unmarshalAgentWorkingResponseBodyToHighbayAgentWorking(v *AgentWorkingResponseBody) *highbay.AgentWorking {
+	res := &highbay.AgentWorking{}
+
+	return res
+}
+
+// unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork builds a
+// value of type *highbay.QueuedServiceWork from a value of type
+// *QueuedServiceWorkResponseBody.
+func unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(v *QueuedServiceWorkResponseBody) *highbay.QueuedServiceWork {
+	res := &highbay.QueuedServiceWork{
+		TargetID:   highbay.BuildTargetID(*v.TargetID),
+		ServiceKey: *v.ServiceKey,
+		Reason:     *v.Reason,
+	}
+
+	return res
+}
+
+// unmarshalAgentStatusUnavailableResponseBodyToHighbayAgentStatusUnavailable
+// builds a value of type *highbay.AgentStatusUnavailable from a value of type
+// *AgentStatusUnavailableResponseBody.
+func unmarshalAgentStatusUnavailableResponseBodyToHighbayAgentStatusUnavailable(v *AgentStatusUnavailableResponseBody) *highbay.AgentStatusUnavailable {
+	res := &highbay.AgentStatusUnavailable{
+		Reason: *v.Reason,
+	}
+	if v.LastReport != nil {
+		res.LastReport = unmarshalAgentReportResponseBodyToHighbayAgentReport(v.LastReport)
+	}
+
+	return res
+}
+
+// unmarshalAgentReportResponseBodyToHighbayAgentReport builds a value of type
+// *highbay.AgentReport from a value of type *AgentReportResponseBody.
+func unmarshalAgentReportResponseBodyToHighbayAgentReport(v *AgentReportResponseBody) *highbay.AgentReport {
+	res := &highbay.AgentReport{
+		Headline:   *v.Headline,
+		ReportedAt: *v.ReportedAt,
+	}
+	res.Steps = make([]*highbay.ProgressStep, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
+	}
+	switch string(v.Subject.Kind()) {
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *highbay.ProjectActivitySubject
+		if actual != nil {
+			obj = unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject(actual)
+		}
+		u := res.Subject
+		u.SetProject((*highbay.ProjectActivitySubject)(obj))
+		res.Subject = u
+	case "request":
+		actual, _ := v.Subject.AsRequest()
+		obj := highbay.AgentReportSubjectBranchRequest(actual)
+
+		u := res.Subject
+		u.SetRequest((highbay.AgentReportSubjectBranchRequest)(obj))
+		res.Subject = u
+	case "build":
+		actual, _ := v.Subject.AsBuild()
+		var obj *highbay.AgentBuildReportSubject
+		if actual != nil {
+			obj = unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(actual)
+		}
+		u := res.Subject
+		u.SetBuild((*highbay.AgentBuildReportSubject)(obj))
+		res.Subject = u
+	}
+
+	return res
+}
+
+// unmarshalProgressStepResponseBodyToHighbayProgressStep builds a value of
+// type *highbay.ProgressStep from a value of type *ProgressStepResponseBody.
+func unmarshalProgressStepResponseBodyToHighbayProgressStep(v *ProgressStepResponseBody) *highbay.ProgressStep {
+	res := &highbay.ProgressStep{
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
+// unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject
+// builds a value of type *highbay.ProjectActivitySubject from a value of type
+// *ProjectActivitySubjectResponseBody.
+func unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject(v *ProjectActivitySubjectResponseBody) *highbay.ProjectActivitySubject {
+	res := &highbay.ProjectActivitySubject{}
+
+	return res
+}
+
+// unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject
+// builds a value of type *highbay.AgentBuildReportSubject from a value of type
+// *AgentBuildReportSubjectResponseBody.
+func unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(v *AgentBuildReportSubjectResponseBody) *highbay.AgentBuildReportSubject {
+	res := &highbay.AgentBuildReportSubject{
+		TargetID:   highbay.BuildTargetID(*v.TargetID),
+		ServiceKey: v.ServiceKey,
+		Assignment: *v.Assignment,
+	}
+
+	return res
+}
+
+// unmarshalPausedAgentWorkResponseBodyToHighbayPausedAgentWork builds a value
+// of type *highbay.PausedAgentWork from a value of type
+// *PausedAgentWorkResponseBody.
+func unmarshalPausedAgentWorkResponseBodyToHighbayPausedAgentWork(v *PausedAgentWorkResponseBody) *highbay.PausedAgentWork {
+	res := &highbay.PausedAgentWork{
+		TargetID: highbay.BuildTargetID(*v.TargetID),
+	}
+
+	return res
+}
+
+// unmarshalAgentIdleResponseBodyToHighbayAgentIdle builds a value of type
+// *highbay.AgentIdle from a value of type *AgentIdleResponseBody.
+func unmarshalAgentIdleResponseBodyToHighbayAgentIdle(v *AgentIdleResponseBody) *highbay.AgentIdle {
+	res := &highbay.AgentIdle{
+		Session: *v.Session,
+	}
+
+	return res
+}
+
+// unmarshalAgentStartResponseBodyToHighbayAgentStart builds a value of type
+// *highbay.AgentStart from a value of type *AgentStartResponseBody.
+func unmarshalAgentStartResponseBodyToHighbayAgentStart(v *AgentStartResponseBody) *highbay.AgentStart {
+	res := &highbay.AgentStart{}
+
+	return res
+}
+
+// unmarshalAgentRestartResponseBodyToHighbayAgentRestart builds a value of
+// type *highbay.AgentRestart from a value of type *AgentRestartResponseBody.
+func unmarshalAgentRestartResponseBodyToHighbayAgentRestart(v *AgentRestartResponseBody) *highbay.AgentRestart {
+	res := &highbay.AgentRestart{}
+
+	return res
+}
+
+// unmarshalAgentLaunchBlockedResponseBodyToHighbayAgentLaunchBlocked builds a
+// value of type *highbay.AgentLaunchBlocked from a value of type
+// *AgentLaunchBlockedResponseBody.
+func unmarshalAgentLaunchBlockedResponseBodyToHighbayAgentLaunchBlocked(v *AgentLaunchBlockedResponseBody) *highbay.AgentLaunchBlocked {
+	res := &highbay.AgentLaunchBlocked{
+		Reason: *v.Reason,
 	}
 
 	return res
@@ -33097,18 +33396,6 @@ func unmarshalTeamRoleProgressResponseBodyToHighbayTeamRoleProgress(v *TeamRoleP
 			}
 			res.Milestones[i] = unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(val)
 		}
-	}
-
-	return res
-}
-
-// unmarshalProgressStepResponseBodyToHighbayProgressStep builds a value of
-// type *highbay.ProgressStep from a value of type *ProgressStepResponseBody.
-func unmarshalProgressStepResponseBodyToHighbayProgressStep(v *ProgressStepResponseBody) *highbay.ProgressStep {
-	res := &highbay.ProgressStep{
-		Title:  *v.Title,
-		Status: *v.Status,
-		Detail: v.Detail,
 	}
 
 	return res
@@ -34274,15 +34561,6 @@ func unmarshalWorkspaceActivityResponseBodyToHighbayWorkspaceActivity(v *Workspa
 	return res
 }
 
-// unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject
-// builds a value of type *highbay.ProjectActivitySubject from a value of type
-// *ProjectActivitySubjectResponseBody.
-func unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject(v *ProjectActivitySubjectResponseBody) *highbay.ProjectActivitySubject {
-	res := &highbay.ProjectActivitySubject{}
-
-	return res
-}
-
 // unmarshalVerificationActivitySubjectResponseBodyToHighbayVerificationActivitySubject
 // builds a value of type *highbay.VerificationActivitySubject from a value of
 // type *VerificationActivitySubjectResponseBody.
@@ -34433,65 +34711,6 @@ func unmarshalIdleAgentActivityResponseBodyToHighbayIdleAgentActivity(v *IdleAge
 func unmarshalReportedAgentActivityResponseBodyToHighbayReportedAgentActivity(v *ReportedAgentActivityResponseBody) *highbay.ReportedAgentActivity {
 	res := &highbay.ReportedAgentActivity{}
 	res.LastReport = unmarshalAgentReportResponseBodyToHighbayAgentReport(v.LastReport)
-
-	return res
-}
-
-// unmarshalAgentReportResponseBodyToHighbayAgentReport builds a value of type
-// *highbay.AgentReport from a value of type *AgentReportResponseBody.
-func unmarshalAgentReportResponseBodyToHighbayAgentReport(v *AgentReportResponseBody) *highbay.AgentReport {
-	res := &highbay.AgentReport{
-		Headline:   *v.Headline,
-		ReportedAt: *v.ReportedAt,
-	}
-	res.Steps = make([]*highbay.ProgressStep, len(v.Steps))
-	for i, val := range v.Steps {
-		if val == nil {
-			res.Steps[i] = nil
-			continue
-		}
-		res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
-	}
-	switch string(v.Subject.Kind()) {
-	case "project":
-		actual, _ := v.Subject.AsProject()
-		var obj *highbay.ProjectActivitySubject
-		if actual != nil {
-			obj = unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject(actual)
-		}
-		u := res.Subject
-		u.SetProject((*highbay.ProjectActivitySubject)(obj))
-		res.Subject = u
-	case "request":
-		actual, _ := v.Subject.AsRequest()
-		obj := highbay.AgentReportSubjectBranchRequest(actual)
-
-		u := res.Subject
-		u.SetRequest((highbay.AgentReportSubjectBranchRequest)(obj))
-		res.Subject = u
-	case "build":
-		actual, _ := v.Subject.AsBuild()
-		var obj *highbay.AgentBuildReportSubject
-		if actual != nil {
-			obj = unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(actual)
-		}
-		u := res.Subject
-		u.SetBuild((*highbay.AgentBuildReportSubject)(obj))
-		res.Subject = u
-	}
-
-	return res
-}
-
-// unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject
-// builds a value of type *highbay.AgentBuildReportSubject from a value of type
-// *AgentBuildReportSubjectResponseBody.
-func unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(v *AgentBuildReportSubjectResponseBody) *highbay.AgentBuildReportSubject {
-	res := &highbay.AgentBuildReportSubject{
-		TargetID:   highbay.BuildTargetID(*v.TargetID),
-		ServiceKey: v.ServiceKey,
-		Assignment: *v.Assignment,
-	}
 
 	return res
 }
@@ -35493,6 +35712,22 @@ func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *Bui
 			continue
 		}
 		res.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	res.QueuedServices = make([]*highbay.QueuedServiceWork, len(v.QueuedServices))
+	for i, val := range v.QueuedServices {
+		if val == nil {
+			res.QueuedServices[i] = nil
+			continue
+		}
+		res.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	res.AssignedWorkers = make([]*highbay.BuildWorker, len(v.AssignedWorkers))
+	for i, val := range v.AssignedWorkers {
+		if val == nil {
+			res.AssignedWorkers[i] = nil
+			continue
+		}
+		res.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
 	res.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(v.WorkerBlockers))
 	for i, val := range v.WorkerBlockers {

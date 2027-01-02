@@ -21,8 +21,8 @@ import {
   type UnconfirmedAgentLaunch,
 } from "../../domain/launch-choices";
 import {
-  ROLE_TITLES, canStartRoleInModels, describeRoleChip, formatRoleModelBadge, formatSenderName, hasCompetingManagedTerminals,
-  type ConfigurableAgentRole, type RoleAttentionMap,
+  ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName, hasCompetingManagedTerminals,
+  type ConfigurableAgentRole,
 } from "../../domain/roles";
 import { AgentChoiceFields, Alert, Button, CheckInstalledAgentsButton, LaunchOptionsNotice, ModalDialog,
   WorkspaceReloadContext, workspaceWriteAvailability, type ActionAvailability } from "../../ui";
@@ -31,7 +31,6 @@ import type { PendingRestart } from "./model-actions";
 
 interface ModelsViewProps {
   team: TeamSnapshot;
-  roleAttention: RoleAttentionMap;
   options: ListTeamAgentOptionsResponseBody | null;
   draft: AgentModels;
   discoveryError: string | null;
@@ -61,13 +60,13 @@ interface ModelsViewProps {
 // roleStatusLabel keeps observed errors visible beside the attached-session
 // identity or the number of other Builders running.
 function roleStatusLabel(
-  role: ConfigurableAgentRole, instances: readonly TeamRoleState[], roleAttention: RoleAttentionMap,
+  role: ConfigurableAgentRole, instances: readonly TeamRoleState[],
 ): string {
   const attached = instances.find((instance) => instance.availability === "connected");
   const attachedSession = attached === undefined ? undefined
     : `${formatRoleModelBadge(attached) ?? "attached"} session`;
-  const starting = instances.filter((item) => item.availability === "unknown" && item.state === "starting").length;
-  const observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, [], roleAttention) }));
+  const starting = instances.filter((item) => item.agent_state.type === "starting").length;
+  const observed = instances.map((instance) => ({ instance, chip: describeRoleChip(instance, role, []) }));
   const errors = observed.filter(({ chip }) => chip.tone === "error");
   const [firstError] = errors;
   if (firstError !== undefined) {
@@ -75,7 +74,8 @@ function roleStatusLabel(
       const label = firstError.chip.statusLabel;
       return attachedSession === undefined ? label : `${label} · Your ${attachedSession}`;
     }
-    const running = observed.filter(({ instance, chip }) => chip.tone !== "error" && agentIsRunning(instance)).length;
+    const running = observed.filter(({ instance, chip }) => chip.tone !== "error" &&
+      instance.agent_state.type !== "starting" && agentIsRunning(instance)).length;
     const labels = running === 0 ? [] : [`${running} running`];
     if (starting > 0) labels.push(`${starting} starting`);
     const errorCounts = new Map<string, number>();
@@ -87,24 +87,21 @@ function roleStatusLabel(
     return labels.join(" · ");
   }
   if (attachedSession !== undefined) return `Your ${attachedSession}`;
-  if (instances.some((instance) => instance.availability === "unknown" && instance.state !== "starting")) {
+  if (instances.some((instance) => instance.agent_state.type === "status_unavailable")) {
     return "Status unavailable";
   }
   if (role !== "builder") {
-    return describeRoleChip(instances[0], role, [], roleAttention).statusLabel;
+    return describeRoleChip(instances[0], role, []).statusLabel;
   }
-  const runningInstances = instances.filter((item) => agentIsRunning(item));
+  const runningInstances = instances.filter((item) => item.agent_state.type !== "starting" && agentIsRunning(item));
   if (starting > 0) {
     return runningInstances.length === 0 ? "Starting…" : `${runningInstances.length} running · ${starting} starting`;
   }
   if (runningInstances.length > 0) {
-    if (runningInstances.length === 1 && runningInstances[0].state === "starting") {
-      return "Starting…";
-    }
     return `${runningInstances.length} running`;
   }
-  const stopped = instances.find((item) => item.state === "ended");
-  return describeRoleChip(stopped, role, [], roleAttention).statusLabel;
+  const stopped = instances.find((item) => item.agent_state.type === "idle" && item.agent_state.value.session === "stopped");
+  return describeRoleChip(stopped, role, []).statusLabel;
 }
 
 // RestartRoleDialog asks before replacing the managed terminal the page saw.
@@ -141,7 +138,6 @@ export function RestartRoleDialog({ pending, label, availability, onConfirm, onC
 // only for currently running managed terminals whose launch differs.
 export function ModelsView({
   team,
-  roleAttention,
   options,
   draft,
   discoveryError,
@@ -218,7 +214,7 @@ export function ModelsView({
                     skipsPermissionPrompts(team.saved_choices[role], options?.suggested_choices[role], selected);
                   const nextSkipsPrompts = unattended && !keepsPromptsAnyway(agent);
                   const instances = team.roles.filter((item) => item.role === role);
-                  const startableInstances = instances.filter((item) => canStartRoleInModels(item) &&
+                  const startableInstances = instances.filter((item) => canStartRoleSession(item) &&
                     unconfirmedLaunch?.(role, item.service_key)?.kind !== "restart");
                   const startTargets = role === "guide" && instances.length === 0
                     ? [{ handle: undefined, service_key: undefined }]
@@ -228,10 +224,11 @@ export function ModelsView({
                     item.launched !== undefined &&
                     (!choicesEqual(item.launched, selected) ||
                       (selected !== undefined && item.launched.skip_permissions !== nextSkipsPrompts)));
-                  const restartTargets = instances.filter((item) => mismatchedRunning.includes(item) ||
+                  const restartTargets = instances.filter((item) => item.launch_action.type === "restart" && (
+                    mismatchedRunning.includes(item) ||
                     hasCompetingManagedTerminals(item) ||
                     item.availability === "running" && (restartModelKept === item.handle || restartFailure?.handle === item.handle) ||
-                    item.availability !== "connected" && unconfirmedLaunch?.(role, item.service_key)?.kind === "restart");
+                    unconfirmedLaunch?.(role, item.service_key)?.kind === "restart"));
 
                   const startFailureTarget = actionFailure !== null &&
                     actionFailure.target.kind === "start" &&
@@ -274,7 +271,7 @@ export function ModelsView({
                       role={role}
                       choice={selected}
                       agents={agents}
-                      statusLabel={roleStatusLabel(role, instances, roleAttention)}
+                      statusLabel={roleStatusLabel(role, instances)}
                       disabled={working}
                       availability={writes}
                       modelError={actionFailure?.target.kind === "model" && actionFailure.target.role === role

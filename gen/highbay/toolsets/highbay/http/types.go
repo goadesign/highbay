@@ -2635,6 +2635,12 @@ type (
 		Paused *bool `json:"paused"`
 		// User-owned worker sessions still observed running after a pause.
 		RunningAttachedWorkers []*BuildWorkerTransport `json:"running_attached_workers"`
+		// Saved service work waiting for setup or an available Builder. Unassigned
+		// work carries the service key without an agent handle.
+		QueuedServices []*QueuedServiceWorkTransport `json:"queued_services"`
+		// Exact workers with unfinished work on this target, including a Builder asked
+		// to repair a previously checked service.
+		AssignedWorkers []*BuildWorkerTransport `json:"assigned_workers"`
 		// Assigned workers observed unable to continue after setup. An open working
 		// copy review remains visible when the build is paused.
 		WorkerBlockers []*BuildWorkerBlockerTransport `json:"worker_blockers"`
@@ -4762,6 +4768,18 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	QuestionSubjectChangeIDTransport string
+	// QueuedServiceWorkTransport is the internal JSON transport type for QueuedServiceWorkTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QueuedServiceWorkTransport struct {
+		// Build target the saved service work belongs to.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Service the Builder will work on once it can start.
+		ServiceKey *string `json:"service_key"`
+		// The prerequisite holding the service work.
+		Reason *string `json:"reason"`
+	}
 	// ReadingSavedRepositoryCheckTransport is the internal JSON transport type for ReadingSavedRepositoryCheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

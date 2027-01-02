@@ -226,24 +226,16 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		var builderWork bool
 		if !saved.TestWriterOnly {
 			for _, ws := range saved.WorkerSlots {
-				if activeSliceIndexForSlot(saved, ws.Slot) >= 0 && buildState.copyUpdate(ws.Slot) == nil {
+				if buildState.builderSlotHasWork(ws.Slot) {
 					builderWork = true
 					break
 				}
 			}
-			if failed := c.builderRepairRun(build, runs); failed != nil && !targetLatestUnknown(runs, damaged, saved) {
-				design, err := c.buildDesign(saved, build.record)
+			if !targetLatestUnknown(runs, damaged, saved) {
+				repairUnread, err = c.builderRepairAssignments(buildState, build, runs)
 				if err != nil {
 					return TeamAssignments{}, err
 				}
-				repairUnread, err = studioVerificationRepairUnread(saved, design, *failed)
-				if err != nil {
-					return TeamAssignments{}, err
-				}
-				repairUnread = slices.DeleteFunc(repairUnread, func(notice AssignmentGeneration) bool {
-					slot, assigned := resolveBuilderSlot(saved, notice.Handle)
-					return assigned && buildState.copyUpdate(slot) != nil
-				})
 				builderWork = builderWork || len(repairUnread) > 0
 			}
 		}
@@ -255,8 +247,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				if ws.Handle == "" {
 					continue
 				}
-				result.WorkerHasWork[ws.Handle] =
-					activeSliceIndexForSlot(saved, ws.Slot) >= 0 && buildState.copyUpdate(ws.Slot) == nil
+				result.WorkerHasWork[ws.Handle] = buildState.builderSlotHasWork(ws.Slot)
 				if result.WorkerHasWork[ws.Handle] {
 					if task := saved.builderWork(ws.Slot); task != nil {
 						result.WorkerTasks[ws.Handle] = *task

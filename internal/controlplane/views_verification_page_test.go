@@ -612,10 +612,12 @@ page.close();
 func TestViewsPageLiveTrialRefusesUnassignedBuilderService(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
+	waiting := genhighbay.NewAgentStateIdle(&genhighbay.AgentIdle{Session: "waiting"})
+	attached := genhighbay.NewAgentLaunchActionBlocked(&genhighbay.AgentLaunchBlocked{Reason: "attached_session"})
 	fixture.roles = []*genhighbay.TeamRoleState{
-		{Role: "guide", Handle: "guide-1", Availability: "connected", State: "waiting", Attention: "none", Assignment: "no_work", ManagedTerminalIDs: []string{}},
-		{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed", ManagedTerminalIDs: []string{}},
-		{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed", ManagedTerminalIDs: []string{}},
+		{Role: "guide", Handle: "guide-1", Availability: "connected", State: "waiting", Attention: "none", Assignment: "no_work", AgentState: waiting, LaunchAction: attached},
+		{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed", AgentState: waiting, LaunchAction: attached},
+		{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed", AgentState: waiting, LaunchAction: attached},
 	}
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 		CandidateCommit: fixture.current.CandidateCommit,

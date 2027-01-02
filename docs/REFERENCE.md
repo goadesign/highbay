@@ -662,9 +662,9 @@ The roles are a separation of duties, not isolation from a malicious agent.
 
 Run `highbay reset` in the project folder to permanently remove the work Highbay
 saved for that project. The command takes no arguments. It previews the full
-project path and what it will remove, stop, and keep. Confirm in an interactive
-terminal by entering the exact folder name. If the prompt says `Type the folder
-name "shop" to confirm`, enter `shop`. Stopping the project server or its
+project path and what it will remove, stop, move, and keep. Confirm in an
+interactive terminal by entering the exact folder name. If the prompt says `Type
+the folder name "shop" to confirm`, enter `shop`. Stopping the project server or its
 managed agents and removing the saved project work require that exact
 confirmation. The preview may finish removing verified temporary files from
 idle checks. After a successful reset, run `highbay` from the original project
@@ -679,6 +679,20 @@ Your project files, including Builder and Tester working copies, stay with
 their Git branches and commits. The reset stops this project's server and the
 local Herdr agents Highbay started for it. Other projects and agent sessions you
 started yourself keep running. Those sessions lose access to the reset project.
+
+The Architect's draft folder, `.highbay-draft`, can hold design edits that
+aren't saved anywhere else. The reset keeps it under a new name in the project
+folder, so that the next design can start with a new draft. The preview names
+the new folder under `Moves:`, for example `.highbay-draft-old`, or
+`.highbay-draft-old-2` when that name is taken. The last line of a successful
+reset gives its full path. Git ignores the folder, and Highbay no longer uses
+it. Delete it when you don't need its edits. If the reset stops after it moved
+the draft, the message says where the draft is. When the message says the saved
+project is kept, run `highbay reset` again to finish. When it says the project
+was reset but files are left, [`highbay down`](#highbay-down) removes them, as
+described at the end of this section. If `.highbay-draft` is a link, a file, or
+a folder without Highbay's marker, the reset stops before it removes anything.
+Move it out of the project folder, then run the command again.
 
 When a finished check left temporary files outside Highbay's private folders,
 the preview adds a `Leaves:` section. It counts the checks whose files Highbay
@@ -756,20 +770,20 @@ Run `highbay status` in the project folder or one of its subfolders.
 `highbay status --json` prints `{"running":false}` when the folder has no saved
 project or its server is stopped. It creates no project state or server.
 If a server holds the project, the command authenticates and verifies its
-project ID, directory and owner. It can read a compatible server started by
-a different build. An identity or status error is reported as an error.
-If the previous server build reports `silent` for a role, the CLI shows
-that role with `state: unknown` and `attention: none`.
+project ID, directory and owner. It can read a server started by a different
+compatible build. An identity or status error is reported as an error.
 
 When running, the response includes `running: true`, `project_name`,
 `directory`, `team`, `stage`, `change_id`, `change_title`,
 `attention` and `roles`. Stages are `describe`, `agree`, `build`, `check`,
 `approve` and `merged`. The change fields are empty when there is no
-selected change. Roles use the same fields as [`get_team`](#get_team). When no
-change-level prompt takes precedence, `attention` reports the first role that
-needs terminal input or active error recovery using the same rule as
-[`get_workspace`](#get_workspace) and `BuildTargetProgress`. Settled workers,
-automatically restarting workers, and paused build workers stay quiet.
+selected change. Each role's `state` names the case of the same agent state
+that [`get_team`](#get_team) returns. When no change-level prompt takes
+precedence, `attention` reports the first role that needs terminal input
+or active error recovery using the same rule as
+[`get_workspace`](#get_workspace). A worker's live terminal prompt still
+appears while its build is paused. A stopped or missing worker in a paused
+build needs no recovery.
 
 #### Project management status
 
@@ -3243,9 +3257,11 @@ includes `asked_at` and the saved Project channel post identity in `message`
 or in Project channel records the answer, wakes the asker, and clears the
 question from **Needs you**. It also clears when you choose **Dismiss** via
 [`dismiss_person_question`](#dismiss_person_question), or when the asker
-withdraws it with [`withdraw_question`](#withdraw_question). Automatically
-restarting workers and paused build workers stay quiet across `get_workspace`,
-`BuildTargetProgress`, and `ProjectStatus`.
+withdraws it with [`withdraw_question`](#withdraw_question). While a build is
+paused, a live terminal prompt remains available in **Needs you** and the
+agent's Activity. The build stays paused and saved working-copy reviews remain
+available. Worker errors and missing workers in a paused build do not ask the
+owner to recover the agent.
 If a card or pending brief cannot be read, the response lists it in
 `unreadable` alongside readable changes and requests. The entry identifies the
 change when its saved records supply the ID. If the project build history
@@ -7691,7 +7707,16 @@ effort, even when the client no longer supports them. A changed saved
 executable returns `conflict`. `PUT /team/parallel-builders`
 (`set_parallel_builder_limit`) saves a `limit` between 1 and 4 for the next
 build. `GET /team` returns both preferences and the `launched` options
-Highbay observed on each managed terminal.
+Highbay observed on each managed terminal. Each registered agent has an
+`agent_state` and a `launch_action` derived from its work and session. A live
+terminal prompt includes its reported kind and whether the terminal belongs
+to Highbay or is attached. The project owner's prompt record includes the
+title, message, and time the terminal entered the blocked state when Herdr
+supplies them. Title and message are limited to 160 and 512 characters.
+Herdr 0.1.22 reports the time in terminal snapshots and omits it in live
+status events. If an agent owes work and Highbay cannot observe its status,
+the state points to the available recovery action. Saved questions keep
+their own IDs.
 
 A saved choice's `permission` decides whether the role's next managed start
 skips the client's permission prompts. It has a `type` and a `value`:
@@ -7708,8 +7733,9 @@ A role with no saved choice uses `project_default`. In **Models**, turning off
 
 `POST /team/roles/{role}/restart` (`restart_team_role`) restarts a role (`guide`,
 `skeptic`, `builder`, or `test_writer`, with `service_key` to select a Builder).
-Send the role's `managed_terminal_ids` from the page, including `[]` if it
-showed none. Highbay ends the listed managed terminals whose programs are
+Send the selected `agent_handle` and its `managed_terminal_ids` from the
+page, including `[]` if it showed none. A different current handle returns
+`conflict` before any terminal changes. Highbay ends the listed managed terminals whose programs are
 running, starting, or recovering. An idle shell stays open with its scrollback.
 If one unlisted terminal is live, Highbay keeps it and returns `kept_running`.
 If none is live, Highbay starts one and returns `launched`. Only a launch
