@@ -196,10 +196,10 @@ func TestVerificationPinsApprovedServiceStartup(t *testing.T) {
 	cardsDir := filepath.Join(t.TempDir(), "cards")
 	store, err := openCardStore(cardsDir)
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	t.Cleanup(func() { assert.NoError(t, store.files.Close()) })
 	record := serviceStartupRecord{Pending: &first}
 	require.NoError(t, store.saveServiceStartup(record))
-	require.NoError(t, store.close())
+	require.NoError(t, store.files.Close())
 
 	cp := newControlPlane(t, Options{WorkspaceDir: repo, CardsDir: cardsDir})
 	plan := verify.Plan{CandidateCommit: base}

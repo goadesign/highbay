@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -94,8 +95,8 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 	ordinary := &madeFromSnapshot{Start: madeFromStart{Write: 1, ProjectCommit: strings.Repeat("b", 40)}}
 	// The comparison reads only the names of the saved evaluation files.
 	evaluation := evaluationBinding{ref: &evaluationReference{
-		Detail:   evidenceReference{Digest: strings.Repeat("d", 64), Size: 1},
-		Workflow: evidenceReference{Digest: strings.Repeat("e", 64), Size: 1},
+		Detail:   records.EvidenceReference{Digest: strings.Repeat("d", 64), Size: 1},
+		Workflow: records.EvidenceReference{Digest: strings.Repeat("e", 64), Size: 1},
 	}}
 	original := storedRevision{
 		card: &card, designCommit: moduleCommit, architecture: architecture, evaluation: evaluation, madeFrom: ordinary,

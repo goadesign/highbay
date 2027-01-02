@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/repoclass"
@@ -141,7 +142,7 @@ func TestProposalArchitectureEvidenceSurvivesRestart(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	require.NotNil(t, history.architectureReview)
-	oldRules, err := readEvidence[importguard.ServiceSourceLayout](cp.cards, *restored.architectureReview.OriginalRules)
+	oldRules, err := records.ReadEvidence[importguard.ServiceSourceLayout](cp.cards.files, *restored.architectureReview.OriginalRules)
 	require.NoError(t, err)
 	assert.Equal(t, fixture.rules, *oldRules, "future revisions can read the original rules without running Go")
 	page, err := cp.ListProposalImportFiles(user, &genhighbay.ListProposalImportFilesPayload{

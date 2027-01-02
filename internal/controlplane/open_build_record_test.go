@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -187,7 +188,7 @@ func TestOpenBuildRecordSurvivesReload(t *testing.T) {
 	dir := t.TempDir()
 	store, err := openCardStore(dir)
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	t.Cleanup(func() { assert.NoError(t, store.files.Close()) })
 	_, found, err := store.loadOpenBuild()
 	require.NoError(t, err)
 	assert.False(t, found)
@@ -203,12 +204,12 @@ func TestOpenBuildRecordSurvivesReload(t *testing.T) {
 	guardText, err := os.ReadFile(guard)
 	require.NoError(t, err)
 	assert.Equal(t, "unchanged", string(guardText))
-	require.NoError(t, store.close())
+	require.NoError(t, store.files.Close())
 	_, _, err = store.loadOpenBuild()
-	assert.ErrorIs(t, err, errCardsClosed)
+	assert.ErrorIs(t, err, records.ErrClosed)
 	reopened, err := openCardStore(dir)
 	require.NoError(t, err)
-	defer func() { assert.NoError(t, reopened.close()) }()
+	defer func() { assert.NoError(t, reopened.files.Close()) }()
 	actual, found, err := reopened.loadOpenBuild()
 	require.NoError(t, err)
 	assert.True(t, found)

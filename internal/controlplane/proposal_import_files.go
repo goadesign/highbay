@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/importguard"
 )
 
@@ -160,7 +161,7 @@ func (c *ControlPlane) selectProposalImports(
 
 // proposalImportIssues reads the immutable source findings tied to this review.
 func (s *cardStore) proposalImportIssues(ref *proposalImportEvidence) ([]importguard.SourceIssue, error) {
-	issues, err := readEvidence[[]importguard.SourceIssue](s, ref.Issues)
+	issues, err := records.ReadEvidence[[]importguard.SourceIssue](s.files, ref.Issues)
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/renameat"
 )
@@ -106,8 +107,8 @@ func (s *cardStore) prepareDesignTree(
 // commit. With no prepared design it records nothing. The caller holds the
 // card write lock and has checked its revision.
 func (s *cardStore) anchorDesignCommit(ctx context.Context, prepared preparedDesignCommit) (string, error) {
-	if s.lock == nil {
-		return "", errCardsClosed
+	if s.files.Closed() {
+		return "", records.ErrClosed
 	}
 	if prepared == (preparedDesignCommit{}) {
 		return "", nil

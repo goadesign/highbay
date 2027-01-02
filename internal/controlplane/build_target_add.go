@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	goa "goa.design/goa/v3/pkg"
 )
 
@@ -313,7 +314,7 @@ func (c *ControlPlane) replayedAddition(
 ) (*genhighbay.BuildTargetProgress, error) {
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if errors.Is(err, errCardsClosed) {
+	if errors.Is(err, records.ErrClosed) {
 		// The server is stopping. The start that follows says so.
 		c.mu.RUnlock()
 		return nil, nil

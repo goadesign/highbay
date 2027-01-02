@@ -792,7 +792,7 @@ func newWithWorkspaceGitTimeout(
 	}
 	traces, err := traceview.Open(cards.dir)
 	if err != nil {
-		return nil, errors.Join(err, cards.close(), cleanupFailedNew())
+		return nil, errors.Join(err, cards.files.Close(), cleanupFailedNew())
 	}
 	eval := opts.Evaluator
 	if eval == nil {
@@ -800,7 +800,7 @@ func newWithWorkspaceGitTimeout(
 		if opts.BuildCacheDir != "" {
 			eval, err = designeval.NewEvaluatorWithCache(parent, opts.BuildCacheDir)
 			if err != nil {
-				return nil, errors.Join(err, traces.Close(), cards.close(), cleanupFailedNew())
+				return nil, errors.Join(err, traces.Close(), cards.files.Close(), cleanupFailedNew())
 			}
 		} else {
 			eval = designeval.NewEvaluatorInDir(parent)
@@ -1111,7 +1111,7 @@ func (c *ControlPlane) HandOverCardsLock() (*CardsLock, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	traceErr := c.traces.Close()
-	return c.cards.handOver(), errors.Join(evalErr, traceErr)
+	return c.cards.files.HandOver(), errors.Join(evalErr, traceErr)
 }
 
 // GetChange returns the owner's current card and any waiting proposal, with

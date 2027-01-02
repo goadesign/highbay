@@ -19,6 +19,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 )
 
 type (
@@ -151,8 +152,8 @@ func briefFileName(index int) string { return "file-" + strconv.Itoa(index+1) }
 
 // loadBrief reads an accepted brief under the control plane's existing store lock.
 func (s *cardStore) loadBrief(changeID string) (briefRecord, bool, error) {
-	if s.lock == nil {
-		return briefRecord{}, false, errCardsClosed
+	if s.files.Closed() {
+		return briefRecord{}, false, records.ErrClosed
 	}
 	return s.loadBriefDirectory(briefDirectoryName(changeID))
 }
@@ -172,7 +173,8 @@ func (s *cardStore) originalBrief(record storedChangeCard) (briefRecord, error) 
 // cardBrief returns the text submitted for the request whose card file has
 // this name. It is empty when the text can't name the request for owner.
 func (s *cardStore) cardBrief(owner, name string) briefRecord {
-	brief, found, err := s.loadBriefDirectory(strings.TrimSuffix(name, ".json"))
+	key, _ := records.CardFileKey(name)
+	brief, found, err := s.loadBriefDirectory(key)
 	if err != nil || !found || brief.Owner != owner {
 		return briefRecord{}
 	}
@@ -261,16 +263,21 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 func (s *cardStore) readUnevaluatedBriefs(
 	owner string, cards []storedChangeCard, unreadable []unreadableChangeFile,
 ) (unevaluatedBriefs, error) {
-	if s.lock == nil {
-		return unevaluatedBriefs{}, errCardsClosed
+	if s.files.Closed() {
+		return unevaluatedBriefs{}, records.ErrClosed
 	}
 	accepted := make(map[string]struct{}, len(cards))
 	for _, card := range cards {
 		accepted[briefDirectoryName(card.card.ChangeID)] = struct{}{}
 	}
 	result := unevaluatedBriefs{cardBriefs: make(map[string]briefRecord, len(unreadable))}
+	// A request's folder and its card file share the hashed change ID.
+	failedCards := make(map[string]string, len(unreadable))
 	for _, card := range unreadable {
 		result.cardBriefs[card.name] = briefRecord{}
+		if key, isCard := records.CardFileKey(card.name); isCard {
+			failedCards[key] = card.name
+		}
 	}
 	entries, err := os.ReadDir(filepath.Join(s.dir, briefsDirectory))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -286,8 +293,7 @@ func (s *cardStore) readUnevaluatedBriefs(
 		if _, exists := accepted[entry.Name()]; exists {
 			continue
 		}
-		name := entry.Name() + ".json"
-		_, cardFailed := result.cardBriefs[name]
+		name, cardFailed := failedCards[entry.Name()]
 		brief, found, err := s.loadBriefDirectory(entry.Name())
 		if err != nil || !found {
 			if !cardFailed {
@@ -325,8 +331,8 @@ func (s *cardStore) readUnevaluatedBriefs(
 
 // saveBrief publishes the brief and all its attachments together after syncing them.
 func (s *cardStore) saveBrief(brief briefRecord, files []*genhighbay.TeamMessageAttachment) (err error) {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	root := filepath.Join(s.dir, briefsDirectory)
 	if err := os.MkdirAll(root, 0o700); err != nil {
@@ -363,8 +369,8 @@ func (s *cardStore) saveBrief(brief briefRecord, files []*genhighbay.TeamMessage
 
 // replaceBriefManifest records Architect progress without replacing the brief's attachment files.
 func (s *cardStore) replaceBriefManifest(brief briefRecord) error {
-	if s.lock == nil {
-		return errCardsClosed
+	if s.files.Closed() {
+		return records.ErrClosed
 	}
 	return writeBriefManifest(filepath.Join(s.dir, briefsDirectory, briefDirectoryName(brief.ChangeID)), brief)
 }

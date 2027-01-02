@@ -3,8 +3,9 @@
 // gen-prefixed aliases for generated packages, generated clients instead of
 // handwritten HTTP requests in domain packages, single-owner role attention,
 // assignment delivery and landed-change reads in internal/controlplane,
-// person-answer delivery, saved-record dependency direction, browser-only
-// tests that a CI job runs, and the 1,000-line limit on handwritten Go files.
+// person-answer delivery, saved-record dependency direction, one owner for the
+// files of saved cards and evaluations, browser-only tests that a CI job runs,
+// and the 1,000-line limit on handwritten Go files.
 package main
 
 import (
@@ -18,6 +19,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -123,6 +125,8 @@ func checkDir(root string) error {
 			checkNoUXPlayerImports(rel, fset, file, &findings)
 			if strings.HasPrefix(rel, "internal/controlplane/internal/records/") {
 				checkRecordImports(fset, file, &findings)
+			} else if strings.HasPrefix(rel, "internal/controlplane/") {
+				checkRecordFileOwner(fset, file, &findings)
 			}
 			if strings.HasPrefix(rel, "design/") {
 				collectGoaMethodPrefixes(file, methodPrefixes)
@@ -498,6 +502,51 @@ func checkRecordImports(fset *token.FileSet, file *ast.File, findings *[]error) 
 			))
 		}
 	}
+}
+
+// checkRecordFileOwner leaves the files of saved cards and evaluations to the
+// records package, which makes each save safe. The control plane keeps other
+// files in the same directory, so it could open or replace one of these by
+// name. It may not name the evaluations folder, join a path to the staging
+// file, or build a card's file name, which is one value followed by .json.
+// A name that starts with a prefix belongs to another record.
+func checkRecordFileOwner(fset *token.FileSet, file *ast.File, findings *[]error) {
+	text := func(node ast.Expr) string {
+		literal, ok := node.(*ast.BasicLit)
+		if !ok || literal.Kind != token.STRING {
+			return ""
+		}
+		value, err := strconv.Unquote(literal.Value)
+		if err != nil {
+			return ""
+		}
+		return value
+	}
+	ast.Inspect(file, func(node ast.Node) bool {
+		var named bool
+		switch node := node.(type) {
+		case *ast.BasicLit:
+			value := text(node)
+			folder, _, _ := strings.Cut(value, "/")
+			named = folder == "evaluations" || value == "%x.json" || value == "%s.json"
+		case *ast.BinaryExpr:
+			_, prefixed := node.X.(*ast.BinaryExpr)
+			named = node.Op == token.ADD && text(node.Y) == ".json" && !prefixed
+		case *ast.CallExpr:
+			selector, ok := node.Fun.(*ast.SelectorExpr)
+			named = ok && selector.Sel.Name == "Join" && slices.ContainsFunc(node.Args, func(arg ast.Expr) bool {
+				return text(arg) == "pending"
+			})
+		}
+		if named {
+			pos := fset.Position(node.Pos())
+			*findings = append(*findings, fmt.Errorf(
+				"%s:%d: only the records package may name the file of a saved card or evaluation; use records.Store",
+				pos.Filename, pos.Line,
+			))
+		}
+		return true
+	})
 }
 
 // checkBrowserTestSelection enforces the browser test naming convention. A

@@ -79,7 +79,7 @@ func TestDesignSnapshotsWriteInBatches(t *testing.T) {
 	t.Run("prepare tree", func(t *testing.T) {
 		store, err := openCardStore(t.TempDir())
 		require.NoError(t, err)
-		t.Cleanup(func() { assert.NoError(t, store.close()) })
+		t.Cleanup(func() { assert.NoError(t, store.files.Close()) })
 		projectRoot, err := os.OpenRoot(project)
 		require.NoError(t, err)
 		t.Cleanup(func() { assert.NoError(t, projectRoot.Close()) })

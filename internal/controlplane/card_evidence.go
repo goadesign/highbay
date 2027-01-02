@@ -1,39 +1,24 @@
-// This file stores the immutable evaluations referenced by saved Change Cards.
+// This file decides which evaluation belongs to which revision of a saved
+// Change Card and what each part of it holds. The records package keeps the
+// files.
 package controlplane
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"reflect"
-	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
-	"golang.org/x/sys/unix"
 )
-
-// evidenceReference identifies one immutable file by its exact encoded bytes.
-type evidenceReference struct {
-	// Digest identifies the exact encoded bytes.
-	Digest string `json:"digest"`
-	// Size lets work scans verify the referenced file's length without decoding it.
-	Size int64 `json:"size"`
-}
 
 // evaluationReference identifies the files that form one complete evaluation.
 type evaluationReference struct {
 	// Detail identifies the declarations, architecture and contracts for the selected revision.
-	Detail evidenceReference `json:"detail"`
+	Detail records.EvidenceReference `json:"detail"`
 	// Workflow identifies the evaluated facts work reads use before opening detail.
-	Workflow evidenceReference `json:"workflow"`
+	Workflow records.EvidenceReference `json:"workflow"`
 	// Reviewable is the workflow eligibility established by the evaluation that was saved.
 	Reviewable bool `json:"reviewable"`
 	// HasServiceContracts distinguishes a Studio build from a Story-only change.
@@ -79,9 +64,6 @@ func (b evaluationBinding) hasServiceContracts(eval *designeval.SystemEvaluation
 	return eval != nil && len(eval.ServiceContracts) > 0
 }
 
-// cardEvidenceDirectory is private to the same store as the referring card.
-const cardEvidenceDirectory = "evaluations"
-
 // hasEvaluation reports whether a revision has an evaluated design, even
 // when a workflow reader opened only its saved reference.
 func (b evaluationBinding) hasEvaluation(eval *designeval.SystemEvaluation) bool {
@@ -91,10 +73,7 @@ func (b evaluationBinding) hasEvaluation(eval *designeval.SystemEvaluation) bool
 // saveEvaluation writes and syncs a complete evaluation before any card can
 // refer to it. Historical revisions and baselines can share identical evidence.
 func (s *cardStore) saveEvaluation(eval *designeval.SystemEvaluation) (evaluationReference, error) {
-	if s.lock == nil {
-		return evaluationReference{}, errCardsClosed
-	}
-	workflow, err := s.saveEvidence(agreementWorkflowOf(eval))
+	workflow, err := s.files.SaveEvidence(agreementWorkflowOf(eval))
 	if err != nil {
 		return evaluationReference{}, fmt.Errorf("save evaluation workflow: %w", err)
 	}
@@ -102,7 +81,7 @@ func (s *cardStore) saveEvaluation(eval *designeval.SystemEvaluation) (evaluatio
 	detail.Outcome, detail.Flows, detail.Decisions, detail.Diagnostics = "", nil, nil, nil
 	detail.NewServiceCode, detail.ServiceLocations = nil, nil
 	detail.Structural = designeval.StructuralSnapshot{}
-	body, err := s.saveEvidence(&detail)
+	body, err := s.files.SaveEvidence(&detail)
 	if err != nil {
 		return evaluationReference{}, fmt.Errorf("save evaluation detail: %w", err)
 	}
@@ -154,64 +133,12 @@ func (s *cardStore) agreementWorkflow(eval *designeval.SystemEvaluation, binding
 	return s.readWorkflow(ref.Workflow)
 }
 
-// saveEvidence makes an immutable part durable before returning its reference.
-func (s *cardStore) saveEvidence(value any) (_ evidenceReference, retErr error) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return evidenceReference{}, fmt.Errorf("encode saved design evidence: %w", err)
-	}
-	sum := sha256.Sum256(data)
-	ref := evidenceReference{Digest: hex.EncodeToString(sum[:]), Size: int64(len(data))}
-	dir := filepath.Join(s.dir, cardEvidenceDirectory)
-	switch err := os.Mkdir(dir, 0o700); {
-	case err == nil:
-		if err := syncDir(s.dir); err != nil {
-			return evidenceReference{}, fmt.Errorf("sync design evaluation directory: %w", err)
-		}
-	case errors.Is(err, os.ErrExist):
-	default:
-		return evidenceReference{}, fmt.Errorf("create design evaluation directory: %w", err)
-	}
-
-	fd, err := s.openEvidenceDirectory()
-	if err != nil {
-		return evidenceReference{}, err
-	}
-	defer func() { retErr = errors.Join(retErr, unix.Close(fd)) }()
-
-	// Verify an existing object before using it as the published identity of
-	// a new evaluation. Card updates that already hold a reference do not
-	// re-encode its body.
-	body, err := openEvaluationFile(fd, ref)
-	switch {
-	case err == nil:
-		hash := sha256.New()
-		_, readErr := io.Copy(hash, body)
-		if err := errors.Join(readErr, body.Close()); err != nil {
-			return evidenceReference{}, fmt.Errorf("read saved design evaluation: %w", err)
-		}
-		if !bytes.Equal(hash.Sum(nil), sum[:]) {
-			return evidenceReference{}, errors.New("saved design evidence does not match its reference")
-		}
-		if err := fsyncDir(fd); err != nil {
-			return evidenceReference{}, fmt.Errorf("sync saved design evaluation: %w", err)
-		}
-	case errors.Is(err, os.ErrNotExist):
-		if _, err := writeAtomic(fd, ref.Digest+".json", data, true); err != nil {
-			return evidenceReference{}, fmt.Errorf("save design evidence: %w", err)
-		}
-	default:
-		return evidenceReference{}, err
-	}
-	return ref, nil
-}
-
 // readEvaluation checks the exact referenced body before returning it to a
 // design reader. Missing or changed evidence is an error on that revision.
 func (s *cardStore) readEvaluation(
 	ref evaluationReference, workflow *evaluationWorkflow,
 ) (*designeval.SystemEvaluation, error) {
-	eval, err := readEvidence[designeval.SystemEvaluation](s, ref.Detail)
+	eval, err := records.ReadEvidence[designeval.SystemEvaluation](s.files, ref.Detail)
 	if err != nil {
 		return nil, fmt.Errorf("read evaluation detail: %w", err)
 	}
@@ -231,128 +158,28 @@ func (s *cardStore) readEvaluation(
 }
 
 // readWorkflow opens the exact saved Agreement facts independently of design detail.
-func (s *cardStore) readWorkflow(ref evidenceReference) (*evaluationWorkflow, error) {
-	workflow, err := readEvidence[evaluationWorkflow](s, ref)
+func (s *cardStore) readWorkflow(ref records.EvidenceReference) (*evaluationWorkflow, error) {
+	workflow, err := records.ReadEvidence[evaluationWorkflow](s.files, ref)
 	if err == nil && (workflow.Services == nil || workflow.Structural == nil) {
 		return nil, errors.New("saved evaluation workflow lacks its service inputs or structural baseline")
 	}
 	return workflow, err
 }
 
-// readEvidence verifies an immutable file before returning the decoded value.
-func readEvidence[T any](s *cardStore, ref evidenceReference) (_ *T, retErr error) {
-	fd, err := s.openEvidenceDirectory()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { retErr = errors.Join(retErr, unix.Close(fd)) }()
-	body, err := openEvaluationFile(fd, ref)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { retErr = errors.Join(retErr, body.Close()) }()
-
-	var value *T
-	hash := sha256.New()
-	decoder := json.NewDecoder(io.TeeReader(body, hash))
-	if err := decoder.Decode(&value); err != nil {
-		return nil, fmt.Errorf("decode saved design evaluation: %w", err)
-	}
-	if err := decoder.Decode(new(struct{})); !errors.Is(err, io.EOF) {
-		return nil, errors.New("saved design evaluation contains trailing data")
-	}
-	if value == nil || hex.EncodeToString(hash.Sum(nil)) != ref.Digest {
-		return nil, errors.New("saved design evidence does not match its reference")
-	}
-	return value, nil
-}
-
-// openEvidenceDirectory uses the same private storage and regular-file
-// restrictions as the Change Card store. The caller closes the descriptor.
-func (s *cardStore) openEvidenceDirectory() (int, error) {
-	fd, err := unix.Open(
-		filepath.Join(s.dir, cardEvidenceDirectory), unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0,
-	)
-	if err != nil {
-		return -1, fmt.Errorf("open design evaluation directory: %w", err)
-	}
-	var info unix.Stat_t
-	err = unix.Fstat(fd, &info)
-	if err == nil && (info.Uid != uint32(os.Geteuid()) || info.Mode&0o777 != 0o700) {
-		err = fmt.Errorf("design evaluation directory must be private to this account: %w", fs.ErrPermission)
-	}
-	if err != nil {
-		return -1, errors.Join(err, unix.Close(fd))
-	}
-	return fd, nil
-}
-
 // checkCurrentEvidence checks the current and waiting references without
 // reading their bodies. Selected design reads verify the contents as well.
-func (s *cardStore) checkCurrentEvidence(record storedChangeCard) (retErr error) {
+func (s *cardStore) checkCurrentEvidence(record storedChangeCard) error {
 	evaluations := []*evaluationReference{record.evaluation.ref, record.baselineEvaluation.ref}
 	if record.proposed != nil {
 		evaluations = append(evaluations, record.proposed.evaluation.ref, record.proposed.baselineEvaluation.ref)
 	}
-	var refs []evidenceReference
+	var refs []records.EvidenceReference
 	for _, evaluation := range evaluations {
 		if evaluation != nil {
 			refs = append(refs, evaluation.Detail, evaluation.Workflow)
 		}
 	}
-	dirFD := -1
-	defer func() {
-		if dirFD >= 0 {
-			retErr = errors.Join(retErr, unix.Close(dirFD))
-		}
-	}()
-	for i, ref := range refs {
-		if slices.Contains(refs[:i], ref) {
-			continue
-		}
-		if dirFD < 0 {
-			var err error
-			dirFD, err = s.openEvidenceDirectory()
-			if err != nil {
-				return err
-			}
-		}
-		file, err := openEvaluationFile(dirFD, ref)
-		if err != nil {
-			return err
-		}
-		if err := file.Close(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// openEvaluationFile checks identity syntax, file type and exact length
-// before any body read. The check also supports assignment reads.
-func openEvaluationFile(dirFD int, ref evidenceReference) (*os.File, error) {
-	if !ref.valid() {
-		return nil, errors.New("invalid saved design evaluation reference")
-	}
-	name := ref.Digest + ".json"
-	fd, err := unix.Openat(dirFD, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return nil, fmt.Errorf("open saved design evaluation: %w", err)
-	}
-	f := os.NewFile(uintptr(fd), name)
-	info, err := f.Stat()
-	if err == nil && (!info.Mode().IsRegular() || info.Size() != ref.Size) {
-		err = errors.New("saved design evaluation length or file type does not match its reference")
-	}
-	if err != nil {
-		return nil, errors.Join(err, f.Close())
-	}
-	return f, nil
-}
-
-// valid checks the exact file identity accepted by the store.
-func (ref evidenceReference) valid() bool {
-	return ref.Size > 0 && cardFileDigestPattern.MatchString(ref.Digest)
+	return s.files.CheckEvidence(refs...)
 }
 
 // referenceFor follows an immutable value when its revision is revised,
@@ -368,7 +195,7 @@ func (b evaluationBinding) referenceFor(eval *designeval.SystemEvaluation) *eval
 // and of its baseline's. Either is nil when the revision has none.
 func validateEvaluationReferences(refs ...*evaluationReference) error {
 	for _, ref := range refs {
-		if ref != nil && (!ref.Detail.valid() || !ref.Workflow.valid()) {
+		if ref != nil && (!ref.Detail.Valid() || !ref.Workflow.Valid()) {
 			return errors.New("invalid saved design evaluation reference")
 		}
 	}

@@ -75,7 +75,7 @@ func TestScopeRevisionSpecificationsForReview(t *testing.T) {
 	}
 	store, err := openCardStore(t.TempDir())
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.close()) })
+	t.Cleanup(func() { assert.NoError(t, store.files.Close()) })
 	cp := &ControlPlane{cards: store}
 	draft := personTestEval([]*genhighbay.StudioDesignDiagnostic{index, intake, commander})
 	draft.ServiceContracts[0].Description = new("Receive a revised request.")
