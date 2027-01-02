@@ -94,10 +94,9 @@ func (c *ControlPlane) buildAtTarget(
 func (c *ControlPlane) observeTargetsInProject(
 	ctx context.Context, workspace string, saved buildFile,
 ) (open, mergedTarget *buildTarget, history []verifyrun.Run, err error) {
-	active, err := c.activeBuildFound(saved, true)
 	target := saved.newestAcceptedTarget()
-	if err != nil || !active || target == nil {
-		return nil, nil, nil, err
+	if target == nil {
+		return nil, nil, nil, nil
 	}
 	history, err = c.readBuildRuns(ctx, c.team.Owner, saved)
 	if errors.Is(err, errBuildRunsUnreadable) {

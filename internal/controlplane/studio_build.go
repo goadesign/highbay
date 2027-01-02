@@ -310,19 +310,6 @@ func (c *ControlPlane) startStudioBuild(
 		c.mu.Unlock()
 		return nil, err
 	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		c.mu.Unlock()
-		return nil, err
-	}
-	if draftedBeforeDrop(rechecked, provenance) {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeDraftedBeforeDrop(errors.New("A build was dropped after this revision was drafted. Ask your coding agent to call refresh_story and revise_change, adopt the revision, then build."))
-	}
-	if currentFound && hasProvenance && buildDropped(provenance, current) != (openProgress.Taking.Kind() == genhighbay.BuildDispositionKindDropped) {
-		c.mu.Unlock()
-		return nil, genhighbay.MakeConflict(errors.New("The open build changed while this start was being prepared. Read get_build and decide again."))
-	}
 	target.ID, target.DesignCommit = attemptID, rechecked.designCommit
 	saved := buildFile{
 		ChangeID:           lastAgreement.ChangeID,

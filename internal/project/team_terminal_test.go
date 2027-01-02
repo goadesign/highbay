@@ -140,7 +140,7 @@ func TestAttachTerminal(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		ctx := userContext(server.state)
-		_, err := server.StartAgents(ctx, nil)
+		err := server.StartBuildWorkers(ctx, fixtureBuildTargetID)
 		require.NoError(t, err)
 
 		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
@@ -193,7 +193,7 @@ func TestAttachTerminal(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		ctx := userContext(server.state)
-		_, err := server.StartAgents(ctx, nil)
+		err := server.StartBuildWorkers(ctx, fixtureBuildTargetID)
 		require.NoError(t, err)
 
 		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
@@ -281,7 +281,7 @@ func TestAttachTerminal(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		ctx := userContext(server.state)
-		_, err := server.StartAgents(ctx, nil)
+		err := server.StartBuildWorkers(ctx, fixtureBuildTargetID)
 		require.NoError(t, err)
 		addLabeledLike(t, fakes, "t1", "t97", hc.StateFinished)
 
@@ -304,7 +304,7 @@ func TestAttachTerminalEnds(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		ctx := userContext(server.state)
-		_, err := server.StartAgents(ctx, nil)
+		err := server.StartBuildWorkers(ctx, fixtureBuildTargetID)
 		require.NoError(t, err)
 		ticket, err := server.CreateTerminalTicket(ctx, terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
@@ -367,7 +367,7 @@ func TestTerminalRefusals(t *testing.T) {
 	t.Run("a ticket while several live terminals carry the agent's labels", func(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
-		_, err := server.StartAgents(userContext(server.state), nil)
+		err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 		require.NoError(t, err)
 		addLabeledLike(t, fakes, "t1", "t91", hc.StateLive)
 		addLabeledLike(t, fakes, "t1", "t92", hc.StateLive)
@@ -382,7 +382,7 @@ func TestTerminalRefusals(t *testing.T) {
 	started := func(t *testing.T) (*Server, *teamFakes, string) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
-		_, err := server.StartAgents(userContext(server.state), nil)
+		err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 		require.NoError(t, err)
 		ticket, err := server.CreateTerminalTicket(userContext(server.state), terminalTestPayload(server.state, "builder"))
 		require.NoError(t, err)
@@ -533,7 +533,7 @@ func TestTerminalOverTheProjectServer(t *testing.T) {
 	api.Start()
 	t.Cleanup(api.Close)
 	buildTeam(t, server)
-	_, err = server.StartAgents(userContext(state), nil)
+	err = server.StartBuildWorkers(userContext(state), fixtureBuildTargetID)
 	require.NoError(t, err)
 
 	session := browserSession(t, server)

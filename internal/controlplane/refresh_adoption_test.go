@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designversion"
@@ -105,103 +104,6 @@ func TestSnapshotStorageFailureLeavesTheCardAbsent(t *testing.T) {
 	assert.NotEmpty(t, operation.Events)
 }
 
-// TestADropBetweenSelectionAndSaveRejectsTheSnapshot uses the existing tracing
-// seam after op selection, before the owner locks and writes either file.
-func TestADropBetweenSelectionAndSaveRejectsTheSnapshot(t *testing.T) {
-	t.Parallel()
-	for _, operation := range []string{"propose_change", "revise_change"} {
-		t.Run(operation, func(t *testing.T) {
-			project := t.TempDir()
-			writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
-			hold := &spanHold{name: "highbay.controlplane." + operation, started: make(chan struct{}), release: make(chan struct{})}
-			provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(hold))
-			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-			cp := newControlPlane(t, Options{WorkspaceDir: project, TracerProvider: provider})
-			guide := asCaller("alice@example.com", CallerGuide)
-			opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-			var card *genhighbay.ChangeCard
-			var before []byte
-			if operation == "revise_change" {
-				var err error
-				card, err = proposeWithBriefFixture(t, cp, guide, "Keep refunds bounded", &genhighbay.ProposeChangePayload{
-					ChangeID: "chg", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
-				})
-				require.NoError(t, err)
-				before, err = os.ReadFile(cp.cards.path("chg"))
-				require.NoError(t, err)
-				opID = seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-			}
-			hold.armed.Store(true)
-			done := hold.run(t, func() error {
-				if operation == "propose_change" {
-					_, err := proposeWithBriefFixture(t, cp, guide, "Keep refunds bounded", &genhighbay.ProposeChangePayload{
-						ChangeID: "chg", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
-					})
-					return err
-				}
-				payload := revisionPayload("chg", card.RequestRevision, "Keep refunds bounded with review", card.Examples[0].ID)
-				payload.StoryRefreshOpID = &opID
-				_, err := cp.ReviseChange(guide, payload)
-				return err
-			})
-			publishDroppedDraftStartForTest(t, cp)
-			afterDrop, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
-			require.NoError(t, err)
-			hold.releaseOnce()
-			assertServiceError(t, awaitHeld(t, done), "drafted_before_drop")
-			after, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
-			require.NoError(t, err)
-			assert.Equal(t, afterDrop, after, "a rejected op enters no old version")
-			if operation == "propose_change" {
-				_, exists, err := cp.cards.load("chg")
-				require.NoError(t, err)
-				assert.False(t, exists)
-			} else {
-				after, err := os.ReadFile(cp.cards.path("chg"))
-				require.NoError(t, err)
-				assert.Equal(t, before, after)
-			}
-		})
-	}
-}
-
-// TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot includes zero
-// Stories and proves no dropped design re-enters the new live generation.
-func TestNoOpRevisionAfterDropPreservesItsEntireSavedSnapshot(t *testing.T) {
-	t.Parallel()
-	for _, withStories := range []bool{false, true} {
-		t.Run(map[bool]string{false: "zero Stories", true: "Stories"}[withStories], func(t *testing.T) {
-			project := t.TempDir()
-			writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
-			cp := newControlPlane(t, Options{WorkspaceDir: project})
-			stories := sampleAdoptedStories()
-			if !withStories {
-				stories = nil
-			}
-			guide := asCaller("alice@example.com", CallerGuide)
-			opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, stories, "")
-			card, err := proposeWithBriefFixture(t, cp, guide, "Keep refunds bounded", &genhighbay.ProposeChangePayload{
-				ChangeID: "chg", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
-			})
-			require.NoError(t, err)
-			before := loadMetadataRecord(t, cp, "chg")
-			publishDroppedDraftStartForTest(t, cp)
-			drop, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
-			require.NoError(t, err)
-			_, err = cp.ReviseChange(guide, revisionPayload("chg", card.RequestRevision, "Keep refunds bounded with review", card.Examples[0].ID))
-			require.NoError(t, err)
-			after := loadMetadataRecord(t, cp, "chg")
-			assert.Equal(t, before.designCommit, after.designCommit)
-			assert.Equal(t, before.stories, after.stories)
-			assert.Equal(t, before.architecture, after.architecture)
-			assert.Equal(t, before.madeFrom, after.madeFrom)
-			afterDrop, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
-			require.NoError(t, err)
-			assert.Equal(t, drop, afterDrop)
-		})
-	}
-}
-
 // TestNoOpRevisionCannotOverwriteAConcurrentModuleRefresh checks that a
 // changed evaluated module causes a stale request to conflict.
 func TestNoOpRevisionCannotOverwriteAConcurrentModuleRefresh(t *testing.T) {
@@ -259,59 +161,6 @@ func TestNoOpRevisionCannotOverwriteAConcurrentModuleRefresh(t *testing.T) {
 	liveAfter, err := os.ReadFile(filepath.Join(cp.cards.dir, madeFromFileName))
 	require.NoError(t, err)
 	assert.Equal(t, liveBefore, liveAfter, "omission never re-enters a design")
-}
-
-// TestSavingACurrentRevisionClearsTheDropNote checks both a running server's
-// presentation and the first refresh installed after its card store reopens.
-func TestSavingACurrentRevisionClearsTheDropNote(t *testing.T) {
-	project := t.TempDir()
-	writeWorkspaceFiles(t, project, validWorkspaceStub("package design\n"))
-	opts := Options{WorkspaceDir: project, CardsDir: t.TempDir()}
-	cp := newControlPlane(t, opts)
-	readDraftForTest(t, cp)
-	publishDroppedDraftStartForTest(t, cp)
-	opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	cp.storyRefreshMu.Lock()
-	for _, op := range cp.storyRefreshes {
-		op.dropNote = true
-	}
-	cp.storyRefreshMu.Unlock()
-	guide := asCaller("alice@example.com", CallerGuide)
-	before, err := cp.GetStoryRefresh(guide)
-	require.NoError(t, err)
-	assert.Contains(t, before.Message, "user dropped change")
-	_, err = proposeWithBriefFixture(t, cp, guide, "Keep refunds bounded", &genhighbay.ProposeChangePayload{
-		ChangeID: "chg", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
-	})
-	require.NoError(t, err)
-	after, err := cp.GetStoryRefresh(guide)
-	require.NoError(t, err)
-	assert.NotContains(t, after.Message, "user dropped change")
-	require.NoError(t, cp.Close())
-	reopened := newControlPlane(t, opts)
-	installFakeGo(t, "#!/bin/sh\nexit 1\n")
-	started, err := reopened.RefreshStory(guide)
-	require.NoError(t, err)
-	assert.NotContains(t, started.Message, "user dropped change")
-}
-
-// publishDroppedDraftStartForTest models Drop's sole durable write. B2 owns
-// the public Drop journey; these tests exercise consumers of its persisted fact.
-func publishDroppedDraftStartForTest(t *testing.T, cp *ControlPlane) {
-	t.Helper()
-	cp.draftMu.Lock()
-	defer cp.draftMu.Unlock()
-	cp.mu.Lock()
-	defer cp.mu.Unlock()
-	list, exists, err := cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	require.True(t, exists)
-	list.Write++
-	list.Start = madeFromStart{Write: list.Write, Dropped: &droppedBuild{
-		ChangeID: "prior", StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Number: 1,
-	}}
-	list.Entries, list.Taken, list.Pending = nil, nil, nil
-	require.NoError(t, cp.cards.saveMadeFrom(list))
 }
 
 // TestMissingRefreshOpCannotReadAProjectDesign keeps the module gate cheap and

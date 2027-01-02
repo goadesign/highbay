@@ -77,7 +77,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, genhighbay.BuildDispositionKindMerged, mergedBuild.Taking.Kind())
 			assert.True(t, mergedBuild.InForce)
-			assert.False(t, merged.DraftedBeforeDrop)
+
 			// A follow-up adds an Example and changes a service contract on
 			// top of the merged design. Both roles must get a fresh build.
 			readDraftForTest(t, cp)

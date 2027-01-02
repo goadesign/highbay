@@ -18,7 +18,7 @@ import (
 
 type (
 	// workingCopyUpdate keeps an admitted checkout update or accepted setup
-	// recovery after its build or report is dropped, replaced, or closed. It
+	// recovery after its build or report is replaced or closed. It
 	// holds at most one copy per worker slot.
 	workingCopyUpdate struct {
 		ID           string                 `json:"id"`
@@ -100,7 +100,7 @@ func (j *workingCopyJournal) Save(ctx context.Context, advance testwriter.CopyAd
 	return nil
 }
 
-// SetBranch serializes the conditional ref write with Drop and replacement.
+// SetBranch serializes the conditional ref write with build closure and replacement.
 // File inspection and the two-tree merge run outside the card lock.
 func (j *workingCopyJournal) SetBranch(ctx context.Context, set func() error) error {
 	c := j.control
@@ -434,7 +434,7 @@ func (c *ControlPlane) copyUpdateCurrent(state projectBuilds, update workingCopy
 			return false, nil
 		}
 	}
-	return c.activeBuildFound(*build, true)
+	return true, nil
 }
 
 // clearCopyUpdate removes only the operation that obtained the caller's

@@ -223,10 +223,10 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 	}
 }
 
-// TestStudioRepairNeverMutatesDroppedBuild proves that once made_from.json marks
+// TestStudioRepairNeverMutatesClosedBuild proves that once made_from.json marks
 // an open Studio build dropped, reopenStudioSlicesForRepair leaves
 // build.json untouched even when an unrepaired failed run exists on disk.
-func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
+func TestStudioRepairNeverMutatesClosedBuild(t *testing.T) {
 	t.Parallel()
 
 	runsDir := t.TempDir()
@@ -324,29 +324,11 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 		State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: rep},
 	})
 
-	// Drop the build between unlocked preflight and studioRunMu/c.mu.Lock (exact
-	// concurrent DropBuild race), confirming the locked activeBuildFound guard
-	// prevents mutating build.json.
+	// Close the build after preflight and before repair locks the record.
 	hookCalled := false
 	cp.studioRepairBeforeLock = func() {
 		hookCalled = true
-		cp.mu.Lock()
-		prov, hasProv, provErr := cp.cards.loadMadeFrom()
-		if provErr == nil {
-			if !hasProv {
-				prov = madeFromRecord{Start: saved.MadeFrom.Start}
-			}
-			prov.Write = max(prov.Write, saved.MadeFrom.Start.Write) + 1
-			prov.Start.Write = prov.Write
-			prov.Start.Dropped = &droppedBuild{
-				ChangeID:  saved.ChangeID,
-				StartedAt: saved.StartedAt,
-				Number:    saved.Number,
-			}
-			provErr = cp.cards.saveMadeFrom(prov)
-		}
-		cp.mu.Unlock()
-		require.NoError(t, provErr)
+		require.NoError(t, closeFixtureBuild(cp, asCaller("alice@example.com", CallerUser), saved.ChangeID, verdictTime(saved.StartedAt)))
 	}
 
 	owner := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
@@ -354,13 +336,12 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 	require.True(t, hookCalled)
 
 	cp.mu.RLock()
-	after, stillFound, err := cp.cards.loadOpenBuild()
+	state, err := cp.cards.loadProjectBuilds()
 	cp.mu.RUnlock()
 	require.NoError(t, err)
-	require.True(t, stillFound)
-	assert.Equal(t, assembled, after.AssembledCommit, "dropped build must not lose AssembledCommit")
-	assert.Empty(t, after.LastRepairedRunID, "dropped build must not record LastRepairedRunID")
-	assert.Equal(t, "checked", after.Slices[0].State, "dropped build slice must remain checked")
+	assert.Nil(t, state.Current)
+	require.Len(t, state.Finished, 1)
+	assert.Equal(t, saved.Targets[0].buildTarget, state.Finished[0].Targets[0])
 }
 
 // TestStudioVerificationRunsPathRedactionOnRealOSError creates a genuine

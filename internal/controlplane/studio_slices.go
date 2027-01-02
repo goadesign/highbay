@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -291,12 +290,8 @@ func (c *ControlPlane) saveSliceBase(
 		return buildFile{}, builderAssignmentChanged()
 	}
 	current := state.Current
-	active, err := c.activeBuildFound(*current, true)
-	if err != nil {
-		return buildFile{}, err
-	}
 	index := activeSliceIndexForSlot(*current, slot)
-	if !active || index < 0 || current.Slices[index].ServiceKey != service ||
+	if index < 0 || current.Slices[index].ServiceKey != service ||
 		current.BaseGeneration != generation {
 		return buildFile{}, builderAssignmentChanged()
 	}
@@ -398,36 +393,6 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 		items[i] = item
 	}
 	return items
-}
-
-// studioBranchTips appends existing highbay/base-<n>-g* and highbay/build-<n>-*
-// refs for build number onto tips so DropBuild records all Studio build branches.
-func studioBranchTips(ctx context.Context, repo string, number int, tips map[string]string) error {
-	out, err := runGitRead(ctx, repo, "for-each-ref", "--format=%(objectname) %(refname:lstrip=2)", "refs/heads/highbay/")
-	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() == 1 {
-			return nil
-		}
-		return err
-	}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if line == "" {
-			continue
-		}
-		oid, name, ok := strings.Cut(line, " ")
-		if !ok {
-			continue
-		}
-		if n, _, isBase := testwriter.ParseBaseBranch(name); isBase && n == number {
-			tips[name] = oid
-			continue
-		}
-		if n, _, isSlice := testwriter.ParseSliceBranch(name); isSlice && n == number {
-			tips[name] = oid
-		}
-	}
-	return nil
 }
 
 // acquireAllBuilderSlotTurns reserves builderCopyTurn (slot 0) and parallel
@@ -776,18 +741,6 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	if record.owner != principal.ID {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, saved.ChangeID))
-	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		c.mu.RUnlock()
-		return builderReadyCopy{}, err
-	}
-	if hasProvenance && buildDropped(provenance, saved) {
-		c.mu.RUnlock()
-		return builderReadyCopy{}, genhighbay.MakeNoBuild(fmt.Errorf(
-			"The user dropped change %s: stop work on it; make no more edits or commits for it. The user starts builds on the views page.",
-			saved.ChangeID,
-		))
 	}
 	held := heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}
 	c.mu.RUnlock()

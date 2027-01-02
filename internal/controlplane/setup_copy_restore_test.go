@@ -273,9 +273,7 @@ func TestMissingSetupWorkingCopyRestoration(t *testing.T) {
 			require.Len(t, unrelated.Builders, 1)
 			assert.Equal(t, 1, unrelated.Builders[0].Slot, "the hold applies only to the recovered slot")
 
-			_, err = cp.DropBuild(owner, &genhighbay.DropBuildPayload{
-				ChangeID: build.ChangeID, StartedAt: build.StartedAt.UTC().Format(time.RFC3339Nano),
-			})
+			err = closeFixtureBuild(cp, owner, build.ChangeID, build.StartedAt.UTC().Format(time.RFC3339Nano))
 			require.NoError(t, err)
 			require.NoError(t, cp.Close())
 			cp = newBuildControlPlane(t, opts)

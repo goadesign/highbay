@@ -1547,30 +1547,6 @@ test("standard faults and session errors retain their existing fallback", () => 
   assert.equal(generated.ROUTES.submit_brief.decodeFailure(500, { message: "unvalidated" }), false);
 });
 
-test("dismissed notices are an array of enum values in types and results", () => {
-  const openApi = JSON.parse(fs.readFileSync(openApiPath, "utf8"));
-  const choices = openApi.components.schemas.TeamSnapshot.properties.dismissed_notices.items.enum;
-  const union = choices.map((choice) => JSON.stringify(choice)).join(" | ");
-  const expectedArrayType = choices.length > 1 ? `(${union})[]` : `${union}[]`;
-  const source = generateTypesModule(openApi);
-  assert.ok(source.includes(`dismissed_notices: ${expectedArrayType};`), "the array must contain the entire union");
-
-  const { decode } = generatedConsumer(openApi).ROUTES.get_workspace;
-  const overview = {
-    version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
-    ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [],
-    checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
-  };
-  const snapshot = { team: "team", channel: "#team", roles: [], recent_messages: [], saved_choices: {},
-    max_parallel_builders: 4, chorus_status: "connected" };
-  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: [] } }), true);
-  assert.equal(decode({ ...overview, has_current_design: undefined, team: { ...snapshot, dismissed_notices: [] } }), false);
-  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices } }), true);
-  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices[0] } }), false);
-  assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: ["unknown_notice"] } }), false);
-  assert.equal(decode({ ...overview, team: snapshot }), false);
-});
-
 test("websocket terminal route encodes upgrade parameters and validates server frames", () => {
   const openApi = JSON.parse(fs.readFileSync(openApiPath, "utf8"));
   const generated = generatedConsumer(openApi);
@@ -2857,7 +2833,6 @@ test("Discover views derive manual actions strictly from server brief.actions an
     saved_choices: {},
     max_parallel_builders: 4,
     chorus_status: "connected",
-    dismissed_notices: [],
   };
   const baseBriefProps = {
     adoption: passingAdoption,
@@ -6153,7 +6128,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
     workspaceAdoption: undefined,
     testRepair: undefined,
     migration: readyMigration,
-    team: { team: "orders", channel: "#orders", roles: [], recent_messages: [], conversation_version: "1", saved_choices: {}, dismissed_notices: [], chorus_status: "connected", parallel_builder_limit: 1 },
+    team: { team: "orders", channel: "#orders", roles: [], recent_messages: [], conversation_version: "1", saved_choices: {}, chorus_status: "connected", parallel_builder_limit: 1 },
     messages: [],
     adoption: createAdoptionController({
       closeReference: () => {},
@@ -11226,7 +11201,7 @@ test("Check again and Validate's next steps follow the current build's latest at
     const workspace = {
       version: "v1",
       team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
-        dismissed_notices: [], recent_messages: [], roles: [] },
+        recent_messages: [], roles: [] },
       open_build: {
         ...refunds, started_at: "2026-12-27T12:00:00Z", total_slices: 1, checked_slices: 1,
         target_progress: {
@@ -11339,7 +11314,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
     version: "v1",
     team: {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
-      dismissed_notices: [], recent_messages: [], roles: [],
+      recent_messages: [], roles: [],
     },
     open_build: {
       ...refunds, started_at: "2026-12-26T01:00:00Z", total_slices: 1, checked_slices: 1,
@@ -11970,7 +11945,7 @@ test("saved request actions keep focus during reconnect and recover after a rere
     actions: { start: false, plan: false, notice: "continue" }, delivery: { commit, state: "queued", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
   };
   const team = { team: "orders", channel: "#orders", roles: [], recent_messages: [], saved_choices: {}, max_parallel_builders: 4,
-    chorus_status: "connected", dismissed_notices: [] };
+    chorus_status: "connected" };
   const actions = [];
   const props = (overrides) => ({
     adoption, team, messages: [], actionAvailability: "available", sending: false, actionError: null, start: "ready", activeNote: null,
@@ -13840,7 +13815,6 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       roles: activeRoles,
       recent_messages: channelMessages,
       saved_choices: {},
-      dismissed_notices: [],
       max_parallel_builders: 2,
     },
     serviceTitles,
@@ -15492,7 +15466,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   };
   const stageTeam = {
     team: "dispatch", channel: "#dispatch", roles: [], recent_messages: [],
-    conversation_version: "1", saved_choices: {}, dismissed_notices: [], chorus_status: "connected", parallel_builder_limit: 1,
+    conversation_version: "1", saved_choices: {}, chorus_status: "connected", parallel_builder_limit: 1,
   };
   const stageProps = {
     workspace: {
@@ -16299,7 +16273,7 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
   const updatedTeam = {
     team: "orders", channel: "#team", chorus_status: "connected",
     conversation_version: "v27", max_parallel_builders: 1,
-    dismissed_notices: [], saved_choices: {},
+    saved_choices: {},
     roles: [{ ...baseRole, state: "waiting", channel_read_seq: 5, progress: undefined, agent_state: { type: "idle", value: { session: "waiting" } }, }, offlineBuilder],
     recent_messages: [userMsg1, newerBuilderMsg],
   };
@@ -16389,7 +16363,7 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
       waiting: [],
       team: {
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
-        saved_choices: {}, dismissed_notices: [], recent_messages: [],
+        saved_choices: {}, recent_messages: [],
         roles: [
           { agent_state: { type: "working", value: {} }, launch_action: { type: "restart", value: {} }, role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
           { agent_state: { type: "idle", value: { session: "not_started" } }, launch_action: { type: "start", value: {} }, role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "stopped" },
@@ -16664,7 +16638,7 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
       version: "1",
       team: {
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
-        saved_choices: {}, dismissed_notices: [], recent_messages: [],
+        saved_choices: {}, recent_messages: [],
         roles: [
           { agent_state: { type: "idle", value: { session: "waiting" } }, launch_action: { type: "restart", value: {} }, role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
           { agent_state: { type: "idle", value: { session: "waiting" } }, launch_action: { type: "restart", value: {} }, role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
@@ -22871,7 +22845,6 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     chorus_status: "connected",
     max_parallel_builders: 1,
     saved_choices: {},
-    dismissed_notices: [],
     recent_messages: [],
     roles: [{
       agent_state: { type: "idle", value: { session: "waiting" } },
@@ -23176,7 +23149,7 @@ test("Walk reading keeps Agreement on the last flow and opens only the available
     address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
     workspace: {
       version: "v1",
-      team: { team: "t", channel: "#c", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      team: { team: "t", channel: "#c", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
       designing: [],
       merged: [],
       waiting: [],
@@ -25611,7 +25584,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     };
     const stageWorkspace = (testerCheckRecovery) => ({
       version: "v1", has_current_design: true,
-      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
       activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
       waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
       merged: [], waiting: [], unreadable: [], working_copy_updates: [], discarded_repairs: [],
@@ -26962,7 +26935,7 @@ test("Work, the bottom bar, and Team offer the recovery for unreadable saved dat
         waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [],
         waiting_agreement_details: { approval_blockers: [] }, checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
-          dismissed_notices: [], recent_messages: [], roles: [] },
+          recent_messages: [], roles: [] },
       };
       return React.act(async () => root.render(React.createElement(React.Fragment, null,
         React.createElement(ProjectHome, {
@@ -28110,7 +28083,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls and hides 
     workspace: {
       version: "v1",
       open_build: { ...openBuildFixture, target_progress: blockedTargetFixture },
-      team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
+      team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
@@ -28158,7 +28131,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls and hides 
       workspace: {
         version: "v1",
         open_build: { ...openBuildFixture, checked_slices: 1, target_progress: mixedTarget },
-        team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+        team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
         designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
         waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
       },
@@ -28793,7 +28766,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       version: "v1",
       team: {
         team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
-        saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [],
+        saved_choices: {}, recent_messages: [], roles: [],
       },
       open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
@@ -29495,7 +29468,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     stageAgents: [], showAgents: true, agentsAttention: false, agentsWorking: false, working: new Set(),
     workspace: {
       version: "v1",
-      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [unknownSkeptic] },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
@@ -29518,7 +29491,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     session: { project_name: "Shop", authenticated: true, workspace_dir: "/tmp/shop", draft_scope: "s1", mode: "ready" },
     workspace: {
       version: "v1",
-      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [unknownSkeptic] },
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [unknownSkeptic] },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [], ready_agreements: [],
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
     },
@@ -29752,7 +29725,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
           version: "v1",
           team: {
             team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
-            saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [],
+            saved_choices: {}, recent_messages: [], roles: [],
           },
           open_build: { ...openBuild, target_progress: failedAutoVerifyTarget },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
@@ -30656,7 +30629,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       team: {
         team: "proj", channel: "#proj", chorus_status: "connected",
         roles: [guideRole], recent_messages: currentMessages,
-        saved_choices: {}, dismissed_notices: [], max_parallel_builders: 1,
+        saved_choices: {}, max_parallel_builders: 1,
       },
       words: "Expire after 24 hours.",
       files: [],
@@ -33951,7 +33924,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             workspace: {
               waiting: [], designing: [], ready_proposals: [], merged: [], waiting_agreements: [], preparing_agreements: [],
               set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
-              team: { team: "orders", channel: "#orders", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+              team: { team: "orders", channel: "#orders", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
             },
             changes: [], buildStatus: undefined, serviceTitles: new Map(), singleServiceKey: undefined,
             adoption: noteAdoption, agents: noteAgents, companion: noteCompanion,
@@ -34744,7 +34717,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
           version: "v1",
           open_build: { change_id: "chg-lib", request_revision: "r1", total_slices: 2, checked_slices: 1, target_progress: target },
           team: { team: "library", channel: "#library", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
-            dismissed_notices: [], recent_messages: [], roles },
+            recent_messages: [], roles },
           designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
           waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] }, agreement_summaries: [], checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
         },
@@ -34959,7 +34932,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
       waiting_agreement_details: { approval_blockers: [] },
       agreement_summaries: [],
       checkable_merges: [], working_copy_updates: [], discarded_repairs: [],
-      team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
     },
     composer: null,
     build: null,
@@ -35753,7 +35726,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         sent_at_ms: 1733800000000,
       }],
     },
-    team: { team: "t", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+    team: { team: "t", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
     words: "",
     files: [],
     recipient: { to: "team" },
@@ -36461,7 +36434,7 @@ test("Question dismissal, exact replies, terminal focus, and failed design revie
     const teamWithRolledOutBuilder = {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
       conversation_version: "v-rolled",
-      saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [recentGuideMsg],
+      saved_choices: {}, roles: [guideRole], recent_messages: [recentGuideMsg],
     };
     // A question remains answerable from Activity after its asking Builder and
     // its post have left the current roster and channel window.
@@ -36490,7 +36463,7 @@ test("Question dismissal, exact replies, terminal focus, and failed design revie
     // Opening another question uses a separate draft and keeps the exact earlier post.
     const team = {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
-      saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [],
+      saved_choices: {}, roles: [guideRole], recent_messages: [],
     };
     ctrl.replyToPersonQuestion(team, w2.request.value);
     assert.equal(ctrl.state.open, true);
@@ -41429,7 +41402,7 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     },
     team: {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 2, saved_choices: {},
-      dismissed_notices: [], recent_messages: [], roles,
+      recent_messages: [], roles,
     },
     designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], waiting_agreement_details: { approval_blockers: [] },
@@ -42060,7 +42033,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
   };
   const baseTeam = {
     team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {},
-    dismissed_notices: [], recent_messages: [], roles: [],
+    recent_messages: [], roles: [],
   };
   const makeWorkspace = ({ openBuild, summaries = [], updates = [testUpdate] }) => ({
     version: "v1", open_build: openBuild, team: baseTeam,
@@ -43034,7 +43007,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     },
     workspaceAdoption: { repository: goaGolden, next_action: "run_baseline" },
     testRepair: undefined, migration: undefined,
-    team: { team: "orders", channel: "#orders", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+    team: { team: "orders", channel: "#orders", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
     roleAttention: new Map(),
     adoption: {
       ...host.adoption,
@@ -45617,7 +45590,7 @@ test("Work and Team share linked drawing-review steps and open the exact proposa
       target_branch: "main",
       target_branch_commit: commit,
       has_current_design: true,
-      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles },
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles },
       activity,
       designing: [
         change,
@@ -45839,7 +45812,7 @@ test("Work and Team share linked drawing-review steps and open the exact proposa
       target_branch: "main",
       target_branch_commit: commit,
       has_current_design: true,
-      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      team: { team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
       activity: [],
       designing: [
         {
@@ -45977,7 +45950,7 @@ test("proposal dependency review and proposal recovery cover quiet state, side p
   });
   const makeWorkspace = (overrides = {}) => ({
     version: "v1", has_current_design: true,
-    team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+    team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, recent_messages: [], roles: [] },
     activity: [], designing: [], ready_proposals: [], ready_agreements: [], waiting_agreements: [], preparing_agreements: [],
     waiting_agreement_details: { approval_blockers: [] }, set_aside_agreements: [], checkable_merges: [], agreement_summaries: [],
     merged: [], waiting: [], unreadable: [], working_copy_updates: [], discarded_repairs: [],

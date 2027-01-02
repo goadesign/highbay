@@ -68,7 +68,7 @@ type (
 	// slotBuildDependency describes how the project's active build (including
 	// any successor target or server-owned Tester check) depends on one slot.
 	slotBuildDependency struct {
-		// active is true when an open, non-dropped, non-merged build exists.
+		// active is true when an open, unmerged build exists.
 		active bool
 		// buildNumber, attemptID, and targetID identify the active build.
 		buildNumber int
@@ -293,7 +293,7 @@ func (c *ControlPlane) slotBuildDependency(
 }
 
 // findWorkingCopyReview selects either the exact existing hold or a current
-// stopped setup offer. A closed, merged, or dropped build can no longer issue
+// stopped setup offer. A closed build can no longer issue
 // offers. The caller holds c.mu.
 func (c *ControlPlane) findWorkingCopyReview(
 	ctx context.Context, workspace string, state projectBuilds, id string,

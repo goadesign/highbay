@@ -106,15 +106,11 @@ func (c *ControlPlane) PrepareTestsAgain(ctx context.Context, p *genhighbay.Prep
 	if err != nil {
 		return recordBuildError(span, err, "load build")
 	}
-	provenance, found, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return recordBuildError(span, err, "load made-from records")
-	}
 	current := state.Current
 	stale := genhighbay.MakeConflict(errors.New(
 		"Nothing changed. This failure is no longer the build's current one.",
 	))
-	if current == nil || !c.usableBuild(*current) || found && buildDropped(provenance, *current) {
+	if current == nil || !c.usableBuild(*current) {
 		return stale
 	}
 	if !current.preparationFailed() || string(p.TargetID) != reportIdentityOf(*current).Target ||
@@ -159,10 +155,6 @@ func (c *ControlPlane) startTesterPreparation(
 		current.TestWriter.State != testsAssigned || current.TestWriter.Attempt != saved.TestWriter.Attempt ||
 		!c.usableBuild(*current) {
 		return nil, nil, nil
-	}
-	provenance, found, err := c.cards.loadMadeFrom()
-	if err != nil || found && buildDropped(provenance, *current) {
-		return nil, nil, err
 	}
 	if reason := c.readTesterCheck(ctx, state.TesterCheck).copyWaitReason(); reason != "" {
 		return nil, nil, genhighbay.MakeWorkingCopyBusy(errors.New(reason))
@@ -288,7 +280,7 @@ func (r testerCheckReading) preparationNext(build buildFile) testerNext {
 
 // testerConfirmationEffect is the one owner of what confirming op's stop
 // does to current, the open build (nil when none is open or the owner
-// dropped it): confirmTesterCheckStopped applies it and the paused check
+// set it aside): confirmTesterCheckStopped applies it and the paused check
 // notice shows it. A report waiting for its check, which the held copy kept
 // from running whichever operation held it, a matching report check that
 // could not run, or a report already in cleanup gets a fresh report. A

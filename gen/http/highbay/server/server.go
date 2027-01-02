@@ -56,7 +56,6 @@ type Server struct {
 	GetTeamConversation             http.Handler
 	SendTeamMessage                 http.Handler
 	DismissPersonQuestion           http.Handler
-	StartTeamAgents                 http.Handler
 	StartTeamRole                   http.Handler
 	SetParallelBuilderLimit         http.Handler
 	SetTeamAgentChoice              http.Handler
@@ -65,7 +64,6 @@ type Server struct {
 	AttachRoleTerminal              http.Handler
 	ListTeamInstalledAgents         http.Handler
 	ListTeamAgentOptions            http.Handler
-	DismissTeamNotice               http.Handler
 	ReportProgress                  http.Handler
 	AskPerson                       http.Handler
 	WithdrawQuestion                http.Handler
@@ -132,7 +130,6 @@ type Server struct {
 	GetTestRepairFileSource         http.Handler
 	GetTestRepairAssignment         http.Handler
 	CheckTestRepair                 http.Handler
-	DropBuild                       http.Handler
 	GetBuild                        http.Handler
 	GetTestFindings                 http.Handler
 	GetBuilderAssignment            http.Handler
@@ -263,7 +260,6 @@ func New(
 			{"GetTeamConversation", "GET", "/team/conversation"},
 			{"SendTeamMessage", "POST", "/team/messages"},
 			{"DismissPersonQuestion", "POST", "/team/questions/{question_id}/dismiss"},
-			{"StartTeamAgents", "POST", "/team/agents"},
 			{"StartTeamRole", "POST", "/team/roles/{role}/start"},
 			{"SetParallelBuilderLimit", "PUT", "/team/parallel-builders"},
 			{"SetTeamAgentChoice", "PUT", "/team/roles/{role}/choice"},
@@ -272,7 +268,6 @@ func New(
 			{"AttachRoleTerminal", "GET", "/team/roles/{role}/terminal"},
 			{"ListTeamInstalledAgents", "GET", "/team/installed-agents"},
 			{"ListTeamAgentOptions", "GET", "/team/agent-options"},
-			{"DismissTeamNotice", "POST", "/team/notices/dismiss"},
 			{"ReportProgress", "POST", "/team/progress"},
 			{"AskPerson", "POST", "/team/questions"},
 			{"WithdrawQuestion", "POST", "/team/questions/{question_id}/withdraw"},
@@ -339,7 +334,6 @@ func New(
 			{"GetTestRepairFileSource", "GET", "/workspace/adoption/repairs/{repair_id}/file-source"},
 			{"GetTestRepairAssignment", "GET", "/workspace/adoption/repair-assignment"},
 			{"CheckTestRepair", "POST", "/workspace/adoption/repair-assignment/check"},
-			{"DropBuild", "POST", "/changes/{change_id}/build/drop"},
 			{"GetBuild", "GET", "/changes/{change_id}/build"},
 			{"GetTestFindings", "GET", "/changes/{change_id}/build/findings"},
 			{"GetBuilderAssignment", "GET", "/assignments/builder"},
@@ -437,7 +431,6 @@ func New(
 		GetTeamConversation:             NewGetTeamConversationHandler(e.GetTeamConversation, mux, decoder, encoder, errhandler, formatter),
 		SendTeamMessage:                 NewSendTeamMessageHandler(e.SendTeamMessage, mux, decoder, encoder, errhandler, formatter),
 		DismissPersonQuestion:           NewDismissPersonQuestionHandler(e.DismissPersonQuestion, mux, decoder, encoder, errhandler, formatter),
-		StartTeamAgents:                 NewStartTeamAgentsHandler(e.StartTeamAgents, mux, decoder, encoder, errhandler, formatter),
 		StartTeamRole:                   NewStartTeamRoleHandler(e.StartTeamRole, mux, decoder, encoder, errhandler, formatter),
 		SetParallelBuilderLimit:         NewSetParallelBuilderLimitHandler(e.SetParallelBuilderLimit, mux, decoder, encoder, errhandler, formatter),
 		SetTeamAgentChoice:              NewSetTeamAgentChoiceHandler(e.SetTeamAgentChoice, mux, decoder, encoder, errhandler, formatter),
@@ -446,7 +439,6 @@ func New(
 		AttachRoleTerminal:              NewAttachRoleTerminalHandler(e.AttachRoleTerminal, mux, decoder, encoder, errhandler, formatter, upgrader, configurer.AttachRoleTerminalFn),
 		ListTeamInstalledAgents:         NewListTeamInstalledAgentsHandler(e.ListTeamInstalledAgents, mux, decoder, encoder, errhandler, formatter),
 		ListTeamAgentOptions:            NewListTeamAgentOptionsHandler(e.ListTeamAgentOptions, mux, decoder, encoder, errhandler, formatter),
-		DismissTeamNotice:               NewDismissTeamNoticeHandler(e.DismissTeamNotice, mux, decoder, encoder, errhandler, formatter),
 		ReportProgress:                  NewReportProgressHandler(e.ReportProgress, mux, decoder, encoder, errhandler, formatter),
 		AskPerson:                       NewAskPersonHandler(e.AskPerson, mux, decoder, encoder, errhandler, formatter),
 		WithdrawQuestion:                NewWithdrawQuestionHandler(e.WithdrawQuestion, mux, decoder, encoder, errhandler, formatter),
@@ -513,7 +505,6 @@ func New(
 		GetTestRepairFileSource:         NewGetTestRepairFileSourceHandler(e.GetTestRepairFileSource, mux, decoder, encoder, errhandler, formatter),
 		GetTestRepairAssignment:         NewGetTestRepairAssignmentHandler(e.GetTestRepairAssignment, mux, decoder, encoder, errhandler, formatter),
 		CheckTestRepair:                 NewCheckTestRepairHandler(e.CheckTestRepair, mux, decoder, encoder, errhandler, formatter),
-		DropBuild:                       NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
 		GetBuild:                        NewGetBuildHandler(e.GetBuild, mux, decoder, encoder, errhandler, formatter),
 		GetTestFindings:                 NewGetTestFindingsHandler(e.GetTestFindings, mux, decoder, encoder, errhandler, formatter),
 		GetBuilderAssignment:            NewGetBuilderAssignmentHandler(e.GetBuilderAssignment, mux, decoder, encoder, errhandler, formatter),
@@ -618,7 +609,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetTeamConversation = m(s.GetTeamConversation)
 	s.SendTeamMessage = m(s.SendTeamMessage)
 	s.DismissPersonQuestion = m(s.DismissPersonQuestion)
-	s.StartTeamAgents = m(s.StartTeamAgents)
 	s.StartTeamRole = m(s.StartTeamRole)
 	s.SetParallelBuilderLimit = m(s.SetParallelBuilderLimit)
 	s.SetTeamAgentChoice = m(s.SetTeamAgentChoice)
@@ -627,7 +617,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.AttachRoleTerminal = m(s.AttachRoleTerminal)
 	s.ListTeamInstalledAgents = m(s.ListTeamInstalledAgents)
 	s.ListTeamAgentOptions = m(s.ListTeamAgentOptions)
-	s.DismissTeamNotice = m(s.DismissTeamNotice)
 	s.ReportProgress = m(s.ReportProgress)
 	s.AskPerson = m(s.AskPerson)
 	s.WithdrawQuestion = m(s.WithdrawQuestion)
@@ -694,7 +683,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetTestRepairFileSource = m(s.GetTestRepairFileSource)
 	s.GetTestRepairAssignment = m(s.GetTestRepairAssignment)
 	s.CheckTestRepair = m(s.CheckTestRepair)
-	s.DropBuild = m(s.DropBuild)
 	s.GetBuild = m(s.GetBuild)
 	s.GetTestFindings = m(s.GetTestFindings)
 	s.GetBuilderAssignment = m(s.GetBuilderAssignment)
@@ -798,7 +786,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetTeamConversationHandler(mux, h.GetTeamConversation)
 	MountSendTeamMessageHandler(mux, h.SendTeamMessage)
 	MountDismissPersonQuestionHandler(mux, h.DismissPersonQuestion)
-	MountStartTeamAgentsHandler(mux, h.StartTeamAgents)
 	MountStartTeamRoleHandler(mux, h.StartTeamRole)
 	MountSetParallelBuilderLimitHandler(mux, h.SetParallelBuilderLimit)
 	MountSetTeamAgentChoiceHandler(mux, h.SetTeamAgentChoice)
@@ -807,7 +794,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountAttachRoleTerminalHandler(mux, h.AttachRoleTerminal)
 	MountListTeamInstalledAgentsHandler(mux, h.ListTeamInstalledAgents)
 	MountListTeamAgentOptionsHandler(mux, h.ListTeamAgentOptions)
-	MountDismissTeamNoticeHandler(mux, h.DismissTeamNotice)
 	MountReportProgressHandler(mux, h.ReportProgress)
 	MountAskPersonHandler(mux, h.AskPerson)
 	MountWithdrawQuestionHandler(mux, h.WithdrawQuestion)
@@ -874,7 +860,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetTestRepairFileSourceHandler(mux, h.GetTestRepairFileSource)
 	MountGetTestRepairAssignmentHandler(mux, h.GetTestRepairAssignment)
 	MountCheckTestRepairHandler(mux, h.CheckTestRepair)
-	MountDropBuildHandler(mux, h.DropBuild)
 	MountGetBuildHandler(mux, h.GetBuild)
 	MountGetTestFindingsHandler(mux, h.GetTestFindings)
 	MountGetBuilderAssignmentHandler(mux, h.GetBuilderAssignment)
@@ -2825,59 +2810,6 @@ func NewDismissPersonQuestionHandler(
 	})
 }
 
-// MountStartTeamAgentsHandler configures the mux to serve the "highbay"
-// service "start_team_agents" endpoint.
-func MountStartTeamAgentsHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("POST", "/team/agents", f)
-}
-
-// NewStartTeamAgentsHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "start_team_agents" endpoint.
-func NewStartTeamAgentsHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeStartTeamAgentsRequest(mux, decoder)
-		encodeResponse = EncodeStartTeamAgentsResponse(encoder)
-		encodeError    = EncodeStartTeamAgentsError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "start_team_agents")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
 // MountStartTeamRoleHandler configures the mux to serve the "highbay" service
 // "start_team_role" endpoint.
 func MountStartTeamRoleHandler(mux goahttp.Muxer, h http.Handler) {
@@ -3297,59 +3229,6 @@ func NewListTeamAgentOptionsHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		var err error
 		res, err := endpoint(ctx, nil)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountDismissTeamNoticeHandler configures the mux to serve the "highbay"
-// service "dismiss_team_notice" endpoint.
-func MountDismissTeamNoticeHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("POST", "/team/notices/dismiss", f)
-}
-
-// NewDismissTeamNoticeHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "dismiss_team_notice" endpoint.
-func NewDismissTeamNoticeHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeDismissTeamNoticeRequest(mux, decoder)
-		encodeResponse = EncodeDismissTeamNoticeResponse(encoder)
-		encodeError    = EncodeDismissTeamNoticeError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "dismiss_team_notice")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)
@@ -6816,59 +6695,6 @@ func NewCheckTestRepairHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		var err error
 		res, err := endpoint(ctx, nil)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountDropBuildHandler configures the mux to serve the "highbay" service
-// "drop_build" endpoint.
-func MountDropBuildHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("POST", "/changes/{change_id}/build/drop", f)
-}
-
-// NewDropBuildHandler creates a HTTP handler which loads the HTTP request and
-// calls the "highbay" service "drop_build" endpoint.
-func NewDropBuildHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeDropBuildRequest(mux, decoder)
-		encodeResponse = EncodeDropBuildResponse(encoder)
-		encodeError    = EncodeDropBuildError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "drop_build")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

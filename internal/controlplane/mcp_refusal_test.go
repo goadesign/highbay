@@ -17,7 +17,7 @@ import (
 
 // TestMCPWorkerRefusalKeepsItsNameAndFacts drives the generated MCP adapter,
 // preserving the exact operation, branches, paths and total count authored by
-// the copy owner. Starting or dropping a build remains a user HTTP operation.
+// the copy owner. Adding agreements to a build remains a user HTTP operation.
 func TestMCPWorkerRefusalKeepsItsNameAndFacts(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -48,7 +48,6 @@ func TestMCPWorkerRefusalKeepsItsNameAndFacts(t *testing.T) {
 			assert.NotContains(t, shown, "private wrapper context")
 			listed := listToolNames(t, server.URL, "fixture")
 			assert.False(t, listed["add_to_build"])
-			assert.False(t, listed["drop_build"])
 		})
 	}
 }
@@ -74,8 +73,6 @@ func TestMCPRefusalMappingKeepsIndependentFailureOwnership(t *testing.T) {
 		assert.Equal(t, refusal.Name+": "+refusal.Message, disclosed.Message)
 		assert.False(t, disclosed.Fault)
 	}
-	open := &genhighbay.OpenBuildRefusal{Name: "build_changed", Message: "Merge exports or drop it."}
-	assert.EqualError(t, mapMCPRefusal(open), "build_changed: Merge exports or drop it.")
 	unreadable := &genhighbay.UnreadableSavedState{Name: "saved_state_unreadable", Message: "Repeat this call once."}
 	assert.EqualError(t, mapMCPRefusal(unreadable), "saved_state_unreadable: Repeat this call once.")
 }

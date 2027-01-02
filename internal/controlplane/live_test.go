@@ -1335,7 +1335,7 @@ func TestStoredEvaluatorLiveTargetSurvivesDrop(t *testing.T) {
 	require.NoError(t, err)
 	card := mustGetChange(t, cp, user, liveTestChangeID)
 	first := saveAssignedBuildFixture(t, cp, card)
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: liveTestChangeID, StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
+	err = closeFixtureBuild(cp, user, liveTestChangeID, first.StartedAt.Format(time.RFC3339Nano))
 	require.NoError(t, err)
 	_, err = cp.StartLiveTarget(user, payload)
 	require.NoError(t, err)

@@ -24,7 +24,7 @@ const view = `
   const message = (seq, text) => ({ id: channel + ":" + seq, text, seq, sent_at_ms: seq, target: channel,
     mentions: [], recipient: { type: "none", value: {} }, sender: "architect", sender_role: "guide" });
   const team = { team: "fixture", channel, roles, recent_messages: [], chorus_status: "connected",
-    saved_choices: {}, dismissed_notices: [], max_parallel_builders: 1 };
+    saved_choices: {}, max_parallel_builders: 1 };
   const conversation = { ...team, messages: [message(1, "First message")] };
   const workspace = { team, activity: [], agreement_summaries: [], checkable_merges: [], designing: [],
     has_current_design: false, merged: [], preparing_agreements: [], ready_agreements: [], ready_proposals: [],

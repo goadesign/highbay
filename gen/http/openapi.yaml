@@ -105,7 +105,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_writer_assignment highbay
-            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries unread news, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. When the owner confirms a stopped check and its cleanup finishes, the same assignment becomes unread again with its stopped verdict and saved coverage. The Tester can read that assignment again until submitting a report. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.
+            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries unread news, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. When the owner confirms a stopped check and its cleanup finishes, the same assignment becomes unread again with its stopped verdict and saved coverage. The Tester can read that assignment again until submitting a report. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict or a replacement records the read for that cycle.
             operationId: highbay#get_test_writer_assignment
             responses:
                 "200":
@@ -214,8 +214,6 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        no_build: The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-
                         copy_off_branch: Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
@@ -224,15 +222,13 @@ paths:
 
                         conflict: The assignment is for another revision, the project uses stored verification settings, or the owner's confirmation or cleanup of an earlier test check is still pending. The message names the step. Nothing changed.
                     schema:
-                        $ref: '#/definitions/HighbayReportTestsFinishedNoBuildResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: no_build
-                            temporary: false
-                            timeout: false
+                        $ref: '#/definitions/CopyOffBranch'
+                        required:
+                            - name
+                            - message
+                            - operation
+                            - uncommitted
+                            - uncommitted_count
             schemes:
                 - http
     /build/set-aside:
@@ -436,8 +432,6 @@ paths:
                         tests_branch_in_use: The branch Highbay reserves for a missing working copy is held by another working copy outside its slot; nothing was saved. The message names the branch, quotes the other folder when printable, describes what is at that path without following links, and states the owner's next step.
 
                         working_copy_busy: Another build is starting, a worker is reading its assignment into its working copy, or a test check holds the test writer's working copy; nothing was saved. Start the build again when that has ended.
-
-                        drafted_before_drop: The agreed revision was drafted before the user dropped another change, so its design can hold that change's design; nothing was saved. The guide revises the change from its draft; the user adopts the revision, then builds.
 
                         design_changed_outside: A design file at the build's base commit is not a version the agreed revision was made from: it was changed outside Highbay; nothing was saved. The message names the file and the commit. When the change is uncommitted, commit the design change in the project folder first; then the guide calls update_draft, refresh_story and revise_change, and the user adopts the revision and builds.
                     schema:
@@ -2339,7 +2333,7 @@ paths:
             tags:
                 - highbay
             summary: get_build highbay
-            description: Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, merged or dropped. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.
+            description: Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, or merged. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.
             operationId: highbay#get_build
             parameters:
                 - name: change_id
@@ -2355,7 +2349,6 @@ paths:
                         $ref: '#/definitions/ChangeBuild'
                         required:
                             - change_id
-                            - drafted_before_drop
                             - build
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -2381,74 +2374,6 @@ paths:
                             name: not_found
                             temporary: false
                             timeout: false
-            schemes:
-                - http
-    /changes/{change_id}/build/drop:
-        post:
-            tags:
-                - highbay
-            summary: drop_build highbay
-            description: 'The user drops the project''s open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build''s drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide''s made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user''s: the build''s commits stay on its branches, and the guide''s next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder''s and the test writer''s tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.'
-            operationId: highbay#drop_build
-            parameters:
-                - name: change_id
-                  in: path
-                  description: change_id of the open build the page showed.
-                  required: true
-                  type: string
-                  minLength: 1
-                - name: drop_build_request_body
-                  in: body
-                  required: true
-                  schema:
-                    $ref: '#/definitions/HighbayDropBuildRequestBody'
-                    required:
-                        - started_at
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/ChangeBuild'
-                        required:
-                            - change_id
-                            - drafted_before_drop
-                            - build
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayDropBuildForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-                "404":
-                    description: 'not_found: No Change Card exists with this change_id, or the project has no open build.'
-                    schema:
-                        $ref: '#/definitions/HighbayDropBuildNotFoundResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: not_found
-                            temporary: false
-                            timeout: false
-                "409":
-                    description: |-
-                        build_changed: The open build is not the one the page showed: a second tab built or dropped meanwhile. Nothing changed; the body names the open build.
-
-                        conflict: The build was already dropped; nothing changed.
-                    schema:
-                        $ref: '#/definitions/OpenBuildRefusal'
-                        required:
-                            - name
-                            - message
-                            - change_id
-                            - build
             schemes:
                 - http
     /changes/{change_id}/build/findings:
@@ -4919,7 +4844,7 @@ paths:
             tags:
                 - highbay
             summary: verify_change highbay
-            description: 'Start Checkpoint 4 verification of a candidate commit for the change''s open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change''s build must be the project''s open build, not dropped, and the builder''s working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
+            description: 'Start Checkpoint 4 verification of a candidate commit for the change''s open build and return its run_id at once. The run is for the request_revision that build was started from, also after the user agrees to a newer one. The change''s build must be the project''s open build, and the Builder''s working copy must have joined it. Every service slice must be checked at the current base_generation and candidate_commit must equal assembled_commit on highbay/build-<n>. Before any run Highbay checks, with git in the project''s repository: the candidate is on highbay/build-<n>, descends from the build''s base and is not that base (except Tester-only Flow/Example builds), and holds no commit of another build''s branch that the base lacks; its authored design files across design/, services/*/design/, diagram/, and docs/design/ match the build''s agreed design source version for version; and every design version at its merge base with the project''s commit is one the revision was made from. With verification settings stored with highbay verification set, the run uses the operator''s evaluator. Otherwise Highbay must have accepted the build''s tests: the run builds the candidate''s service binaries from the candidate commit and runs the generated entry point of the tests at the accepted commit. The server builds the commit and runs the tests in a separate process that keeps running when the caller disconnects or the server restarts; the builds, the tests and the programs they start run as ordinary processes with the user''s file and network access. get_verification reads its state. Only the builder view of the report is ever returned, with where its tests came from. A candidate the user already merged still verifies.'
             operationId: highbay#verify_change
             parameters:
                 - name: change_id
@@ -4989,7 +4914,7 @@ paths:
 
                         conflict: The Change Card is not confirmed, the candidate commit is not in the project's repository or is not the current assembled_commit after all slices pass check_project, the project folder was replaced after the server started, the candidate's authored design files differ from the build's design source, or (without stored verification settings) the candidate changes hand-written files in the test module.
 
-                        no_build: No build of this change is open (the user built another change or none), or the user dropped it. The message names what Highbay found and the user's step.
+                        no_build: No build of this change is open (the user built another change or none). The message names what Highbay found and the user's step.
 
                         tests_not_accepted: Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
 
@@ -6216,7 +6141,7 @@ paths:
             tags:
                 - highbay
             summary: propose_change highbay
-            description: 'Save the first Checkpoint 1 Change Card using the person''s words from the submitted brief and the caller''s analysis. Highbay checks the analysis''s structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded draft operation evaluated: the draft''s design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay returns the Change Card and the saved revision''s design overview. If a read fails after saving, it returns the arguments to open the missing result. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.'
+            description: 'Save the first Checkpoint 1 Change Card using the person''s words from the submitted brief and the caller''s analysis. Highbay checks the analysis''s structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded draft operation evaluated: the draft''s design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. Every card waits for user confirmation, including a card without ambiguities. Highbay returns the Change Card and the saved revision''s design overview. If a read fails after saving, it returns the arguments to open the missing result. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.'
             operationId: highbay#propose_change
             parameters:
                 - name: propose_change_request_body
@@ -6260,18 +6185,15 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: |-
-                        drafted_before_drop: A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
-
-                        conflict: A Change Card already exists; the person saved the request or asked only for a plan, and has not started design; a brief correction is open; the direction must be recorded again on the request's commit; or the analysis does not use the brief's current revision.
+                    description: 'conflict: A Change Card already exists; the person saved the request or asked only for a plan, and has not started design; a brief correction is open; the direction must be recorded again on the request''s commit; or the analysis does not use the brief''s current revision.'
                     schema:
-                        $ref: '#/definitions/HighbayProposeChangeDraftedBeforeDropResponseBody'
+                        $ref: '#/definitions/HighbayProposeChangeConflictResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: drafted_before_drop
+                            name: conflict
                             temporary: false
                             timeout: false
                 "422":
@@ -6293,7 +6215,7 @@ paths:
             tags:
                 - highbay
             summary: revise_change highbay
-            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated source''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. When the assigned update requires evaluation, the operation must come from refresh_design_update for that assignment. The analysis sends additions, edits, removals, and carries in question_edits. A carry names the Story Decision and the option that implements the earlier answer. The Story commitment is authorized only through Agreement. An edited question keeps its ID and position, and Highbay assigns IDs to new questions. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user''s recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question that keeps its ID and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. Highbay returns the Change Card and the saved revision''s design overview. If a read fails after saving, it returns the arguments to open the missing result. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.'
+            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated source''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. When the assigned update requires evaluation, the operation must come from refresh_design_update for that assignment. The analysis sends additions, edits, removals, and carries in question_edits. A carry names the Story Decision and the option that implements the earlier answer. The Story commitment is authorized only through Agreement. An edited question keeps its ID and position, and Highbay assigns IDs to new questions. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user''s recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question that keeps its ID and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. Highbay returns the Change Card and the saved revision''s design overview. If a read fails after saving, it returns the arguments to open the missing result. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design.'
             operationId: highbay#revise_change
             parameters:
                 - name: revise_change_request_body
@@ -6339,18 +6261,15 @@ paths:
                             temporary: false
                             timeout: false
                 "409":
-                    description: |-
-                        drafted_before_drop: The evaluation used a design from before a dropped build. The message identifies how the Architect can proceed.
-
-                        conflict: request_revision does not name the latest revision (the waiting proposal's, when one waits); read the change with get_change.
+                    description: 'conflict: request_revision does not name the latest revision (the waiting proposal''s, when one waits); read the change with get_change.'
                     schema:
-                        $ref: '#/definitions/HighbayReviseChangeDraftedBeforeDropResponseBody'
+                        $ref: '#/definitions/HighbayReviseChangeConflictResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
                             id: 123abc
                             message: parameter 'p' must be an integer
-                            name: drafted_before_drop
+                            name: conflict
                             temporary: false
                             timeout: false
                 "422":
@@ -8179,7 +8098,6 @@ paths:
                             - recent_messages
                             - saved_choices
                             - max_parallel_builders
-                            - dismissed_notices
                             - chorus_status
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -8227,66 +8145,6 @@ paths:
                     description: 'team_unavailable: Installed coding-agent discovery could not be completed.'
                     schema:
                         $ref: '#/definitions/HighbayListTeamAgentOptionsTeamUnavailableResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: team_unavailable
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
-    /team/agents:
-        post:
-            tags:
-                - highbay
-            summary: start_team_agents highbay
-            description: Start missing project agents in herdr-core using explicit choices, otherwise saved choices and installed cross-family defaults. Never replaces a running guide. Only the user's browser session may call it.
-            operationId: highbay#start_team_agents
-            parameters:
-                - name: start_team_agents_request_body
-                  in: body
-                  required: true
-                  schema:
-                    $ref: '#/definitions/HighbayStartTeamAgentsRequestBody'
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/ProjectTeam'
-                        required:
-                            - team
-                            - roles
-                            - step
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartTeamAgentsForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-                "422":
-                    description: 'unprocessable: A selected client is not installed, does not support the requested options, or the supplied guide choice would replace a running guide.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartTeamAgentsUnprocessableResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: unprocessable
-                            temporary: false
-                            timeout: false
-                "503":
-                    description: 'team_unavailable: Highbay could not check a chosen client''s launch options or prepare the team in herdr-core or Chorus.'
-                    schema:
-                        $ref: '#/definitions/HighbayStartTeamAgentsTeamUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -8473,50 +8331,6 @@ paths:
                     description: 'team_unavailable: Highbay could not check the chosen client''s launch options, accept the message in Chorus, or start the addressed design agent.'
                     schema:
                         $ref: '#/definitions/HighbaySendTeamMessageTeamUnavailableResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: team_unavailable
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
-    /team/notices/dismiss:
-        post:
-            tags:
-                - highbay
-            summary: dismiss_team_notice highbay
-            description: Save the user's dismissal of one project notice without changing agent capability or startup behavior.
-            operationId: highbay#dismiss_team_notice
-            parameters:
-                - name: dismiss_team_notice_request_body
-                  in: body
-                  required: true
-                  schema:
-                    $ref: '#/definitions/HighbayDismissTeamNoticeRequestBody'
-                    required:
-                        - notice
-            responses:
-                "204":
-                    description: No Content response.
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayDismissTeamNoticeForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-                "503":
-                    description: 'team_unavailable: The project notice preference could not be saved.'
-                    schema:
-                        $ref: '#/definitions/HighbayDismissTeamNoticeTeamUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -12669,7 +12483,7 @@ paths:
                     description: |-
                         working_copy_busy: The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 
-                        no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
+                        no_build: No build is open. Stop editing or committing for the earlier assignment. The user starts builds on the views page.
 
                         assignment_unread: A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 
@@ -12818,7 +12632,7 @@ paths:
                     description: |-
                         working_copy_busy: The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 
-                        no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
+                        no_build: No build is open. Stop editing or committing for the earlier assignment. The user starts builds on the views page.
 
                         assignment_unread: A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 
@@ -13201,7 +13015,7 @@ paths:
                     description: |-
                         working_copy_busy: The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 
-                        no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
+                        no_build: No build is open. Stop editing or committing for the earlier assignment. The user starts builds on the views page.
 
                         assignment_unread: A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 
@@ -13402,7 +13216,7 @@ paths:
             tags:
                 - highbay
             summary: refresh_story highbay
-            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. If a saved Design update is waiting to enter the ordinary draft, apply its exact edits before evaluating. If those edits overlap existing draft work, call update_draft to see what to correct. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft''s go.mod and the made-from list it read. An unchanged committed service-design import that the proposed rules newly restrict can await the request''s review when propose_change or revise_change consumes the evaluation. A new or edited import violation fails the refresh and identifies the offending file and import.'
+            description: 'Read the guide''s draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. If a saved Design update is waiting to enter the ordinary draft, apply its exact edits before evaluating. If those edits overlap existing draft work, call update_draft to see what to correct. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft''s made-from list, with the project''s go.mod and go.sum, or else from the project folder. Compute the canonical snapshot_digest and start or reuse the project owner''s in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft''s go.mod and the made-from list it read. An unchanged committed service-design import that the proposed rules newly restrict can await the request''s review when propose_change or revise_change consumes the evaluation. A new or edited import violation fails the refresh and identifies the offending file and import.'
             operationId: highbay#refresh_story
             responses:
                 "200":
@@ -18999,11 +18813,11 @@ definitions:
                       properties:
                         change_id:
                             type: string
-                            description: Change Card of the dropped build.
+                            description: Change Card of the closed build.
                             example: Quisquam quasi rerum incidunt.
                         request_revision:
                             type: string
-                            description: Agreed revision of the dropped build.
+                            description: Agreed revision of the closed build.
                             example: Sint nostrum non.
                         state:
                             type: string
@@ -20039,7 +19853,9 @@ definitions:
                     started_at: "2013-09-21T00:38:21Z"
                     state: started
                     taking:
-                        state: building
+                        run_id: fs
+                        state: merged
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                     target_progress:
                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                         assigned_workers:
@@ -20263,13 +20079,10 @@ definitions:
                                 - answer: Architecto suscipit et vero.
                                   id: Laborum velit amet repellendus doloremque aliquid facilis.
                                   question: Suscipit est et.
-                                - answer: Architecto suscipit et vero.
-                                  id: Laborum velit amet repellendus doloremque aliquid facilis.
-                                  question: Suscipit est et.
                         approval:
                             type: string
                             description: 'The current target''s recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.'
-                            example: evidence_unreadable
+                            example: verified
                             enum:
                                 - none
                                 - verified
@@ -20277,7 +20090,7 @@ definitions:
                         base_generation:
                             type: integer
                             description: Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.
-                            example: 1315980732969343280
+                            example: 6823082756002214417
                             format: int64
                             minimum: 0
                         builder:
@@ -20342,6 +20155,16 @@ definitions:
                                   input_summary: Quod eum iste autem unde.
                                   scenario: Ut blanditiis tempora.
                                   verification_kind: deterministic
+                                - expected_outcome: A maiores impedit odio et nisi.
+                                  id: Beatae est quisquam sed nisi quia.
+                                  input_summary: Quod eum iste autem unde.
+                                  scenario: Ut blanditiis tempora.
+                                  verification_kind: deterministic
+                                - expected_outcome: A maiores impedit odio et nisi.
+                                  id: Beatae est quisquam sed nisi quia.
+                                  input_summary: Quod eum iste autem unde.
+                                  scenario: Ut blanditiis tempora.
+                                  verification_kind: deterministic
                         in_force:
                             type: boolean
                             description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignments stay on the earlier revision until the user builds again.
@@ -20349,11 +20172,11 @@ definitions:
                         request_revision:
                             type: string
                             description: Change Card revision the user built.
-                            example: Quasi voluptatem dolor.
+                            example: Nam et consectetur aut rerum eum.
                         required_test_count:
                             type: integer
                             description: Number of finished flows in the agreed Story. Zero means no test of this change's Story was required.
-                            example: 4433270443488442622
+                            example: 6302097155875381208
                             format: int64
                             minimum: 0
                         required_tests:
@@ -20362,21 +20185,6 @@ definitions:
                                 $ref: '#/definitions/RequiredTest'
                             description: Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.
                             example:
-                                - example_ids:
-                                    - k8o
-                                    - up
-                                    - c3g
-                                  flow_key: Nisi ea placeat sit sunt alias.
-                                  hook: A delectus.
-                                  question_ids:
-                                    - 2ls
-                                  scenario: Libero rerum ea tempora impedit repudiandae.
-                                  story: Nihil distinctio nesciunt et vel qui odit.
-                                  touching_agreements:
-                                    - change_id: "0"
-                                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                                    - change_id: "0"
-                                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 - example_ids:
                                     - k8o
                                     - up
@@ -20445,10 +20253,42 @@ definitions:
                                   state: checked
                                   update_state: notified
                                   worker_handle: Consequatur similique.
+                                - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                                  base_generation: 5149131200877038371
+                                  branch: Harum ut possimus minus qui.
+                                  conflict_paths:
+                                    - Fuga ut labore earum nisi omnis.
+                                    - Et earum beatae nulla.
+                                    - Soluta rerum consequatur debitis.
+                                    - Asperiores hic quis modi atque facere.
+                                  finding_count: 6304708222521336089
+                                  last_check_at: "1996-10-30T11:53:16Z"
+                                  last_check_passed: false
+                                  service_key: 4p
+                                  slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                                  state: checked
+                                  update_state: notified
+                                  worker_handle: Consequatur similique.
+                                - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                                  base_generation: 5149131200877038371
+                                  branch: Harum ut possimus minus qui.
+                                  conflict_paths:
+                                    - Fuga ut labore earum nisi omnis.
+                                    - Et earum beatae nulla.
+                                    - Soluta rerum consequatur debitis.
+                                    - Asperiores hic quis modi atque facere.
+                                  finding_count: 6304708222521336089
+                                  last_check_at: "1996-10-30T11:53:16Z"
+                                  last_check_passed: false
+                                  service_key: 4p
+                                  slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                                  state: checked
+                                  update_state: notified
+                                  worker_handle: Consequatur similique.
                         started_at:
                             type: string
                             description: When the user started this build.
-                            example: "2013-06-28T17:50:06Z"
+                            example: "1986-01-09T21:20:13Z"
                             format: date-time
                         state:
                             type: string
@@ -20456,12 +20296,9 @@ definitions:
                                 - started
                         taking:
                             type: object
-                            description: 'Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project''s checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.'
+                            description: 'Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project''s checked-out branch holds the commits of one passed run. The project can start a new build after the open build is merged or the owner sets its agreements aside.'
                             example:
-                                kept_branches:
-                                    - Aperiam deleniti dolorem.
-                                    - Nesciunt rerum dolores quia.
-                                state: dropped
+                                state: verification_unreadable
                             anyOf:
                                 - type: object
                                   properties:
@@ -20483,21 +20320,21 @@ definitions:
                                   properties:
                                     base_in_branch:
                                         type: boolean
-                                        description: 'False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and dropping the build and building again starts from the branch as it is.'
-                                        example: true
+                                        description: 'False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and setting the build’s agreements aside lets the owner start a build from the branch as it is.'
+                                        example: false
                                     candidate_branch:
                                         type: string
                                         description: The build's builder branch, highbay/build-<n>, where this commit was verified.
-                                        example: Ex est.
+                                        example: Earum et ut quisquam.
                                     candidate_commit:
                                         type: string
                                         description: The builder's commit the run passed.
-                                        example: dc3a3254647cfafa033ef7f178a40c4f7278effb
+                                        example: 728c56b99af7affad9f2f17a536cbb7295426fd04ee179bcd4097b4ad2a8bb73
                                         pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                                     run_id:
                                         type: string
                                         description: The newest passed run; get_verification takes it.
-                                        example: Nulla ut laboriosam molestiae.
+                                        example: Fuga blanditiis deleniti.
                                     state:
                                         type: string
                                         enum:
@@ -20506,7 +20343,9 @@ definitions:
                                         type: object
                                         description: written_tests with the accepted tests' commit to merge after the builder's; evaluator when the project verifies with its stored evaluator, whose tests are not merged.
                                         example:
-                                            source: evaluator
+                                            branch: Incidunt molestiae voluptatum eos minus.
+                                            commit: bafcfd7f9adc5a8e99f09a8b89a05d1fc686a849
+                                            source: written_tests
                                         anyOf:
                                             - type: object
                                               properties:
@@ -20521,11 +20360,11 @@ definitions:
                                                 branch:
                                                     type: string
                                                     description: The build's test-writer branch, highbay/tests-<n>, where this commit was verified.
-                                                    example: Esse nulla ut harum voluptates.
+                                                    example: Veniam sed dolorum eaque sint.
                                                 commit:
                                                     type: string
                                                     description: Commit Highbay recorded the accepted tests at.
-                                                    example: fa8b297ef3a52f1ec1b38990e81b1e8f6fb8c2633fedbda8d3e509bb98227679
+                                                    example: 9835fbb632be4714b2e582e5d57bb8103a3a91b5
                                                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                                                 source:
                                                     type: string
@@ -20547,7 +20386,7 @@ definitions:
                                     run_id:
                                         type: string
                                         description: Passed verification run matching the integrated result.
-                                        example: 4j
+                                        example: xw
                                         minLength: 1
                                     state:
                                         type: string
@@ -20561,25 +20400,6 @@ definitions:
                                   required:
                                     - target_id
                                     - run_id
-                                    - state
-                                - type: object
-                                  properties:
-                                    kept_branches:
-                                        type: array
-                                        items:
-                                            type: string
-                                            example: Commodi pariatur ea ipsam inventore.
-                                        description: The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.
-                                        example:
-                                            - Commodi pariatur ea ipsam inventore.
-                                            - Nemo aut in ipsa voluptatem sit.
-                                            - Explicabo nostrum pariatur.
-                                    state:
-                                        type: string
-                                        enum:
-                                            - dropped
-                                  required:
-                                    - kept_branches
                                     - state
                         target_progress:
                             $ref: '#/definitions/BuildTargetProgress'
@@ -20604,19 +20424,19 @@ definitions:
                         change_id:
                             type: string
                             description: Change Card identifier.
-                            example: g1
+                            example: k
                             minLength: 1
                         landing:
                             $ref: '#/definitions/BranchCommit'
                         request_revision:
                             type: string
                             description: Exact agreed revision included in the landed target.
-                            example: "8"
+                            example: w
                             minLength: 1
                         run_id:
                             type: string
                             description: Passed verification run of the landed result.
-                            example: "y"
+                            example: 3f
                             minLength: 1
                         state:
                             type: string
@@ -20625,7 +20445,7 @@ definitions:
                         summary:
                             type: string
                             description: Summary of the agreed change that landed.
-                            example: 2c2
+                            example: k
                             minLength: 1
                         target_id:
                             type: string
@@ -20642,11 +20462,7 @@ definitions:
             change_id:
                 type: string
                 description: Change Card identifier.
-                example: Ullam earum repellat sapiente velit.
-            drafted_before_drop:
-                type: boolean
-                description: 'True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.'
-                example: true
+                example: Eos quam a.
         description: A change's build as get_build reports it.
         example:
             build:
@@ -20893,7 +20709,9 @@ definitions:
                 started_at: "2013-09-21T00:38:21Z"
                 state: started
                 taking:
-                    state: building
+                    run_id: fs
+                    state: merged
+                    target_id: 592dfbd056af2253afdd30b581624d0a
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                     assigned_workers:
@@ -21091,11 +20909,9 @@ definitions:
                         commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                         not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                         state: accepted
-            change_id: Ullam earum repellat sapiente velit.
-            drafted_before_drop: true
+            change_id: Eos quam a.
         required:
             - change_id
-            - drafted_before_drop
             - build
     ChangeCard:
         title: ChangeCard
@@ -30622,49 +30438,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayAddToBuildDraftedBeforeDropResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayAddToBuildForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -37050,106 +36823,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayDismissTeamNoticeForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayDismissTeamNoticeRequestBody:
-        title: HighbayDismissTeamNoticeRequestBody
-        type: object
-        properties:
-            notice:
-                type: string
-                description: Notice to dismiss.
-                example: single_agent_family
-                enum:
-                    - single_agent_family
-        example:
-            notice: single_agent_family
-        required:
-            - notice
-    HighbayDismissTeamNoticeTeamUnavailableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayDraftOverrideForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -37451,148 +37124,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayDropBuildConflictResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayDropBuildForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayDropBuildNotFoundResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayDropBuildRequestBody:
-        title: HighbayDropBuildRequestBody
-        type: object
-        properties:
-            started_at:
-                type: string
-                description: started_at of the open build the page showed, exactly as get_build reported it.
-                example: "2014-08-25T17:47:59Z"
-                format: date-time
-        example:
-            started_at: "2014-08-25T17:47:59Z"
-        required:
-            - started_at
     HighbayExportAgreedDesignViewConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -48943,49 +48474,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayProposeChangeDraftedBeforeDropResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayProposeChangeForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -52088,49 +51576,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayReportTestsFinishedNoBuildResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayReportTestsFinishedNotFoundResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -54996,49 +54441,6 @@ definitions:
             message: parameter 'p' must be an integer
             name: bad_request
             temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayReviseChangeDraftedBeforeDropResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
             timeout: false
         required:
             - name
@@ -59077,159 +58479,6 @@ definitions:
             name: bad_request
             temporary: true
             timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartTeamAgentsForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartTeamAgentsRequestBody:
-        title: HighbayStartTeamAgentsRequestBody
-        type: object
-        properties:
-            choices:
-                type: object
-                description: Choices for missing roles; guide is accepted only when not running. Omitted and empty choices both use saved choices and installed defaults.
-                example:
-                    guide:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
-                additionalProperties:
-                    $ref: '#/definitions/RoleAgentChoice'
-        example:
-            choices:
-                guide:
-                    client: antigravity
-                    model: Et voluptates occaecati consequatur eos.
-                    program: f
-                    thinking: Sapiente vero ut impedit.
-                    yolo: true
-    HighbayStartTeamAgentsTeamUnavailableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayStartTeamAgentsUnprocessableResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
         required:
             - name
             - id
@@ -65246,475 +64495,6 @@ definitions:
         required:
             - check
             - observation
-    OpenBuildRefusal:
-        title: OpenBuildRefusal
-        type: object
-        properties:
-            build:
-                $ref: '#/definitions/StartedBuild'
-            change_id:
-                type: string
-                description: Change the open build is for; drop_build takes it.
-                example: Voluptatem quae architecto a quia at.
-            message:
-                type: string
-                description: What was refused, why, and the user's step, worded for the page.
-                example: Saepe ipsum fugit debitis vitae et doloremque.
-            name:
-                type: string
-                description: Error name.
-                example: Eum nesciunt consequatur alias similique.
-        description: A stale drop_build request that returns the build currently shown by the project. Nothing changed.
-        example:
-            build:
-                answers:
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                approval: verified
-                base_generation: 4566220966403765528
-                builder:
-                    branch: Voluptate voluptas.
-                    head_commit: b73620d66af425078ba4f162cf0df9b70879ccad9d7893058e06991a1a519433
-                    last_check_at: "1994-05-19T21:51:58Z"
-                    last_check_passed: true
-                    read: true
-                coverage_statements:
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                early_agreement_review:
-                    late_findings:
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                    proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                    reported: false
-                examples:
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                in_force: true
-                request_revision: Nobis suscipit.
-                required_test_count: 8029322555726661050
-                required_tests:
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      question_ids:
-                        - 2ls
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                      touching_agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      question_ids:
-                        - 2ls
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                      touching_agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      question_ids:
-                        - 2ls
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                      touching_agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                slices:
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                started_at: "2013-09-21T00:38:21Z"
-                taking:
-                    state: building
-                target_progress:
-                    assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
-                    assigned_workers:
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                    auto_verify_failure:
-                        failed_at: "1991-02-13T07:56:09Z"
-                        reason: f
-                    paused: false
-                    phase: verification_unreadable
-                    previous_target:
-                        agreements:
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        id: 592dfbd056af2253afdd30b581624d0a
-                        project_branch: o
-                        project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                    queued_services:
-                        - reason: builder_slot
-                          service_key: akg
-                          target_id: 592dfbd056af2253afdd30b581624d0a
-                        - reason: builder_slot
-                          service_key: akg
-                          target_id: 592dfbd056af2253afdd30b581624d0a
-                    running_attached_workers:
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                    service_startup:
-                        progress:
-                            state: preparing
-                    setup:
-                        progress:
-                            state: preparing
-                            step: carry_work
-                    target:
-                        agreements:
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                            - change_id: "0"
-                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        id: 592dfbd056af2253afdd30b581624d0a
-                        project_branch: o
-                        project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                    verification:
-                        latest_attempt:
-                            accepted_at: "1999-02-10T21:46:09Z"
-                            failure_reasons:
-                                - builder:
-                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                    handle: 3Ec
-                                    service_key: "5"
-                                  check:
-                                    check_index: 7608521113380483
-                                    scenario_id: "76"
-                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
-                                  reason: "7"
-                                  service_key: Delectus quod sint unde.
-                                - builder:
-                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                    handle: 3Ec
-                                    service_key: "5"
-                                  check:
-                                    check_index: 7608521113380483
-                                    scenario_id: "76"
-                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
-                                  reason: "7"
-                                  service_key: Delectus quod sint unde.
-                                - builder:
-                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                    handle: 3Ec
-                                    service_key: "5"
-                                  check:
-                                    check_index: 7608521113380483
-                                    scenario_id: "76"
-                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
-                                  reason: "7"
-                                  service_key: Delectus quod sint unde.
-                            get_verification:
-                                run_id: Sed consequuntur quibusdam consequatur eos.
-                            inputs_current: false
-                            missing_required_test_count: 7801230860813051091
-                            number: 2546302960570297433
-                            progress:
-                                type: preparing
-                                value:
-                                    stage: checkout
-                            run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            startup_failure:
-                                cause: container_engine_unavailable
-                                resource: aa
-                                resource_kind: service
-                                scenario_total: 5177416683904443393
-                            state: passed
-                            target_id: 592dfbd056af2253afdd30b581624d0a
-                        repair_attempt:
-                            accepted_at: "1999-02-10T21:46:09Z"
-                            failure_reasons:
-                                - builder:
-                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                    handle: 3Ec
-                                    service_key: "5"
-                                  check:
-                                    check_index: 7608521113380483
-                                    scenario_id: "76"
-                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
-                                  reason: "7"
-                                  service_key: Delectus quod sint unde.
-                                - builder:
-                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                    handle: 3Ec
-                                    service_key: "5"
-                                  check:
-                                    check_index: 7608521113380483
-                                    scenario_id: "76"
-                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
-                                  reason: "7"
-                                  service_key: Delectus quod sint unde.
-                                - builder:
-                                    generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                    handle: 3Ec
-                                    service_key: "5"
-                                  check:
-                                    check_index: 7608521113380483
-                                    scenario_id: "76"
-                                  flow_key: Qui sit molestiae est eaque cupiditate labore.
-                                  reason: "7"
-                                  service_key: Delectus quod sint unde.
-                            get_verification:
-                                run_id: Sed consequuntur quibusdam consequatur eos.
-                            inputs_current: false
-                            missing_required_test_count: 7801230860813051091
-                            number: 2546302960570297433
-                            progress:
-                                type: preparing
-                                value:
-                                    stage: checkout
-                            run_id: Accusamus labore nesciunt placeat vero ut iure.
-                            startup_failure:
-                                cause: container_engine_unavailable
-                                resource: aa
-                                resource_kind: service
-                                scenario_total: 5177416683904443393
-                            state: passed
-                            target_id: 592dfbd056af2253afdd30b581624d0a
-                    worker_blockers:
-                        - blocker:
-                            kind: ended_managed
-                          worker:
-                            handle: z
-                            role: test_writer
-                            service_key: p
-                        - blocker:
-                            kind: ended_managed
-                          worker:
-                            handle: z
-                            role: test_writer
-                            service_key: p
-                        - blocker:
-                            kind: ended_managed
-                          worker:
-                            handle: z
-                            role: test_writer
-                            service_key: p
-                test_writer:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-            change_id: Voluptatem quae architecto a quia at.
-            message: Saepe ipsum fugit debitis vitae et doloremque.
-            name: Eum nesciunt consequatur alias similique.
-        required:
-            - name
-            - message
-            - change_id
-            - build
     OpenBuildSummary:
         title: OpenBuildSummary
         type: object
@@ -79934,822 +78714,6 @@ definitions:
         required:
             - run_id
             - discard_prompts
-    StartedBuild:
-        title: StartedBuild
-        type: object
-        properties:
-            answers:
-                type: array
-                items:
-                    $ref: '#/definitions/ConfirmedAnswer'
-                description: Confirmed answers saved when this build started; later revisions do not replace them.
-                example:
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
-            approval:
-                type: string
-                description: 'The current target''s recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.'
-                example: verified
-                enum:
-                    - none
-                    - verified
-                    - evidence_unreadable
-            base_generation:
-                type: integer
-                description: Current immutable numbered base generation (highbay/base-<n>-g<k>) of this build.
-                example: 4566220966403765528
-                format: int64
-                minimum: 0
-            builder:
-                $ref: '#/definitions/BuilderProgress'
-            coverage_statements:
-                type: array
-                items:
-                    $ref: '#/definitions/TestCoverageStatement'
-                description: The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.
-                example:
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-                    - example_ids:
-                        - s
-                        - s
-                        - s
-                      explanation: mn
-                      question_ids:
-                        - s
-                        - s
-                      scenario: s
-            early_agreement_review:
-                $ref: '#/definitions/EarlyAgreementReview'
-            examples:
-                type: array
-                items:
-                    $ref: '#/definitions/AcceptanceExample'
-                description: Examples saved when this build started; later revisions do not replace them.
-                example:
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-                    - expected_outcome: A maiores impedit odio et nisi.
-                      id: Beatae est quisquam sed nisi quia.
-                      input_summary: Quod eum iste autem unde.
-                      scenario: Ut blanditiis tempora.
-                      verification_kind: deterministic
-            in_force:
-                type: boolean
-                description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignments stay on the earlier revision until the user builds again.
-                example: true
-            request_revision:
-                type: string
-                description: Change Card revision the user built.
-                example: Nobis suscipit.
-            required_test_count:
-                type: integer
-                description: Number of finished flows in the agreed Story. Zero means no test of this change's Story was required.
-                example: 8029322555726661050
-                format: int64
-                minimum: 0
-            required_tests:
-                type: array
-                items:
-                    $ref: '#/definitions/RequiredTest'
-                description: Tests required by this build's saved Story, in declaration order; unfinished flows require none. Empty when no finished flow requires a test.
-                example:
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      question_ids:
-                        - 2ls
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                      touching_agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      question_ids:
-                        - 2ls
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                      touching_agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    - example_ids:
-                        - k8o
-                        - up
-                        - c3g
-                      flow_key: Nisi ea placeat sit sunt alias.
-                      hook: A delectus.
-                      question_ids:
-                        - 2ls
-                      scenario: Libero rerum ea tempora impedit repudiandae.
-                      story: Nihil distinctio nesciunt et vel qui odit.
-                      touching_agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-            slices:
-                type: array
-                items:
-                    $ref: '#/definitions/BuilderSliceProgress'
-                description: Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.
-                example:
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                      base_generation: 5149131200877038371
-                      branch: Harum ut possimus minus qui.
-                      conflict_paths:
-                        - Fuga ut labore earum nisi omnis.
-                        - Et earum beatae nulla.
-                        - Soluta rerum consequatur debitis.
-                        - Asperiores hic quis modi atque facere.
-                      finding_count: 6304708222521336089
-                      last_check_at: "1996-10-30T11:53:16Z"
-                      last_check_passed: false
-                      service_key: 4p
-                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                      state: checked
-                      update_state: notified
-                      worker_handle: Consequatur similique.
-            started_at:
-                type: string
-                description: When the user started this build.
-                example: "2013-09-21T00:38:21Z"
-                format: date-time
-            taking:
-                type: object
-                description: 'Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project''s checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.'
-                example:
-                    state: building
-                anyOf:
-                    - type: object
-                      properties:
-                        state:
-                            type: string
-                            enum:
-                                - building
-                      required:
-                        - state
-                    - type: object
-                      properties:
-                        state:
-                            type: string
-                            enum:
-                                - verification_unreadable
-                      required:
-                        - state
-                    - type: object
-                      properties:
-                        base_in_branch:
-                            type: boolean
-                            description: 'False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and dropping the build and building again starts from the branch as it is.'
-                            example: false
-                        candidate_branch:
-                            type: string
-                            description: The build's builder branch, highbay/build-<n>, where this commit was verified.
-                            example: Maxime earum.
-                        candidate_commit:
-                            type: string
-                            description: The builder's commit the run passed.
-                            example: 51e7702ddfb2ecfff69ed35e1b8b0bada6fe6b19430075cc7d0dd49f8a41f93d
-                            pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                        run_id:
-                            type: string
-                            description: The newest passed run; get_verification takes it.
-                            example: Facilis ut culpa consequuntur blanditiis quo cumque.
-                        state:
-                            type: string
-                            enum:
-                                - passed
-                        tests:
-                            type: object
-                            description: written_tests with the accepted tests' commit to merge after the builder's; evaluator when the project verifies with its stored evaluator, whose tests are not merged.
-                            example:
-                                branch: Incidunt molestiae voluptatum eos minus.
-                                commit: bafcfd7f9adc5a8e99f09a8b89a05d1fc686a849
-                                source: written_tests
-                            anyOf:
-                                - type: object
-                                  properties:
-                                    source:
-                                        type: string
-                                        enum:
-                                            - evaluator
-                                  required:
-                                    - source
-                                - type: object
-                                  properties:
-                                    branch:
-                                        type: string
-                                        description: The build's test-writer branch, highbay/tests-<n>, where this commit was verified.
-                                        example: Qui voluptatem mollitia explicabo nam maiores hic.
-                                    commit:
-                                        type: string
-                                        description: Commit Highbay recorded the accepted tests at.
-                                        example: ede261201212dbb5d44f5e3ec147d24a2e071c1c7b0993219d23ef880b891b6b
-                                        pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
-                                    source:
-                                        type: string
-                                        enum:
-                                            - written_tests
-                                  required:
-                                    - commit
-                                    - branch
-                                    - source
-                      required:
-                        - run_id
-                        - candidate_commit
-                        - candidate_branch
-                        - tests
-                        - base_in_branch
-                        - state
-                    - type: object
-                      properties:
-                        run_id:
-                            type: string
-                            description: Passed verification run matching the integrated result.
-                            example: p
-                            minLength: 1
-                        state:
-                            type: string
-                            enum:
-                                - merged
-                        target_id:
-                            type: string
-                            description: Exact accepted target whose candidate and tests reached the project branch.
-                            example: 592dfbd056af2253afdd30b581624d0a
-                            pattern: ^[0-9a-f]{32}$
-                      required:
-                        - target_id
-                        - run_id
-                        - state
-                    - type: object
-                      properties:
-                        kept_branches:
-                            type: array
-                            items:
-                                type: string
-                                example: Est illum distinctio.
-                            description: The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.
-                            example:
-                                - Est illum distinctio.
-                                - Itaque consequatur.
-                                - Ea saepe expedita quam nesciunt veritatis.
-                        state:
-                            type: string
-                            enum:
-                                - dropped
-                      required:
-                        - kept_branches
-                        - state
-            target_progress:
-                $ref: '#/definitions/BuildTargetProgress'
-            test_writer:
-                $ref: '#/definitions/TestWriterProgress'
-        description: The usable build the user started for a change, with the builder's assignment and the test writer's progress when one is used. A build started with only the builder remains usable while stored verification settings supply its tests.
-        example:
-            answers:
-                - answer: Architecto suscipit et vero.
-                  id: Laborum velit amet repellendus doloremque aliquid facilis.
-                  question: Suscipit est et.
-                - answer: Architecto suscipit et vero.
-                  id: Laborum velit amet repellendus doloremque aliquid facilis.
-                  question: Suscipit est et.
-                - answer: Architecto suscipit et vero.
-                  id: Laborum velit amet repellendus doloremque aliquid facilis.
-                  question: Suscipit est et.
-            approval: verified
-            base_generation: 4566220966403765528
-            builder:
-                branch: Voluptate voluptas.
-                head_commit: b73620d66af425078ba4f162cf0df9b70879ccad9d7893058e06991a1a519433
-                last_check_at: "1994-05-19T21:51:58Z"
-                last_check_passed: true
-                read: true
-            coverage_statements:
-                - example_ids:
-                    - s
-                    - s
-                    - s
-                  explanation: mn
-                  question_ids:
-                    - s
-                    - s
-                  scenario: s
-                - example_ids:
-                    - s
-                    - s
-                    - s
-                  explanation: mn
-                  question_ids:
-                    - s
-                    - s
-                  scenario: s
-                - example_ids:
-                    - s
-                    - s
-                    - s
-                  explanation: mn
-                  question_ids:
-                    - s
-                    - s
-                  scenario: s
-            early_agreement_review:
-                late_findings:
-                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                      id: uiy
-                      kept_as_designed:
-                        reason: 8dh
-                        request_revision: t
-                      kind: defect
-                      rechecks:
-                        - observation: l
-                          outcome: passed
-                          review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                          reviewed_revision: nd9
-                        - observation: l
-                          outcome: passed
-                          review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                          reviewed_revision: nd9
-                      reviewed_revision: mi
-                      skeptic_view: pwf
-                      stale_target: true
-                      target_key: xq
-                      title: c
-                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                      id: uiy
-                      kept_as_designed:
-                        reason: 8dh
-                        request_revision: t
-                      kind: defect
-                      rechecks:
-                        - observation: l
-                          outcome: passed
-                          review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                          reviewed_revision: nd9
-                        - observation: l
-                          outcome: passed
-                          review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                          reviewed_revision: nd9
-                      reviewed_revision: mi
-                      skeptic_view: pwf
-                      stale_target: true
-                      target_key: xq
-                      title: c
-                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                      id: uiy
-                      kept_as_designed:
-                        reason: 8dh
-                        request_revision: t
-                      kind: defect
-                      rechecks:
-                        - observation: l
-                          outcome: passed
-                          review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                          reviewed_revision: nd9
-                        - observation: l
-                          outcome: passed
-                          review_id: review_zzfyiqx5rzacotkkrchx27jrqz
-                          reviewed_revision: nd9
-                      reviewed_revision: mi
-                      skeptic_view: pwf
-                      stale_target: true
-                      target_key: xq
-                      title: c
-                proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                reported: false
-            examples:
-                - expected_outcome: A maiores impedit odio et nisi.
-                  id: Beatae est quisquam sed nisi quia.
-                  input_summary: Quod eum iste autem unde.
-                  scenario: Ut blanditiis tempora.
-                  verification_kind: deterministic
-                - expected_outcome: A maiores impedit odio et nisi.
-                  id: Beatae est quisquam sed nisi quia.
-                  input_summary: Quod eum iste autem unde.
-                  scenario: Ut blanditiis tempora.
-                  verification_kind: deterministic
-                - expected_outcome: A maiores impedit odio et nisi.
-                  id: Beatae est quisquam sed nisi quia.
-                  input_summary: Quod eum iste autem unde.
-                  scenario: Ut blanditiis tempora.
-                  verification_kind: deterministic
-            in_force: true
-            request_revision: Nobis suscipit.
-            required_test_count: 8029322555726661050
-            required_tests:
-                - example_ids:
-                    - k8o
-                    - up
-                    - c3g
-                  flow_key: Nisi ea placeat sit sunt alias.
-                  hook: A delectus.
-                  question_ids:
-                    - 2ls
-                  scenario: Libero rerum ea tempora impedit repudiandae.
-                  story: Nihil distinctio nesciunt et vel qui odit.
-                  touching_agreements:
-                    - change_id: "0"
-                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    - change_id: "0"
-                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                - example_ids:
-                    - k8o
-                    - up
-                    - c3g
-                  flow_key: Nisi ea placeat sit sunt alias.
-                  hook: A delectus.
-                  question_ids:
-                    - 2ls
-                  scenario: Libero rerum ea tempora impedit repudiandae.
-                  story: Nihil distinctio nesciunt et vel qui odit.
-                  touching_agreements:
-                    - change_id: "0"
-                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    - change_id: "0"
-                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                - example_ids:
-                    - k8o
-                    - up
-                    - c3g
-                  flow_key: Nisi ea placeat sit sunt alias.
-                  hook: A delectus.
-                  question_ids:
-                    - 2ls
-                  scenario: Libero rerum ea tempora impedit repudiandae.
-                  story: Nihil distinctio nesciunt et vel qui odit.
-                  touching_agreements:
-                    - change_id: "0"
-                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    - change_id: "0"
-                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-            slices:
-                - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                  base_generation: 5149131200877038371
-                  branch: Harum ut possimus minus qui.
-                  conflict_paths:
-                    - Fuga ut labore earum nisi omnis.
-                    - Et earum beatae nulla.
-                    - Soluta rerum consequatur debitis.
-                    - Asperiores hic quis modi atque facere.
-                  finding_count: 6304708222521336089
-                  last_check_at: "1996-10-30T11:53:16Z"
-                  last_check_passed: false
-                  service_key: 4p
-                  slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                  state: checked
-                  update_state: notified
-                  worker_handle: Consequatur similique.
-                - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                  base_generation: 5149131200877038371
-                  branch: Harum ut possimus minus qui.
-                  conflict_paths:
-                    - Fuga ut labore earum nisi omnis.
-                    - Et earum beatae nulla.
-                    - Soluta rerum consequatur debitis.
-                    - Asperiores hic quis modi atque facere.
-                  finding_count: 6304708222521336089
-                  last_check_at: "1996-10-30T11:53:16Z"
-                  last_check_passed: false
-                  service_key: 4p
-                  slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                  state: checked
-                  update_state: notified
-                  worker_handle: Consequatur similique.
-                - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                  base_generation: 5149131200877038371
-                  branch: Harum ut possimus minus qui.
-                  conflict_paths:
-                    - Fuga ut labore earum nisi omnis.
-                    - Et earum beatae nulla.
-                    - Soluta rerum consequatur debitis.
-                    - Asperiores hic quis modi atque facere.
-                  finding_count: 6304708222521336089
-                  last_check_at: "1996-10-30T11:53:16Z"
-                  last_check_passed: false
-                  service_key: 4p
-                  slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                  state: checked
-                  update_state: notified
-                  worker_handle: Consequatur similique.
-                - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
-                  base_generation: 5149131200877038371
-                  branch: Harum ut possimus minus qui.
-                  conflict_paths:
-                    - Fuga ut labore earum nisi omnis.
-                    - Et earum beatae nulla.
-                    - Soluta rerum consequatur debitis.
-                    - Asperiores hic quis modi atque facere.
-                  finding_count: 6304708222521336089
-                  last_check_at: "1996-10-30T11:53:16Z"
-                  last_check_passed: false
-                  service_key: 4p
-                  slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
-                  state: checked
-                  update_state: notified
-                  worker_handle: Consequatur similique.
-            started_at: "2013-09-21T00:38:21Z"
-            taking:
-                state: building
-            target_progress:
-                assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
-                assigned_workers:
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                auto_verify_failure:
-                    failed_at: "1991-02-13T07:56:09Z"
-                    reason: f
-                paused: false
-                phase: verification_unreadable
-                previous_target:
-                    agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    id: 592dfbd056af2253afdd30b581624d0a
-                    project_branch: o
-                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                queued_services:
-                    - reason: builder_slot
-                      service_key: akg
-                      target_id: 592dfbd056af2253afdd30b581624d0a
-                    - reason: builder_slot
-                      service_key: akg
-                      target_id: 592dfbd056af2253afdd30b581624d0a
-                running_attached_workers:
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                service_startup:
-                    progress:
-                        state: preparing
-                setup:
-                    progress:
-                        state: preparing
-                        step: carry_work
-                target:
-                    agreements:
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                        - change_id: "0"
-                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
-                    id: 592dfbd056af2253afdd30b581624d0a
-                    project_branch: o
-                    project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                verification:
-                    latest_attempt:
-                        accepted_at: "1999-02-10T21:46:09Z"
-                        failure_reasons:
-                            - builder:
-                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                handle: 3Ec
-                                service_key: "5"
-                              check:
-                                check_index: 7608521113380483
-                                scenario_id: "76"
-                              flow_key: Qui sit molestiae est eaque cupiditate labore.
-                              reason: "7"
-                              service_key: Delectus quod sint unde.
-                            - builder:
-                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                handle: 3Ec
-                                service_key: "5"
-                              check:
-                                check_index: 7608521113380483
-                                scenario_id: "76"
-                              flow_key: Qui sit molestiae est eaque cupiditate labore.
-                              reason: "7"
-                              service_key: Delectus quod sint unde.
-                            - builder:
-                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                handle: 3Ec
-                                service_key: "5"
-                              check:
-                                check_index: 7608521113380483
-                                scenario_id: "76"
-                              flow_key: Qui sit molestiae est eaque cupiditate labore.
-                              reason: "7"
-                              service_key: Delectus quod sint unde.
-                        get_verification:
-                            run_id: Sed consequuntur quibusdam consequatur eos.
-                        inputs_current: false
-                        missing_required_test_count: 7801230860813051091
-                        number: 2546302960570297433
-                        progress:
-                            type: preparing
-                            value:
-                                stage: checkout
-                        run_id: Accusamus labore nesciunt placeat vero ut iure.
-                        startup_failure:
-                            cause: container_engine_unavailable
-                            resource: aa
-                            resource_kind: service
-                            scenario_total: 5177416683904443393
-                        state: passed
-                        target_id: 592dfbd056af2253afdd30b581624d0a
-                    repair_attempt:
-                        accepted_at: "1999-02-10T21:46:09Z"
-                        failure_reasons:
-                            - builder:
-                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                handle: 3Ec
-                                service_key: "5"
-                              check:
-                                check_index: 7608521113380483
-                                scenario_id: "76"
-                              flow_key: Qui sit molestiae est eaque cupiditate labore.
-                              reason: "7"
-                              service_key: Delectus quod sint unde.
-                            - builder:
-                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                handle: 3Ec
-                                service_key: "5"
-                              check:
-                                check_index: 7608521113380483
-                                scenario_id: "76"
-                              flow_key: Qui sit molestiae est eaque cupiditate labore.
-                              reason: "7"
-                              service_key: Delectus quod sint unde.
-                            - builder:
-                                generation: 4124e08d077a84db1ac8a42d098dcb9c7de8eda9574ba6bdc2d44d556d1d84ca
-                                handle: 3Ec
-                                service_key: "5"
-                              check:
-                                check_index: 7608521113380483
-                                scenario_id: "76"
-                              flow_key: Qui sit molestiae est eaque cupiditate labore.
-                              reason: "7"
-                              service_key: Delectus quod sint unde.
-                        get_verification:
-                            run_id: Sed consequuntur quibusdam consequatur eos.
-                        inputs_current: false
-                        missing_required_test_count: 7801230860813051091
-                        number: 2546302960570297433
-                        progress:
-                            type: preparing
-                            value:
-                                stage: checkout
-                        run_id: Accusamus labore nesciunt placeat vero ut iure.
-                        startup_failure:
-                            cause: container_engine_unavailable
-                            resource: aa
-                            resource_kind: service
-                            scenario_total: 5177416683904443393
-                        state: passed
-                        target_id: 592dfbd056af2253afdd30b581624d0a
-                worker_blockers:
-                    - blocker:
-                        kind: ended_managed
-                      worker:
-                        handle: z
-                        role: test_writer
-                        service_key: p
-                    - blocker:
-                        kind: ended_managed
-                      worker:
-                        handle: z
-                        role: test_writer
-                        service_key: p
-                    - blocker:
-                        kind: ended_managed
-                      worker:
-                        handle: z
-                        role: test_writer
-                        service_key: p
-            test_writer:
-                read: true
-                report: 7498361613065533755
-                tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                    state: accepted
-        required:
-            - request_revision
-            - started_at
-            - in_force
-            - builder
-            - test_writer
-            - required_test_count
-            - required_tests
-            - answers
-            - examples
-            - coverage_statements
-            - approval
-            - taking
     StartupCitation:
         title: StartupCitation
         type: object
@@ -81361,7 +79325,7 @@ definitions:
                     - failed
             message:
                 type: string
-                description: Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.
+                description: Summary of the current Story refresh state and next action.
                 example: Et suscipit soluta repellat.
             op_id:
                 type: string
@@ -95917,17 +93881,6 @@ definitions:
                 description: Opaque version of the observed Chorus view. A change can prompt a new full conversation read.
                 example: o6
                 minLength: 1
-            dismissed_notices:
-                type: array
-                items:
-                    type: string
-                    example: single_agent_family
-                    enum:
-                        - single_agent_family
-                description: Dismissed project notices.
-                example:
-                    - single_agent_family
-                    - single_agent_family
             max_parallel_builders:
                 type: integer
                 description: Maximum number of Builder terminals a new build may use.
@@ -96380,14 +94333,11 @@ definitions:
                 type: string
                 description: Stable Chorus swarm name for this project.
                 example: Sed libero qui vel et aut in.
-        description: Current project team roles, saved CLI choices, dismissed notices, and Chorus connectivity.
+        description: Current project team roles, saved agent choices, and Chorus connectivity.
         example:
             channel: Laudantium labore.
             chorus_status: connected
             conversation_version: o6
-            dismissed_notices:
-                - single_agent_family
-                - single_agent_family
             max_parallel_builders: 3
             recent_messages:
                 - id: Maiores ut modi.
@@ -96822,7 +94772,6 @@ definitions:
             - recent_messages
             - saved_choices
             - max_parallel_builders
-            - dismissed_notices
             - chorus_status
     TeamUnavailable:
         title: TeamUnavailable
@@ -98774,14 +96723,10 @@ definitions:
                     - report_tests_finished
             work:
                 type: object
-                description: 'Where the test writer''s work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.'
+                description: 'Where the test writer''s work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.'
                 example:
-                    change_id: Voluptatem dolorem dolores accusamus.
-                    replacement_change_id: Numquam reprehenderit ullam.
-                    replacement_request_revision: Recusandae dolorum ipsam reprehenderit consectetur incidunt.
-                    report: 9104616566839601354
-                    request_revision: Dolorem consequatur rerum vero enim excepturi quis.
-                    state: replaced
+                    reason: owner
+                    state: waiting
                 anyOf:
                     - type: object
                       properties:
@@ -98956,31 +96901,6 @@ definitions:
                       properties:
                         change_id:
                             type: string
-                            description: Change Card the dropped build was for.
-                            example: Dolore molestiae atque sapiente.
-                        report:
-                            type: integer
-                            description: 'Number of the test writer''s latest report of the dropped build: 0 when it never reported.'
-                            example: 8357328531549277005
-                            format: int64
-                            minimum: 0
-                        request_revision:
-                            type: string
-                            description: Change Card revision the dropped build was for.
-                            example: Perspiciatis et omnis assumenda pariatur pariatur odit.
-                        state:
-                            type: string
-                            enum:
-                                - dropped
-                      required:
-                        - change_id
-                        - request_revision
-                        - report
-                        - state
-                    - type: object
-                      properties:
-                        change_id:
-                            type: string
                             description: Change Card the replaced attempt was for.
                             example: Atque animi sed et molestiae numquam.
                         replacement_change_id:
@@ -99066,12 +96986,8 @@ definitions:
                 - report_tests_finished
                 - report_tests_finished
             work:
-                change_id: Voluptatem dolorem dolores accusamus.
-                replacement_change_id: Numquam reprehenderit ullam.
-                replacement_request_revision: Recusandae dolorum ipsam reprehenderit consectetur incidunt.
-                report: 9104616566839601354
-                request_revision: Dolorem consequatur rerum vero enim excepturi quis.
-                state: replaced
+                reason: owner
+                state: waiting
         required:
             - work
             - next_actions
@@ -108606,11 +106522,6 @@ definitions:
                 channel: Reiciendis nihil ut porro.
                 chorus_status: unavailable
                 conversation_version: aog
-                dismissed_notices:
-                    - single_agent_family
-                    - single_agent_family
-                    - single_agent_family
-                    - single_agent_family
                 max_parallel_builders: 3
                 recent_messages:
                     - id: Maiores ut modi.

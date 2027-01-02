@@ -134,10 +134,6 @@ func (c *ControlPlane) startTesterCheck(
 		!c.usableBuild(*state.Current) || state.Current.TestWriter.State != testsReported {
 		return nil, nil, err
 	}
-	provenance, found, err := c.cards.loadMadeFrom()
-	if err != nil || found && buildDropped(provenance, *state.Current) {
-		return nil, nil, err
-	}
 	previous := state.TesterCheck
 	if previous != nil && previous.Confirmed {
 		return nil, nil, errTesterCheckHeld
@@ -375,8 +371,7 @@ func (s *cardStore) clearTesterCheckEvidence(lock *os.File) error {
 // confirmTesterCheckStopped handles the existing confirmation action for a
 // Tester operation. The owner decision is durable before active evidence can
 // disappear. An older queued report never acquires permission from cleanup.
-// What the confirmation does to the open build (none when the owner dropped
-// it) is testerConfirmationEffect, read under c.mu with the saved
+// What the confirmation does to the open build (none when the build ended) is testerConfirmationEffect, read under c.mu with the saved
 // operation: while the build whose
 // assignment the operation prepared is paused, it is refused with conflict
 // and nothing changes.
@@ -393,11 +388,7 @@ func (c *ControlPlane) confirmTesterCheckStopped(ctx context.Context, id string)
 		return true, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
 	op := state.TesterCheck
-	provenance, _, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return true, testerConfirmationError(ctx, err)
-	}
-	effect := testerConfirmationEffect(op, state.savedOpenBuild(provenance))
+	effect := testerConfirmationEffect(op, state.Current)
 	if effect == confirmationResumeFirst {
 		return true, genhighbay.MakeConflict(errors.New(
 			"The build whose tests were being prepared is paused. Resume the build, then confirm. Nothing changed.",

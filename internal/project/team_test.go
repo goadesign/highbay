@@ -196,12 +196,15 @@ func userContext(state *State) context.Context {
 	return controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: state.Record.Owner, CallerID: "user-1", Kind: controlplane.CallerUser})
 }
 
+const fixtureBuildTargetID genhighbay.BuildTargetID = "fixture-build-target"
+
 // fixtureAssignments selects one stable active build without starting a control plane.
 func fixtureAssignments(server *Server, writer bool) {
 	server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 		return controlplane.TeamAssignments{
 			BuildIdentity:  &controlplane.BuildIdentity{ChangeID: "change", StartedAt: time.Unix(10, 0)},
 			BuilderHasWork: true, TestWriterHasWork: writer,
+			Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true,
 		}, nil
 	})
 }

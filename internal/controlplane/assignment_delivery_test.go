@@ -85,7 +85,7 @@ func TestBuilderClosureReadRejectsASupersededOutcome(t *testing.T) {
 	_, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	started := mustStartedBuild(t, cp, agreedUser, "chg").StartedAt
-	_, err = cp.DropBuild(agreedUser, &genhighbay.DropBuildPayload{ChangeID: "chg", StartedAt: started})
+	err = closeFixtureBuild(cp, agreedUser, "chg", started)
 	require.NoError(t, err)
 	work, err := cp.deriveBuilderWork(builder, principal)
 	require.NoError(t, err)

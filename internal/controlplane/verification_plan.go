@@ -263,7 +263,7 @@ func (c *ControlPlane) verificationPlan(
 	return cfg, coverage, nil
 }
 
-// verificationBuild requires the current owned, undropped build at the entry
+// verificationBuild requires the current owned build at the entry
 // to verification or approval, including stored-evaluator projects. Callers
 // verify the build's own version (see heldBuild). Callers hold c.mu. Missing
 // verification configuration is refused before classifying build roles;
@@ -288,7 +288,7 @@ func (c *ControlPlane) verificationBuild(principal Principal, changeID string) (
 }
 
 // checkCandidateBuildCommit applies rule 13 to an immutable candidate, using
-// both the repository's build branches and the tips preserved by Drop. It
+// the repository's build branches. It
 // takes no copy turn and changes no branch; its caller owns the entry's turn
 // and supplies the bound workspace. Approval passes the report's commit. Each
 // entry formats a failed invariant for its own reader.
@@ -299,24 +299,11 @@ func (c *ControlPlane) checkCandidateBuildCommit(
 }
 
 // checkBuildCommit applies L1 at the owning entry's explicit build branch.
-// Drop tips remain a control-plane read; callers own their copy turn and
+// Callers own their copy turn and
 // supply the bound workspace without holding c.mu across Git reads.
 func (c *ControlPlane) checkBuildCommit(
 	ctx context.Context, workspace string, saved buildFile, commit, ownBranch string,
 ) (testwriter.CommitCheck, error) {
-	c.mu.RLock()
-	provenance, found, err := c.cards.loadMadeFrom()
-	c.mu.RUnlock()
-	if err != nil {
-		return testwriter.CommitCheck{}, err
-	}
-	var recorded []testwriter.BranchTip
-	if found && provenance.Start.Dropped != nil {
-		tips := provenance.Start.Dropped.BranchTips
-		for _, branch := range slices.Sorted(maps.Keys(tips)) {
-			recorded = append(recorded, testwriter.BranchTip{Branch: branch, Commit: tips[branch]})
-		}
-	}
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	exists, err := commitExists(work, workspace, commit)
@@ -331,7 +318,7 @@ func (c *ControlPlane) checkBuildCommit(
 	if ownBranch == branches[1] {
 		expectedBase = saved.testsBaseCommit()
 	}
-	return testwriter.CheckBuildCommit(work, workspace, commit, ownBranch, expectedBase, saved.AttemptID, branches, recorded)
+	return testwriter.CheckBuildCommit(work, workspace, commit, ownBranch, expectedBase, saved.AttemptID, branches)
 }
 
 // candidateDesignRefusal names differing candidate files and the builder's

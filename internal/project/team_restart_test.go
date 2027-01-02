@@ -49,9 +49,7 @@ func TestRestartedGuideSurvivesDelayedSnapshot(t *testing.T) {
 		return core, nil
 	}
 	user := userContext(server.state)
-	_, err := server.StartAgents(user, map[string]*genhighbay.RoleAgentChoice{
-		"guide": {Client: "codex", Program: "/bin/codex"},
-	})
+	err := server.StartRole(user, &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}})
 	require.NoError(t, err)
 	require.Equal(t, "t1", managedGuideAddress(server))
 
@@ -461,23 +459,6 @@ func TestManagedGuideEndSurvivesBindingWriteFailure(t *testing.T) {
 	assert.Empty(t, managedGuideAddress(reopened), "the confirmed end releases the old binding")
 }
 
-// TestStartAgentsDoesNotDuplicateAnAttachedGuide checks that choosing a
-// coding agent for the guide is refused while a guide session without a
-// terminal is present in Chorus.
-func TestStartAgentsDoesNotDuplicateAnAttachedGuide(t *testing.T) {
-	server, fakes := teamServer(t)
-	fixtureAssignments(server, false)
-	_, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{ProgramID: attachingProgram})
-	require.NoError(t, err)
-	guidePresentInChorus(server, server.now())
-	_, err = server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
-		"guide": {Client: "claude", Program: "/bin/claude"},
-	})
-	assert.Equal(t, "unprocessable", errorName(err))
-	assert.ErrorContains(t, err, "already running")
-	assert.Empty(t, fakes.core.runs, "no second guide was started")
-}
-
 // TestGuideActionsRespectAttachedAgent exercises the same availability rule
 // through Models Start, Restart, and a reply to the Architect's question.
 func TestGuideActionsRespectAttachedAgent(t *testing.T) {
@@ -761,7 +742,7 @@ func TestRestartRole(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		user := userContext(server.state)
-		_, err := server.StartAgents(user, nil)
+		err := server.StartBuildWorkers(user, fixtureBuildTargetID)
 		require.NoError(t, err)
 		before, _ := fakes.core.record("t1")
 		_, roles := server.currentTeam()
@@ -817,7 +798,7 @@ func TestRestartRole(t *testing.T) {
 				server, fakes := teamServer(t)
 				buildTeam(t, server)
 				user := userContext(server.state)
-				_, err := server.StartAgents(user, nil)
+				err := server.StartBuildWorkers(user, fixtureBuildTargetID)
 				require.NoError(t, err)
 				original, found := fakes.core.record("t1")
 				require.True(t, found)
@@ -883,7 +864,7 @@ func TestRestartRole(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		user := userContext(server.state)
-		_, err := server.StartAgents(user, nil)
+		err := server.StartBuildWorkers(user, fixtureBuildTargetID)
 		require.NoError(t, err)
 		before, found := fakes.core.record("t1")
 		require.True(t, found)
@@ -906,7 +887,7 @@ func TestRestartRole(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		user := userContext(server.state)
-		_, err := server.StartAgents(user, nil)
+		err := server.StartBuildWorkers(user, fixtureBuildTargetID)
 		require.NoError(t, err)
 		ended, _ := fakes.core.record("t1")
 		ended.State = hc.StateFinished
@@ -1000,7 +981,7 @@ func TestClosedServerLeavesHerdrCoreAlone(t *testing.T) {
 	server, fakes := teamServer(t)
 	buildTeam(t, server)
 	user := userContext(server.state)
-	_, err := server.StartAgents(user, nil)
+	err := server.StartBuildWorkers(user, fixtureBuildTargetID)
 	require.NoError(t, err)
 	require.NoError(t, server.Close())
 	dials := fakes.core.dials

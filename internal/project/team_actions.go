@@ -60,13 +60,12 @@ func (s *Server) readTeam(
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	view, chorusStatus := s.team.observed.chorusView()
 	result := &genhighbay.TeamSnapshot{
-		Team:             record.Team,
-		Channel:          "#" + record.Team,
-		Roles:            make([]*genhighbay.TeamRoleState, 0, len(roles)),
-		RecentMessages:   []*genhighbay.TeamMessage{},
-		SavedChoices:     make(map[string]*genhighbay.SavedAgentChoice, len(record.SavedChoices)),
-		DismissedNotices: append([]string{}, record.DismissedNotices...),
-		ChorusStatus:     chorusStatus,
+		Team:           record.Team,
+		Channel:        "#" + record.Team,
+		Roles:          make([]*genhighbay.TeamRoleState, 0, len(roles)),
+		RecentMessages: []*genhighbay.TeamMessage{},
+		SavedChoices:   make(map[string]*genhighbay.SavedAgentChoice, len(record.SavedChoices)),
+		ChorusStatus:   chorusStatus,
 	}
 	var readSeqByHandle map[string]int
 	var primaryChannel *genchorus.Channel
@@ -587,24 +586,6 @@ func (s *Server) saveTeamName(ctx context.Context, team string) error {
 		return stateUnavailable(ctx, "save_team", s.recordWriteFailure(err))
 	}
 	return nil
-}
-
-// teamResult reports the registered roles as the latest observation has them,
-// with step as the user's next action.
-func (s *Server) teamResult(record Record, roles []teamRole, step string) *genhighbay.ProjectTeam {
-	result := &genhighbay.ProjectTeam{Team: record.Team, Step: step, Roles: make([]*genhighbay.ProjectTeamRole, 0, len(roles))}
-	now := s.now()
-	for _, role := range roles {
-		state := s.team.observed.roleState(now, role, s.team.dependencies.Shell)
-		result.Roles = append(result.Roles, &genhighbay.ProjectTeamRole{
-			Role:        role.Role,
-			ServiceKey:  cloneChoiceOption(state.ServiceKey),
-			Handle:      role.Handle,
-			HasTerminal: state.HasTerminal,
-			Running:     state.Availability == "running" || state.Availability == "connected",
-		})
-	}
-	return result
 }
 
 // resolveBuilderForService selects the registered Builder worker currently

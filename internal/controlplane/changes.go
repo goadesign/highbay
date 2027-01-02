@@ -306,7 +306,6 @@ func (c *ControlPlane) readProjectChanges(
 	if buildsErr == nil {
 		provenance, madeFromFound, madeFromErr = c.cards.loadMadeFrom()
 	}
-	activeFound := found && !buildDropped(provenance, saved)
 	c.mu.RUnlock()
 	if buildsErr != nil {
 		span.RecordError(buildsErr)
@@ -314,7 +313,6 @@ func (c *ControlPlane) readProjectChanges(
 		projectBuild = projectBuilds{}
 		saved = buildFile{}
 		found = false
-		activeFound = false
 	}
 	if madeFromErr != nil {
 		span.RecordError(madeFromErr)
@@ -367,7 +365,7 @@ func (c *ControlPlane) readProjectChanges(
 	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
-		build, evidence, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance), tester)
+		build, evidence, err := c.changeBuild(ctx, record, saved, found, tester)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read builds")
@@ -388,10 +386,10 @@ func (c *ControlPlane) readProjectChanges(
 			return nil, errors.New("list changes: saved studio state could not be encoded")
 		}
 		studioVersions = append(studioVersions, studioVer)
-		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
+		if started, ok := build.Build.AsStarted(); ok && found && saved.ChangeID == record.card.ChangeID {
 			held = started
 			heldRecord, heldEvidence = record, evidence
-			if kind := started.Taking.Kind(); kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
+			if kind := started.Taking.Kind(); kind != genhighbay.BuildDispositionKindMerged {
 				openBuild = &genhighbay.OpenBuildSummary{
 					ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
 					StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
@@ -407,7 +405,7 @@ func (c *ControlPlane) readProjectChanges(
 			SavedAt:                record.savedAt.UTC().Format(time.RFC3339Nano),
 		}
 		if run, ok := latest[record.card.ChangeID]; ok {
-			item.LatestVerification = c.latestVerification(principal.Kind, record, saved, activeFound, run)
+			item.LatestVerification = c.latestVerification(principal.Kind, record, saved, found, run)
 		}
 		if record.proposed != nil {
 			item.ProposedRevision = &record.proposed.card.RequestRevision
@@ -587,7 +585,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var target *genhighbay.BuildTargetProgress
 	var agentWork roleAttentionContext
-	if activeFound && c.team.Owner == owner && openBuild != nil {
+	if found && c.team.Owner == owner && openBuild != nil {
 		target, agentWork, err = c.targetProgress(
 			ctx, c.currentWorkspaceDir(), projectBuild, tester, heldRecord, workspaceTeam,
 			heldEvidence, held.Taking.Kind(),
@@ -600,7 +598,7 @@ func (c *ControlPlane) readProjectChanges(
 			latestAgreement := agreements[len(agreements)-1]
 			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
 		}
-	} else if activeFound && c.team.Owner == owner && buildWithoutBrief.card != nil && c.usableBuild(saved) {
+	} else if found && c.team.Owner == owner && buildWithoutBrief.card != nil && c.usableBuild(saved) {
 		// Workers can still read this build even when the owner cannot open its
 		// change. Check for a landing before offering recovery for saved work.
 		runs, err := c.readBuildRuns(ctx, owner, saved)
@@ -625,7 +623,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	if team != nil {
 		facts := milestoneContext{
-			build: saved, buildFound: activeFound, runs: heldEvidence.runs,
+			build: saved, buildFound: found, runs: heldEvidence.runs,
 			records: make(map[string]storedChangeCard, len(records)),
 		}
 		for _, record := range records {
@@ -662,7 +660,7 @@ func (c *ControlPlane) readProjectChanges(
 		if canRunChecksAgain && !isOpenTarget(held) {
 			targets = c.checkableMerges(ctx, owner, records, placed, mergeRequests, latest)
 		}
-		agreements, err = c.projectAgreements(ctx, records, placed, provenance, targets...)
+		agreements, err = c.projectAgreements(ctx, records, placed, targets...)
 		if err != nil {
 			return nil, err
 		}
@@ -703,8 +701,8 @@ func (c *ControlPlane) readProjectChanges(
 		workspaceTeam: workspaceTeam, testRepair: testRepair, discardedRepairs: discardedRepairs,
 		migration: migration, storyEvaluation: story,
 		architectOwesWork: architectWork, landed: landed,
-		testerRecovery:  tester.recovery(placed.savedOpenBuild(provenance)),
-		copyUpdates:     c.workingCopyUpdates(placed.savedOpenBuild(provenance), projectBuild.CopyUpdates),
+		testerRecovery:  tester.recovery(placed.Current),
+		copyUpdates:     c.workingCopyUpdates(placed.Current, projectBuild.CopyUpdates),
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}
 	if team != nil {
@@ -846,7 +844,7 @@ func firstChangeDraftState(storyState string, hasDraft, initCompleted bool) *str
 // without any runs. The card remains available in both cases.
 func (c *ControlPlane) changeVerification(
 	ctx context.Context, kind CallerKind, record storedChangeCard,
-	build buildFile, active bool, buildErr error,
+	build buildFile, active bool,
 ) *genhighbay.ChangeVerification {
 	result := &genhighbay.ChangeVerification{}
 	if c.runsDir == "" {
@@ -855,12 +853,6 @@ func (c *ControlPlane) changeVerification(
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.change_verification",
 		trace.WithAttributes(attribute.String("highbay.change_id", record.card.ChangeID)))
 	defer span.End()
-	if buildErr != nil {
-		span.RecordError(buildErr)
-		span.SetStatus(codes.Error, "read the active build's verification inputs")
-		result.VerificationUnreadable = true
-		return result
-	}
 	run, found, err := verifyrun.LatestForChange(c.runsDir, record.owner, record.card.ChangeID)
 	if err != nil {
 		span.RecordError(err)
@@ -925,7 +917,7 @@ func studioRunMatchesBuildIdentity(build buildFile, req verifyrun.Request) bool 
 // target, base generation, assembled commit, and selected tests.
 // Written tests use the build already read by the owning operation. Stored
 // evaluators use the configured suite. Studio runs also require an active,
-// undropped Studio build.
+// open Studio build.
 // A matching run remains historical evidence of its recorded candidate; it
 // does not establish the state of a working tree, deployment or approval.
 func (c *ControlPlane) verificationInputsCurrent(

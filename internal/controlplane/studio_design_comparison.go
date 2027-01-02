@@ -4,10 +4,7 @@ package controlplane
 import (
 	"context"
 	"errors"
-	"maps"
 	"slices"
-
-	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // studioComparisonBaseline selects the saved comparison for Agreement and
@@ -46,39 +43,6 @@ func (c *ControlPlane) studioDesignComparison(
 		return studioBaseline{}, err
 	}
 	if adopting && record.evaluation.hasEvaluation(record.systemEval) {
-		// Recovery compares an unchanged agreed design with the commit the new
-		// draft came from. Without a usable baseline, it still compares against
-		// the confirmed revision in force.
-		if targetRev.madeFrom != nil && targetRev.madeFrom.Start.Dropped != nil &&
-			targetRev.baselineCommit != "" &&
-			maps.Equal(record.designDeps, targetRev.designDeps) {
-			workflow, err := c.cards.agreementWorkflow(targetRev.baselineEval, targetRev.baselineEvaluation)
-			if err != nil {
-				return studioBaseline{}, err
-			}
-			usableBaseline := targetRev.baselineDesignCommit == "" ||
-				(workflow != nil && workflow.Outcome != designeval.OutcomeFailed)
-			if usableBaseline {
-				provenance, _, err := c.cards.loadMadeFrom()
-				if err != nil {
-					return studioBaseline{}, err
-				}
-				if draftedBeforeDrop(record, provenance) && targetRev.madeFrom.Start.Write == provenance.Start.Write {
-					// A refreshed checksum file does not change the authored design,
-					// its module requirements, or the separately checked design graph.
-					paths, err := c.cards.changedDesignCommitPaths(ctx, record.designCommit, targetRev.designCommit)
-					if err != nil {
-						return studioBaseline{}, err
-					}
-					if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
-						baseline := projectComparisonBaseline(targetRev.baselineEval, targetRev.baselineEvaluation, workflow,
-							targetRev.baselineDesignCommit, targetRev.baselineCommit, migration)
-						baseline.recoversDroppedAgreement = true
-						return baseline, nil
-					}
-				}
-			}
-		}
 		workflow, err := c.cards.agreementWorkflow(record.systemEval, record.evaluation)
 		if err != nil {
 			return studioBaseline{}, err

@@ -355,9 +355,7 @@ func TestDroppedWrittenBuildMakesVerificationInputsNonCurrent(t *testing.T) {
 		assert.Equal(t, want, changes.Changes[0].LatestVerification.InputsCurrent)
 	}
 	check(true)
-	_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: card.ChangeID, StartedAt: first.StartedAt.Format(time.RFC3339Nano),
-	})
+	err := closeFixtureBuild(cp, user, card.ChangeID, first.StartedAt.Format(time.RFC3339Nano))
 	require.NoError(t, err)
 	check(false)
 }

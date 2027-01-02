@@ -53,7 +53,7 @@ func TestTeamStartDeadlineBoundary(t *testing.T) {
 				}
 				caller, cancel := context.WithCancel(context.WithValue(teamContext(state), teamDeadlineContextKey{}, "kept"))
 				cancel()
-				_, err = server.StartAgents(caller, nil)
+				err = server.StartBuildWorkers(caller, fixtureBuildTargetID)
 				if elapsed < teamStartTimeout {
 					assert.NoError(t, err)
 					assert.NoError(t, host.readError)
@@ -88,7 +88,7 @@ func TestTeamStartServerLifetime(t *testing.T) {
 		require.NoError(t, err)
 		fixtureAssignments(server, false)
 		require.NoError(t, server.RegisterBuildRoles(t.Context(), singleSliceFolders(state.Record.Directory, "")))
-		_, err = server.StartAgents(t.Context(), nil)
+		err = server.StartBuildWorkers(t.Context(), fixtureBuildTargetID)
 		assert.Error(t, err)
 		assert.ErrorIs(t, host.readError, context.Canceled)
 		assert.Empty(t, fakes.core.runs)

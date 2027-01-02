@@ -97870,7 +97870,6 @@ ChangeBuild: {
 type: "object",
 required: [
 "change_id",
-"drafted_before_drop",
 "build"
 ],
 properties: {
@@ -98108,28 +98107,6 @@ type: "string"
 }
 },
 additionalProperties: !1
-},
-{
-type: "object",
-required: [
-"kept_branches",
-"state"
-],
-properties: {
-kept_branches: {
-type: "array",
-items: {
-type: "string"
-}
-},
-state: {
-type: "string",
-enum: [
-"dropped"
-]
-}
-},
-additionalProperties: !1
 }
 ]
 },
@@ -98184,9 +98161,6 @@ additionalProperties: !1
 },
 change_id: {
 type: "string"
-},
-drafted_before_drop: {
-type: "boolean"
 }
 },
 additionalProperties: !1
@@ -110328,7 +110302,6 @@ required: [
 "recent_messages",
 "saved_choices",
 "max_parallel_builders",
-"dismissed_notices",
 "chorus_status"
 ],
 properties: {
@@ -110344,15 +110317,6 @@ enum: [
 },
 conversation_version: {
 type: "string"
-},
-dismissed_notices: {
-type: "array",
-items: {
-type: "string",
-enum: [
-"single_agent_family"
-]
-}
 },
 max_parallel_builders: {
 type: "integer",
@@ -139408,7 +139372,7 @@ if (failure2.kind === "reload")
 return { request, message: "Highbay could not add it to the build from this tab.", retry: !1, receivedOnOtherVisit };
 if (failure2.body === void 0 || failure2.body.name === "unavailable")
 return { request, message: "Highbay couldn\u2019t confirm whether the build accepted your agreement.", retry: !0, receivedOnOtherVisit };
-let retry = failure2.body.name !== "target_changed" && failure2.body.name !== "drafted_before_drop" && failure2.body.name !== "design_changed_outside" && failure2.body.name !== "not_found", externalBranchRecovery = failure2.body.name === "tests_branch_in_use" ? !0 : void 0;
+let retry = failure2.body.name !== "target_changed" && failure2.body.name !== "design_changed_outside" && failure2.body.name !== "not_found", externalBranchRecovery = failure2.body.name === "tests_branch_in_use" ? !0 : void 0;
 return { request, message: failure2.message, retry, externalBranchRecovery, receivedOnOtherVisit };
 }
 function designBuildRecovery(workspace, agreement, outcome, pending) {

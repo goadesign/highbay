@@ -456,14 +456,10 @@ func (c *ControlPlane) currentCard(
 	}
 	c.mu.RLock()
 	build, found, err := c.cards.loadOpenBuild()
-	if err == nil && (found || isStudioBuildCard(record)) {
-		active, activeErr := c.activeBuildFound(build, found)
-		err = activeErr
-		if err == nil && !c.verificationInputsCurrent(record, build, active, run) {
-			stale := *record.card
-			stale.Approval = nil
-			card = &stale
-		}
+	if err == nil && (found || isStudioBuildCard(record)) && !c.verificationInputsCurrent(record, build, found, run) {
+		stale := *record.card
+		stale.Approval = nil
+		card = &stale
 	}
 	c.mu.RUnlock()
 	return card, err

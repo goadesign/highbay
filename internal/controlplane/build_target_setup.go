@@ -356,9 +356,6 @@ func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (
 func (c *ControlPlane) resumeSavedBuildSetup() error {
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err == nil && found {
-		found, err = c.activeBuildFound(saved, found)
-	}
 	c.mu.RUnlock()
 	if err != nil || !found {
 		return err

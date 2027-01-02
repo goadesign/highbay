@@ -545,12 +545,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 		c.mu.Unlock()
 		return loadErr
 	}
-	active, activeErr := c.activeBuildFound(saved, found)
-	if activeErr != nil {
-		c.mu.Unlock()
-		return activeErr
-	}
-	if !active || saved.AttemptID != ready.build.file.AttemptID {
+	if !found || saved.AttemptID != ready.build.file.AttemptID {
 		c.mu.Unlock()
 		return nil
 	}
@@ -603,7 +598,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	c.mu.Unlock()
 
 	// Build the merged candidate commit object outside c.mu so heavy Git tree
-	// merges do not block sibling readers or touch refs if DropBuild runs, then
+	// merges do not block sibling readers or touch refs if the build closes, then
 	// publish refs/heads/highbay/build-<n> and save build.json atomically under c.mu.
 	assembled, asmErr := createStudioCandidateCommit(work, ready.repo, saved)
 	if asmErr != nil {
@@ -639,12 +634,7 @@ func (c *ControlPlane) commitStudioCandidateAssembly(
 		c.mu.Unlock()
 		return latErr
 	}
-	latActive, latActErr := c.activeBuildFound(latest, latFound)
-	if latActErr != nil {
-		c.mu.Unlock()
-		return latActErr
-	}
-	if !latActive || latest.AttemptID != saved.AttemptID {
+	if !latFound || latest.AttemptID != saved.AttemptID {
 		c.mu.Unlock()
 		return nil
 	}
@@ -761,9 +751,8 @@ func (c *ControlPlane) recordUnsealedPassingSliceCheck(attemptID string, slot in
 	if err != nil {
 		return err
 	}
-	active, actErr := c.activeBuildFound(saved, found)
-	if actErr != nil || !active || saved.AttemptID != attemptID {
-		return actErr
+	if !found || saved.AttemptID != attemptID {
+		return nil
 	}
 	idx := activeSliceIndexForSlot(saved, slot)
 	if idx < 0 || saved.Slices[idx].ServiceKey != svc {
@@ -805,9 +794,8 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 	if err != nil {
 		return err
 	}
-	active, actErr := c.activeBuildFound(saved, found)
-	if actErr != nil || !active || saved.AttemptID != attemptID {
-		return actErr
+	if !found || saved.AttemptID != attemptID {
+		return nil
 	}
 	now := time.Now().UTC()
 	passedFalse := false

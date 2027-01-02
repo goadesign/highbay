@@ -16,8 +16,6 @@ func mapMCPRefusal(err error) error {
 	switch refusal := requestErrorOwner(err).(type) {
 	case *genhighbay.CopyOffBranch:
 		return &goa.ServiceError{Name: refusal.Name, Message: refusal.Name + ": " + refusal.Message}
-	case *genhighbay.OpenBuildRefusal:
-		return &goa.ServiceError{Name: refusal.Name, Message: refusal.Name + ": " + refusal.Message}
 	case *genhighbay.UnreadableSavedState:
 		return &goa.ServiceError{Name: refusal.Name, Message: refusal.Name + ": " + refusal.Message}
 	default:

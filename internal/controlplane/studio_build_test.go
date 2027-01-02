@@ -174,7 +174,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		assert.Len(t, saved.Slices, 2)
 		return register(ctx, folders)
 	}
-	team.start = func(ctx context.Context) (*genhighbay.ProjectTeam, error) {
+	team.start = func(ctx context.Context) error {
 		release, obtained := cp.acquireAllBuilderSlotTurns()
 		require.True(t, obtained, "window work must release every builder slot turn")
 		release()
@@ -189,8 +189,8 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		_, getErr := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 		assert.NoError(t, getErr)
 		_, bounded := ctx.Deadline()
-		assert.False(t, bounded, "StartAgents receives its own server-owned lifetime")
-		return &genhighbay.ProjectTeam{Team: "team", Roles: []*genhighbay.ProjectTeamRole{}, Step: "Read the fixture assignments."}, nil
+		assert.False(t, bounded, "StartBuildWorkers receives its own server-owned lifetime")
+		return nil
 	}
 	startRes, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
 		ChangeID:        card.ChangeID,
@@ -394,16 +394,8 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		assert.Contains(t, string(body), `"name":"conflict"`)
 	}
 
-	// 6. After DropBuild on an in-flight Studio build (before candidate assembly),
-	// every late slice-check path (saveFailedSliceCheck, recordUnsealedPassingSliceCheck,
-	// recordStudioSliceCheck, and commitStudioCandidateAssembly after DropBuild
-	// races createStudioCandidateCommit) sees activeBuildFound == false and leaves
-	// both build.json and refs/heads/highbay/build-<n> untouched.
-	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
-		ChangeID:  card.ChangeID,
-		StartedAt: startRes.Build.StartedAt,
-	})
-	require.NoError(t, err)
+	// A closed build refuses late slice checks and candidate publication.
+	setAsideOnlyBuildAgreement(t, cp, userCtx, startRes.Progress.Target)
 
 	card2 := confirmStudioChange(t, cp, "chg-two-svc-drop", head, twoFiles, goMod, twoDeps, twoEval)
 	startRes2, err := addSingleAgreement(cp, userCtx, &genhighbay.BuildAgreement{
@@ -449,8 +441,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.Equal(t, "needs_changes", preDrop2.Slices[1].State)
 	require.Equal(t, &sliceCheckFailure{Count: 1, Message: "pre-drop failure"}, preDrop2.Slices[1].LatestCheckFailure)
 
-	// Prepare a merged candidate commit object before dropping build 2 to exercise
-	// the exact race window where DropBuild lands while createStudioCandidateCommit runs.
+	// Prepare a candidate before closing build 2, then try to publish it.
 	stagedForRace := preDrop2
 	stagedForRace.Slices = slices.Clone(preDrop2.Slices)
 	stagedForRace.Slices[1].State = "checked"
@@ -459,11 +450,9 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	unpubCandidateOID, err := createStudioCandidateCommit(t.Context(), repo, stagedForRace)
 	require.NoError(t, err)
 
-	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
-		ChangeID:  card2.ChangeID,
-		StartedAt: startRes2.Build.StartedAt,
-	})
+	err = closeFixtureBuild(cp, userCtx, card2.ChangeID, startRes2.Build.StartedAt)
 	require.NoError(t, err)
+	closed := readBuildFile(t, cp, card2.ChangeID)
 
 	require.NoError(t, cp.saveFailedSliceCheck(preDrop2.AttemptID, 0, "beta", 2, "late failure after drop"))
 	require.NoError(t, cp.recordUnsealedPassingSliceCheck(preDrop2.AttemptID, 0, "beta"))
@@ -485,15 +474,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		lateRes,
 	))
 
-	cp.mu.RLock()
-	afterDrop2, hasAfterDrop2, loadErr := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, loadErr)
-	require.True(t, hasAfterDrop2)
-	assert.Equal(t, "needs_changes", afterDrop2.Slices[1].State)
-	assert.Equal(t, 1, afterDrop2.Slices[1].openFindingCount())
-	assert.Equal(t, preDrop2.Slices[1].LatestCheckFailure, afterDrop2.Slices[1].LatestCheckFailure)
-	assert.Empty(t, afterDrop2.AssembledCommit)
+	assert.Equal(t, closed, readBuildFile(t, cp, card2.ChangeID))
 	published, err := copyBranchExists(t.Context(), repo, testwriter.BuilderRole.Branch(2))
 	require.NoError(t, err)
 	assert.False(t, published, "dropped build 2 must never publish refs/heads/%s", testwriter.BuilderRole.Branch(2))
@@ -790,19 +771,10 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, g2Commit, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 2))))
 
-	// Drop reports the actual editing branches and retains the checked objects.
-	beforeDrop := productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)")
-	dropped, err := reopened.DropBuild(userCtx, &genhighbay.DropBuildPayload{
-		ChangeID: card.ChangeID, StartedAt: reconciled.StartedAt,
-	})
-	require.NoError(t, err)
-	droppedBuild, ok := dropped.Build.AsStarted()
-	require.True(t, ok)
-	disposition, ok := droppedBuild.Taking.AsDropped()
-	require.True(t, ok)
-	assert.Contains(t, disposition.KeptBranches, s1Branch)
-	assert.Contains(t, disposition.KeptBranches, testwriter.BaseBranch(1, 2))
-	assert.Equal(t, beforeDrop, productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)"))
+	// Closing the build keeps its editing branches and checked objects.
+	beforeClose := productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)")
+	require.NoError(t, closeFixtureBuild(reopened, userCtx, card.ChangeID, reconciled.StartedAt))
+	assert.Equal(t, beforeClose, productionBuildGit(t, repo, "for-each-ref", "--format=%(refname) %(objectname)"))
 }
 
 // TestStudioBuildTesterOnlyResumeAndZeroDiffRefusal verifies:
@@ -1013,10 +985,7 @@ func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 
 	// A specification-only change uses the committed suite in its generated
 	// base, even though there is a service for the Builder to check.
-	_, err = cp.DropBuild(userCtx, &genhighbay.DropBuildPayload{
-		ChangeID: smallCard.ChangeID, StartedAt: smallRes.Build.StartedAt,
-	})
-	require.NoError(t, err)
+	setAsideOnlyBuildAgreement(t, cp, userCtx, smallRes.Progress.Target)
 	specEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: specFiles, Manifests: baseManifests})
 	require.NoError(t, err)
 	spec := confirmStudioChange(t, cp, "chg-specification-only", suiteBase, specFiles, goMod, twoDeps, specEval)
@@ -1029,10 +998,8 @@ func TestStudioBuildSmallChangeExistingSuiteAndSuccessorFlow(t *testing.T) {
 	folders, ok := team.lastRegisteredFolders().(SliceBuilders)
 	require.True(t, ok)
 	assert.Empty(t, folders.TestWriterFolder)
-	// The specification-only build started after the small build was
-	// dropped, so it supersedes that build's dropped cycle even though it
-	// has no test writer: dropped describes a build that is not open.
-	// The no-work read waits out the bound; keep it short for this read.
+	// The new build uses the committed suite, so the Tester has no assignment.
+	// The no-work read waits for new work; use a short timeout here.
 	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	twList, err = getTestWriterOutcome(cp, testsCtx)
 	cp.assignmentWait, cp.assignmentPoll = 0, 0
@@ -1510,7 +1477,6 @@ func prepareStudioDraftFixture(
 				Write:          prov.Write,
 				ProjectCommit:  baseCommit,
 				FolderVersions: original,
-				Dropped:        prov.Start.Dropped,
 			}
 			prov.Entries = entries
 			prov.Taken = nil
@@ -1675,4 +1641,21 @@ func (seed *studioDesignSeed) evaluate(
 	})
 	require.NotNil(t, seed.result, "Studio design evaluation failed")
 	return seed.result
+}
+
+// setAsideOnlyBuildAgreement ends the named target while removing its sole
+// agreement from the ready list, so the next build can select a later one.
+func setAsideOnlyBuildAgreement(
+	t *testing.T, cp *ControlPlane, owner context.Context, target *genhighbay.BuildTarget,
+) {
+	t.Helper()
+	require.Len(t, target.Agreements, 1)
+	result, err := cp.SetAsideChange(owner, &genhighbay.SetAsideChangePayload{
+		Agreement: target.Agreements[0],
+		From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
+			TargetID: target.ID,
+		}),
+	})
+	require.NoError(t, err)
+	require.Equal(t, "ended", result.Build)
 }

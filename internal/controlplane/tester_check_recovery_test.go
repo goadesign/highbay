@@ -628,20 +628,11 @@ func testTesterConfirmationAfterRestart(t *testing.T, interrupted bool) {
 	assert.Equal(t, AssignmentOpenedWork, openedNotices[0].Delivery)
 	assert.Equal(t, resumed[0].Generation, openedNotices[0].Generation, "the read keeps its existing generation")
 
-	_, err = reopened.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: payload.ChangeID, StartedAt: before.StartedAt,
-	})
-	require.NoError(t, err)
-	work, err = reopened.GetTestWriterAssignment(read)
-	require.NoError(t, err)
-	dropped, ok := work.Work.AsDropped()
-	require.True(t, ok, "reading the resumed assignment does not acknowledge a later drop")
-	assert.Equal(t, 2, dropped.Report)
 }
 
-// TestTesterCheckRecoveryAfterDrop shows the exact recovery in Project after
+// TestTesterCheckRecoveryAfterBuildCloses shows the exact recovery in Project after
 // the build no longer accepts work, and confirms it without starting a build.
-func TestTesterCheckRecoveryAfterDrop(t *testing.T) {
+func TestTesterCheckRecoveryAfterBuildCloses(t *testing.T) {
 	copy := &standInCopy{check: failing(unconfirmedTesterFixtureError())}
 	cp, revision := newReportFixture(t, Options{}, copy)
 	readBothAssignments(t, cp)
@@ -691,7 +682,7 @@ func TestTesterCheckRecoveryAfterDrop(t *testing.T) {
 	require.False(t, failVerdict.Load(), "the visible verdict did not have a successful directory sync")
 	user := asCaller("alice@example.com", CallerUser)
 	build := mustOpenBuildFile(t, cp)
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: build.ChangeID, StartedAt: verdictTime(build.StartedAt)})
+	err = closeFixtureBuild(cp, user, build.ChangeID, verdictTime(build.StartedAt))
 	require.NoError(t, err)
 	workspace, err := cp.GetWorkspace(user)
 	require.NoError(t, err)

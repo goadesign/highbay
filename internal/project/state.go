@@ -61,8 +61,6 @@ type (
 		// MaxParallelBuilders is the maximum for future builds. Zero means the owner
 		// has not chosen a cap and the project uses its supported maximum.
 		MaxParallelBuilders int `json:"max_parallel_builders,omitempty"`
-		// DismissedNotices contains the known recommendations dismissed by this user.
-		DismissedNotices []string `json:"dismissed_notices,omitempty"`
 		// PersonQuestions holds the agent questions awaiting the owner,
 		// answered-not-yet-delivered answers, and silently dismissed
 		// questions. A record is deleted once its answer is delivered or it

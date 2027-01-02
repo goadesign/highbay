@@ -123,6 +123,7 @@ func TestSuperviseFollowsTerminals(t *testing.T) {
 		buildTeam(t, server)
 		source := &assignmentSource{assignments: controlplane.TeamAssignments{
 			BuildIdentity: &controlplane.BuildIdentity{ChangeID: "change", StartedAt: time.Unix(10, 0)}, BuilderHasWork: true,
+			Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true,
 		}}
 		// A copy of the project on a machine this core added runs its own
 		// Builder: the core reports it in the snapshot, in an event, and in
@@ -141,7 +142,7 @@ func TestSuperviseFollowsTerminals(t *testing.T) {
 		synctest.Wait()
 		assert.Equal(t, "not_started", roleOf(t, server, "builder").State)
 
-		_, err := server.StartAgents(userContext(server.state), nil)
+		err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 		require.NoError(t, err)
 		synctest.Wait()
 		assert.Equal(t, "starting", roleOf(t, server, "builder").State)
@@ -1046,9 +1047,10 @@ func TestSuperviseStopsWorkersOfAFinishedBuild(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		build := controlplane.BuildIdentity{ChangeID: "change", StartedAt: time.Unix(10, 0)}
-		source := &assignmentSource{assignments: controlplane.TeamAssignments{BuildIdentity: &build, BuilderHasWork: true, TestWriterHasWork: true}}
+		source := &assignmentSource{assignments: controlplane.TeamAssignments{BuildIdentity: &build, BuilderHasWork: true, TestWriterHasWork: true,
+			Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true}}
 		supervise(t, server, source)
-		_, err := server.StartAgents(userContext(server.state), nil)
+		err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 		require.NoError(t, err)
 		synctest.Wait()
 		require.Len(t, fakes.core.runs, 2)

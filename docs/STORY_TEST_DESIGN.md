@@ -228,9 +228,7 @@ the draft:
    its `request_revision`. For a new Studio change, `propose_change` also
    evaluates, once, the design committed at the project commit the draft
    started from, reading it through Git; the Agreement gate compares the
-   change with that baseline. An `op_id` whose refresh read the draft before
-   the user dropped a build is refused with `drafted_before_drop`, and the
-   Architect refreshes again.
+   change with that baseline.
 
 From then on, nothing reruns the current source to find out what was agreed:
 a later edit, a helper outside the design folders or a dependency update
@@ -240,7 +238,7 @@ The agreed design reaches the project through a build. When the build starts,
 Highbay writes the build's saved design source into the build's first base
 commit, `highbay/base-<n>-g0`, with the code generated from it. Every Builder
 works on top of that commit, and the user merges the assembled result (see
-[Merging, dropping and building again](#merging-dropping-and-building-again)).
+[Merging, setting aside and building again](#merging-setting-aside-and-building-again)).
 
 ## From a Story to the required tests
 
@@ -428,8 +426,6 @@ A refused start saves nothing. A start is refused when:
 
 - the change is not confirmed, the revision is not its agreed revision, or
   the agreed revision records no design (`conflict`);
-- the agreed revision was drafted before the user dropped a build
-  (`drafted_before_drop`);
 - two finished flows would give their required tests the same name, one
   gives an empty name, or a finished flow has a blank or repeated example ID
   (`unprocessable`);
@@ -581,8 +577,8 @@ owner validates each named ID against that scenario's candidates before
 changing the report; the checker validates scenario
 references against the listing it already produced. These statements do not
 prove what the tests assert or add a semantic acceptance requirement.
-A report is refused when the user dropped the build
-(`no_build`), when the Tester has not read the build's assignment, when the
+A report is refused when the assignment’s build has closed
+(`not_found`), when the Tester has not read the build's assignment, when the
 build moved to a new target while the report was checked, or when the
 assignment can be read and `highbay/tests-<n>` does not include the build's
 current base (`assignment_unread`), when its copy is missing, is not on
@@ -703,7 +699,7 @@ assert." On a Tester-only build, an acceptance starts the verification of
 
 The verdict is saved only while the build still answers to the report that
 was checked: the same change, revision, start and report number. A newer
-report or a new build replaces it, and a dropped build takes no verdict:
+report or a new build replaces it, and a closed build takes no verdict:
 nothing is saved then. The Tester reads the verdict on its next assignment read.
 Highbay starts verification once the candidate is assembled and the tests are
 ready. `get_build` counts the findings,
@@ -738,7 +734,7 @@ build and the candidate, and refuses when one of these does not hold:
 | --- | --- |
 | The change is confirmed, and the revision is its agreed revision. | `conflict` |
 | No other operation is using the calling Builder's working copy. | `conflict` |
-| The change's build is the project's open build, not dropped, and of that revision. | `no_build` |
+| The change's build is the project's open build and of that revision. | `no_build` |
 | Every slice is checked and assembled, and the candidate is the assembled commit. | `conflict` |
 | The repository holds the candidate commit. | `conflict` |
 | The candidate descends from the build's base without being that base, and holds no commit of another build's branch that the base lacks. | `build_branch_mismatch` |
@@ -828,7 +824,7 @@ address and prompts, and a prompt draft names its service with
 ## Approval
 
 The user calls `approve_merge` for a passed run. Approval requires, as
-verification does, the change's open build, not dropped and of the agreed
+verification does, the change's open build and of the agreed
 revision, every slice checked, and the run's candidate equal to the build's
 current assembled commit; a candidate that a repair or a base advance
 superseded is refused with `unprocessable`, and the Builder verifies the new
@@ -847,7 +843,7 @@ needs no promotion settings; when a project stores them, approval also checks
 the release binaries, as [`approve_merge`](REFERENCE.md#approve_merge)
 describes.
 
-## Merging, dropping and building again
+## Merging, setting aside and building again
 
 A project has one open build. `get_build` reports how it stands with the
 branch checked out in the project folder, as `taking.state`:
@@ -857,7 +853,6 @@ branch checked out in the project folder, as `taking.state`:
 | `building` | No verification of this build has passed yet, so there is nothing to merge. |
 | `passed` | A verification of this build passed, and the user has not merged it. The state names the newest passed run's commits and their branches. |
 | `merged` | The branch checked out in the project folder holds the commits of one passed run: the assembled commit and, for written tests, the tests'. Another change can be built. |
-| `dropped` | The user dropped the build. Another change can be built. |
 
 A run counts for the build when it passed for the build's revision and the
 server accepted it at or after the build's start.
@@ -879,25 +874,11 @@ through a commit, such as a squash, that holds every file the commit changed
 exactly as the commit has it. When the branch no longer holds the build's
 base, because its history was rewritten, the `passed` state says so
 (`base_in_branch` is `false`); to start from the branch as it is, the user
-drops the build and builds the change again. The reference gives the contracts
+sets the agreement aside, restores it and builds it again. The reference gives the contracts
 of [`approve_and_merge`](REFERENCE.md#approve_and_merge) and
 [`merge_change`](REFERENCE.md#merge_change).
 
-**Dropping.** The user calls `drop_build` with the open build's change ID
-and start time. Drop writes one record and changes no working copy, branch, draft or
-file of the user's: the build's commits stay on its branches, and
-`kept_branches` lists the build's branches, including its base commits and
-slice branches, that hold a commit made after the build's base. A slice branch
-still holds the Builder's work as they left it. Highbay also retains any
-rechecked commit it recorded for that slice before the drop. From then on
-Highbay builds nothing on that build, no role has work for it, and the
-Builders' and the Tester's tools are refused with `no_build`. The Architect's
-next `refresh_story` makes the draft again from the project folder, so edits
-the Architect has not proposed are lost. A revision drafted before the drop is
-not built: `get_build` reports `drafted_before_drop: true` and `add_to_build`
-refuses it with `drafted_before_drop` until the Architect refreshes the Story,
-revises the change from that refresh, and the user adopts the revision. The
-reference gives the contract of [`drop_build`](REFERENCE.md#drop_build).
+**Setting aside.** In Build, the owner can set an agreement aside. Highbay keeps the subsequent agreements for review. Setting the first agreement aside ends the build and stops its workers. Restore the agreement from Work to build it again.
 
 **Updating a build.** Adding agreements to the open build saves a successor
 with the same build number. Each Builder joins the new base when it reads or
@@ -934,4 +915,4 @@ the role can act. Highbay posts a Project channel notice for new work.
 | Running verification | [`verification.go`](../internal/controlplane/verification.go), [`verifyrun`](../internal/verifyrun/verifyrun.go), [`verify/suite/cluster_infrastructure.go`](../verify/suite/cluster_infrastructure.go) |
 | Repair after a failed run | [`studio_repair_routing.go`](../internal/controlplane/studio_repair_routing.go), [`studio_repair_topology.go`](../internal/controlplane/studio_repair_topology.go) |
 | Approval and merging | [`approval.go`](../internal/controlplane/approval.go), [`merge.go`](../internal/controlplane/merge.go) |
-| Merged, dropped and who has work | [`taking.go`](../internal/controlplane/taking.go), [`drop_build.go`](../internal/controlplane/drop_build.go), [`builds.go`](../internal/controlplane/builds.go) |
+| Merged builds and who has work | [`taking.go`](../internal/controlplane/taking.go), [`build_target_set_aside.go`](../internal/controlplane/build_target_set_aside.go), [`builds.go`](../internal/controlplane/builds.go) |

@@ -279,7 +279,7 @@ func TestEarlyAgreementReviewStaysOffAReplacementAgreement(t *testing.T) {
 	}
 	readBuild := func() *genhighbay.StartedBuild {
 		t.Helper()
-		view, _, err := cp.changeBuild(user, record, file, true, false, testerCheckReading{})
+		view, _, err := cp.changeBuild(user, record, file, true, testerCheckReading{})
 		require.NoError(t, err)
 		started, ok := view.Build.AsStarted()
 		require.True(t, ok)

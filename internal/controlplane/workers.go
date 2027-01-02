@@ -26,7 +26,7 @@ import (
 // builderReadyCopy holds the open build and resolved paths for a builder
 // operation whose working copy (.highbay-build) passed builderCopyReady.
 type builderReadyCopy struct {
-	// build is the open, undropped build for the caller's change.
+	// build is the open build for the caller's change.
 	build heldBuild
 	// repo is the project's git repository root.
 	repo string
@@ -638,7 +638,7 @@ func checkTesterReportAdmission(admitted, current buildFile, op *testerCheckOper
 
 // workerOwnedBuild loads the build of the caller's change changeID for worker
 // operations, failing with not_found when the change or its build does not
-// exist and no_build when the open build was dropped. Callers hold c.mu.
+// exist. Callers hold c.mu.
 func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (heldBuild, error) {
 	held, _, err := c.loadWorkerBuild(principal, changeID)
 	return held, err
@@ -667,16 +667,6 @@ func (c *ControlPlane) loadWorkerBuild(
 		return heldBuild{}, projectBuilds{}, pausedBuildWork()
 	case workerWaitTargetSetup:
 		return heldBuild{}, projectBuilds{}, preparingBuildWork()
-	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return heldBuild{}, projectBuilds{}, err
-	}
-	if hasProvenance && buildDropped(provenance, saved) {
-		return heldBuild{}, projectBuilds{}, genhighbay.MakeNoBuild(fmt.Errorf(
-			"The user dropped change %s: stop work on it; make no more edits or commits for it. The user starts builds on the views page.",
-			saved.ChangeID,
-		))
 	}
 	return heldBuild{
 		file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator(),

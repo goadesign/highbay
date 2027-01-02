@@ -528,7 +528,7 @@ func TestBuildOrdersLaterAgreementOnRefreshedSource(t *testing.T) {
 	next.madeFrom = cloneMadeFromSnapshot(original.madeFrom)
 	next.madeFrom.Start.ProjectCommit = strings.Repeat("f", 40)
 	next.madeFrom.Start.Origin = projectRefreshOrigin
-	refreshed, err := record.confirmedRevisionIdentity(record.card, &next, record.decisionAnswers, nil, false)
+	refreshed, err := record.confirmedRevisionIdentity(record.card, &next, record.decisionAnswers, nil)
 	require.NoError(t, err)
 	card := *record.card
 	card.RequestRevision = refreshed
@@ -559,7 +559,7 @@ func TestBuildOrdersLaterAgreementOnRefreshedSource(t *testing.T) {
 		Merge:   &buildMerge{TargetID: landedTarget},
 	}}}
 	later := loadMetadataRecord(t, cp, b.ChangeID)
-	afterLanding, err := cp.projectAgreements(t.Context(), []storedChangeCard{record, later}, state, madeFromRecord{})
+	afterLanding, err := cp.projectAgreements(t.Context(), []storedChangeCard{record, later}, state)
 	require.NoError(t, err)
 	assert.Equal(t, []*genhighbay.BuildAgreement{b.reference()}, afterLanding.Preparing)
 	assert.Empty(t, afterLanding.Ready)
@@ -573,7 +573,7 @@ func TestBuildOrdersLaterAgreementOnRefreshedSource(t *testing.T) {
 	later.card = &onMergedSource
 	later.madeFrom = cloneMadeFromSnapshot(later.madeFrom)
 	later.madeFrom.ProjectCommit = strings.Repeat("e", 40)
-	reconciled, err := cp.projectAgreements(t.Context(), []storedChangeCard{record, later}, state, madeFromRecord{})
+	reconciled, err := cp.projectAgreements(t.Context(), []storedChangeCard{record, later}, state)
 	require.NoError(t, err)
 	assert.Empty(t, reconciled.Preparing)
 	assert.Equal(t, []*genhighbay.BuildAgreement{{

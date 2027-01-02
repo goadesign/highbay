@@ -250,34 +250,12 @@ func computeCanonicalRevisionWithEvidence(
 }
 
 // confirmedRevisionIdentity selects the source and computes the Agreement ID.
-// Drop recovery can keep the pinned source when the card and design requirements
-// match. Each choice still contributes to the Agreement ID at that source.
 // An identical restoration writes the original Agreement's own authorizations
 // back into decisionChanges without linking that Agreement to itself.
 func (record storedChangeCard) confirmedRevisionIdentity(
 	card *genhighbay.ChangeCard, base *storedRevision,
-	choices []*genhighbay.DecisionAnswerState, decisionChanges []savedDecisionChange, recoversDroppedAgreement bool,
+	choices []*genhighbay.DecisionAnswerState, decisionChanges []savedDecisionChange,
 ) (string, error) {
-	if recoversDroppedAgreement && base.designCommit != record.designCommit &&
-		sameDependencyReview(base.dependencyReview, record.dependencyReview) {
-		// Compare the card terms independently of the Studio choices. The
-		// recovery gate has already checked the authored files and dependencies.
-		current, err := computeCanonicalRevisionWithStories(
-			record.card, record.owner, record.designCommit, record.designDeps, record.stories, nil,
-		)
-		if err != nil {
-			return "", err
-		}
-		recovered, err := computeCanonicalRevisionWithStories(
-			card, record.owner, record.designCommit, base.designDeps, base.stories, nil,
-		)
-		if err != nil {
-			return "", err
-		}
-		if recovered == current {
-			base.designCommit = record.designCommit
-		}
-	}
 	revisionOf := func(changes []savedDecisionChange) (string, error) {
 		return computeCanonicalRevisionWithEvidence(
 			card, record.owner, base.designCommit, base.designDeps, base.stories, choices, changes,

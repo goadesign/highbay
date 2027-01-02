@@ -189,7 +189,7 @@ func agreeNewerFixture(t *testing.T, cp *ControlPlane, older buildAgreement) bui
 	card.Approval = nil
 	var err error
 	card.RequestRevision, err = record.confirmedRevisionIdentity(
-		&card, &prior, prior.decisionAnswers, prior.decisionChanges, false,
+		&card, &prior, prior.decisionAnswers, prior.decisionChanges,
 	)
 	require.NoError(t, err)
 	require.NotEqual(t, older.RequestRevision, card.RequestRevision)

@@ -798,7 +798,6 @@ func (c *ControlPlane) saveRevision(
 		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	}
 	if work.state != architectureBriefRepair {
-		c.suppressDraftDropNote(next.madeFrom)
 	}
 	span.SetAttributes(attribute.String("highbay.public_summary", summary))
 	return saved, nil

@@ -56,11 +56,11 @@ func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 }
 
 // TestStartBuildKeepsPostSaveOutcomes distinguishes author findings, operational
-// failures, premature reports and user drops while the first read prepares
+// failures, premature reports and a build closes while the first read prepares
 // required tests.
 func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 	t.Parallel()
-	for _, scenario := range []string{"author", "operational", "report before delivery", "dropped during generation"} {
+	for _, scenario := range []string{"author", "operational", "report before delivery", "closed during generation"} {
 		t.Run(scenario, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
@@ -75,12 +75,9 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 					assertRefused(t, err, "assignment_unread")
 					return nil
 				}
-				if scenario == "dropped during generation" {
+				if scenario == "closed during generation" {
 					open := mustOpenBuildFile(t, cp)
-					_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
-						ChangeID:  card.ChangeID,
-						StartedAt: open.StartedAt.UTC().Format(time.RFC3339Nano),
-					})
+					err := closeFixtureBuild(cp, asCaller("alice@example.com", CallerUser), card.ChangeID, open.StartedAt.UTC().Format(time.RFC3339Nano))
 					require.NoError(t, err)
 				}
 				return &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingGeneration, Message: "The test design does not compile."}}
@@ -88,6 +85,11 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 
 			outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err, "a preparation failure on the marking read never refuses the read")
+			if scenario == "closed during generation" {
+				assert.Empty(t, outcome.NextActions)
+				assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, outcome.Work.Kind())
+				return
+			}
 			saved := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
 			switch scenario {
 			case "author":
@@ -120,15 +122,6 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, outcome.Work.Kind())
 				assert.True(t, saved.TestWriter.Read)
 				assert.Zero(t, saved.TestWriter.Report)
-			case "dropped during generation":
-				assert.Empty(t, outcome.NextActions)
-				saved := mustOpenBuildFile(t, cp)
-				assert.Equal(t, testsAssigned, saved.TestWriter.State, "the dropped build keeps its previous state")
-				assert.True(t, saved.TestWriter.OutcomeRead)
-				work, ok := outcome.Work.AsDropped()
-				require.True(t, ok, "first read returned %s", outcome.Work.Kind())
-				assert.Equal(t, card.ChangeID, work.ChangeID)
-				assert.Equal(t, card.RequestRevision, work.RequestRevision)
 			}
 		})
 	}
@@ -456,8 +449,8 @@ func TestBuildWorkerStartFailureKeepsTheSavedTarget(t *testing.T) {
 	repo, team, cp := newStudioBuildHarness(t)
 	card := confirmTwoServiceBuild(t, cp, repo, "chg")
 	useStudioTwoServiceGeneration(t, cp)
-	team.start = func(context.Context) (*genhighbay.ProjectTeam, error) {
-		return nil, genhighbay.MakeTeamUnavailable(errors.New("fixture unavailable"))
+	team.start = func(context.Context) error {
+		return genhighbay.MakeTeamUnavailable(errors.New("fixture unavailable"))
 	}
 	user := asCaller(studioOwner, CallerUser)
 	result, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision})

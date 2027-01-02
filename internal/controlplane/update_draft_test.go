@@ -435,16 +435,6 @@ func TestUpdateDraftRule5Recovery(t *testing.T) {
 			f.update()
 			f.save()
 		}, 0},
-		{"drop after take", false, false, func(f *draftUpdateFixture) {
-			f.project(q(base))
-			f.update()
-			f.project(user)
-			publishDroppedDraftStartForTest(f.t, f.cp)
-			f.remake()
-			f.guide(w(f.draft()))
-			f.project(q2(f.projectText()))
-			f.update()
-		}, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

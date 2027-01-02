@@ -112,9 +112,7 @@ func TestInterruptedTesterCopyUpdateKeepsItsReport(t *testing.T) {
 			productionBuildGit(t, copy.Dir(), "add", "--", draft)
 			writeWorkspaceFiles(t, copy.Dir(), map[string]string{draft: "package eval\n// editor draft\n"})
 			drop := func() {
-				_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
-					ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
-				})
+				err := closeFixtureBuild(cp, user, saved.ChangeID, saved.StartedAt.UTC().Format(time.RFC3339Nano))
 				require.NoError(t, err)
 			}
 			if name == "drop during live update" {
@@ -499,9 +497,7 @@ func TestReleaseDeletedWorkingCopy(t *testing.T) {
 			}
 
 			if method == "remove" {
-				_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
-					ChangeID: oldBuild.ChangeID, StartedAt: oldBuild.StartedAt.UTC().Format(time.RFC3339Nano),
-				})
+				err := closeFixtureBuild(cp, user, oldBuild.ChangeID, oldBuild.StartedAt.UTC().Format(time.RFC3339Nano))
 				require.NoError(t, err)
 				review, err := cp.GetWorkingCopyUpdate(user, read)
 				require.NoError(t, err)

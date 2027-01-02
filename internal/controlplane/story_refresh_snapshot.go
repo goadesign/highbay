@@ -4,7 +4,6 @@ package controlplane
 import (
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 
@@ -31,11 +30,6 @@ func cloneMadeFromSnapshot(saved *madeFromSnapshot) *madeFromSnapshot {
 	cloned.Start.FolderVersions = maps.Clone(saved.Start.FolderVersions)
 	for file, versions := range cloned.Entries {
 		cloned.Entries[file] = slices.Clone(versions)
-	}
-	if saved.Start.Dropped != nil {
-		dropped := *saved.Start.Dropped
-		dropped.BranchTips = maps.Clone(dropped.BranchTips)
-		cloned.Start.Dropped = &dropped
 	}
 	return cloned
 }
@@ -84,7 +78,7 @@ func (c *ControlPlane) recordIsolatedDesignSnapshot(
 	return nil
 }
 
-// recordRefreshedSnapshot checks Drop at the card-save boundary and enters only
+// recordRefreshedSnapshot checks the saved draft generation and enters only
 // this evaluated design's versions. The live list retains intervening work; the
 // card keeps the operation's history plus its own saved versions at this write.
 // An ordinary evaluation cannot publish across a saved edit to that draft.
@@ -115,18 +109,6 @@ func (c *ControlPlane) recordRefreshedSnapshot(
 	}
 	if !exists {
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance is missing; call refresh_story again"))
-	}
-	if snapshot.madeFrom.Start.Write < current.Start.Write && current.Start.Dropped != nil {
-		if snapshot.assignment != nil {
-			return genhighbay.MakeDraftedBeforeDrop(fmt.Errorf(
-				"the user dropped the build for change %q after this update's proposal was drafted. Call report_design_update_attention with cannot_apply so the user can cancel or withdraw it. After that, evaluate and save a fresh proposal before asking the user to resubmit the update",
-				current.Start.Dropped.ChangeID,
-			))
-		}
-		return genhighbay.MakeDraftedBeforeDrop(fmt.Errorf(
-			"the user dropped change %q after that Story refresh; call refresh_story to remake and evaluate the draft",
-			current.Start.Dropped.ChangeID,
-		))
 	}
 	if snapshot.madeFrom.Start.Write != current.Start.Write {
 		return genhighbay.MakeUnprocessable(errors.New("Story refresh provenance no longer matches the draft start; call refresh_story again"))

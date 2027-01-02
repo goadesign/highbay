@@ -68,9 +68,6 @@ type studioBaseline struct {
 	// migrationAtStartingCommit allows looking up repair authority when this
 	// comparison uses the original project commit chosen for the migration.
 	migrationAtStartingCommit bool
-	// recoversDroppedAgreement allows the same agreement to keep its identity
-	// after a fresh evaluation against the project following a drop.
-	recoversDroppedAgreement bool
 	// repairsArchitecture allows the authorized drawing repair to reuse its
 	// unchanged finished Flow. A normal agreement still needs a change.
 	repairsArchitecture bool
@@ -805,7 +802,7 @@ func projectComparisonBaseline(
 }
 
 // studioAgreementBaseline selects the design to compare against for Agreement.
-// The caller holds c.mu, so the card and any Drop come from the same state.
+// The caller holds c.mu while reading the card and project state.
 func (c *ControlPlane) studioAgreementBaseline(
 	ctx context.Context, record storedChangeCard, base storedRevision, adopting bool,
 ) (studioBaseline, error) {

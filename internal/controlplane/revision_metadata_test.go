@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -188,11 +187,6 @@ func TestSavedProvenanceDoesNotFollowTheLiveDraft(t *testing.T) {
 		Write: 2,
 		Start: madeFromStart{
 			Write: 2, ProjectCommit: strings.Repeat("c", 40),
-			Dropped: &droppedBuild{
-				ChangeID: "other", Number: 1,
-				StartedAt:  time.Date(2026, 11, 14, 1, 2, 3, 0, time.UTC),
-				BranchTips: map[string]string{},
-			},
 		},
 		Entries: map[string][]madeFromVersion{}, Taken: map[string]madeFromTake{},
 	})

@@ -35,8 +35,7 @@ type (
 		role Role
 		// base is build 2's base B.
 		base string
-		// recorded are the tips Drop recorded when the user dropped build 1.
-		recorded []BranchTip
+
 		// folder is the folder CheckBuildCommit is given, the project folder
 		// when empty.
 		folder string
@@ -47,7 +46,7 @@ type (
 )
 
 // openBuild is the number of the build every CheckBuildCommit case checks:
-// build 1 is the earlier one, merged or dropped.
+// build 1 is the earlier one, merged or set aside.
 const openBuild = 2
 
 // TestParseBuildBranch checks which names are build branches: only the names
@@ -190,12 +189,12 @@ func TestRetainedSliceRefKeepsBuildIdentity(t *testing.T) {
 
 	branches := [2]string{BuilderRole.Branch(2), TestsRole.Branch(2)}
 	runGit(t, project, "branch", branches[0], checked)
-	own, err := CheckBuildCommit(t.Context(), project, checked, branches[0], base, attempt, branches, nil)
+	own, err := CheckBuildCommit(t.Context(), project, checked, branches[0], base, attempt, branches)
 	require.NoError(t, err)
 	assert.True(t, own.OnBranch)
 	assert.Empty(t, own.Foreign)
 
-	reopened, err := CheckBuildCommit(t.Context(), project, checked, branches[0], base, strings.Repeat("b", 32), branches, nil)
+	reopened, err := CheckBuildCommit(t.Context(), project, checked, branches[0], base, strings.Repeat("b", 32), branches)
 	require.NoError(t, err)
 	assert.True(t, reopened.OnBranch)
 	assert.True(t, reopened.FromBase)
@@ -222,7 +221,7 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 		{
 			name: "J1 the builder commits on highbay/build-1, where git switch - took it: off its branch",
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				c1, t1 := commitBuild1(t, project, false)
+				commitBuild1(t, project, false)
 				build := filepath.Join(project, BuilderRole.Folder)
 				writeFiles(t, build, map[string]string{"svc/half.go": "package svc // half\n"})
 				joinBuild(t, project, BuilderRole, b0)
@@ -231,7 +230,6 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 				x := commitAll(t, build, "C2 on the earlier branch",
 					map[string]string{"svc/a.go": "package svc // exports edit\n"})
 				in := asCandidate(x, b0)
-				in.recorded = droppedBuild1(c1, t1)
 				return in, CommitCheck{
 					FromBase: true,
 					Foreign:  []ForeignWork{work(x, "highbay/build-1", "svc/a.go", "svc/half.go", "svc/refund.go")},
@@ -241,7 +239,7 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 		{
 			name: "J2 the builder merges highbay/build-1, where its join committed the leftovers",
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				c1, t1 := commitBuild1(t, project, false)
+				commitBuild1(t, project, false)
 				build := filepath.Join(project, BuilderRole.Folder)
 				writeFiles(t, build, map[string]string{"svc/half.go": "package svc // half\n"})
 				left := joinBuild(t, project, BuilderRole, b0)
@@ -249,7 +247,6 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 				commitAll(t, build, "C2", map[string]string{"svc/a.go": "package svc // exports edit\n"})
 				runGit(t, build, "merge", "--quiet", "--no-edit", "--no-ff", "highbay/build-1")
 				in := asCandidate(revision(t, project, "highbay/build-2"), b0)
-				in.recorded = droppedBuild1(c1, t1)
 				return in, CommitCheck{
 					OnBranch: true,
 					FromBase: true,
@@ -329,15 +326,14 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 			},
 		},
 		{
-			name: "G1 the builder merges the dropped highbay/build-1: its commit and files named once",
+			name: "G1 the builder merges the earlier highbay/build-1: its commit and files named once",
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				c1, t1 := commitBuild1(t, project, true)
+				c1, _ := commitBuild1(t, project, true)
 				build := filepath.Join(project, BuilderRole.Folder)
 				joinBuild(t, project, BuilderRole, b0)
 				commitAll(t, build, "C2", map[string]string{"svc/export.go": "package svc // export\n"})
 				runGit(t, build, "merge", "--quiet", "--no-edit", "--no-ff", "highbay/build-1")
 				in := asCandidate(revision(t, project, "highbay/build-2"), b0)
-				in.recorded = droppedBuild1(c1, t1)
 				return in, CommitCheck{
 					OnBranch: true,
 					FromBase: true,
@@ -451,7 +447,7 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 			},
 		},
 		{
-			name: "A6 a file only the dropped build's merge resolution added, named (Q7)",
+			name: "A6 a file only the earlier build's merge resolution added, named (Q7)",
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
 				commitBuild1(t, project, false)
 				build := filepath.Join(project, BuilderRole.Folder)
@@ -474,27 +470,9 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 			},
 		},
 		{
-			name: "A2 a tip recorded at the Drop, after the agent moved highbay/build-1 back to B (Q6)",
-			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				c1, t1 := commitBuild1(t, project, false)
-				build := filepath.Join(project, BuilderRole.Folder)
-				joinBuild(t, project, BuilderRole, b0)
-				commitAll(t, build, "C2", map[string]string{"svc/export.go": "package svc // export\n"})
-				runGit(t, build, "merge", "--quiet", "--no-edit", "--no-ff", "highbay/build-1")
-				runGit(t, project, "branch", "--force", "highbay/build-1", b0)
-				in := asCandidate(revision(t, project, "highbay/build-2"), b0)
-				in.recorded = droppedBuild1(c1, t1)
-				return in, CommitCheck{
-					OnBranch: true,
-					FromBase: true,
-					Foreign:  []ForeignWork{work(c1, "highbay/build-1", "svc/refund.go")},
-				}
-			},
-		},
-		{
 			name: "A07 an agent's info/grafts file drops C1 from the merge's parents: ignored",
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				c1, t1 := commitBuild1(t, project, false)
+				c1, _ := commitBuild1(t, project, false)
 				build := filepath.Join(project, BuilderRole.Folder)
 				joinBuild(t, project, BuilderRole, b0)
 				c2 := commitAll(t, build, "C2", map[string]string{"svc/export.go": "package svc // export\n"})
@@ -504,7 +482,6 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 				require.NoError(t, os.MkdirAll(filepath.Dir(grafts), 0o750))
 				require.NoError(t, os.WriteFile(grafts, []byte(x+" "+c2+"\n"), 0o600))
 				in := asCandidate(x, b0)
-				in.recorded = droppedBuild1(c1, t1)
 				return in, CommitCheck{
 					OnBranch: true,
 					FromBase: true,
@@ -634,23 +611,6 @@ func TestCheckBuildCommitRefuses(t *testing.T) {
 				return asCandidate(b0, b0), CommitCheck{FromBase: true, IsBase: true}
 			},
 		},
-		{
-			name: "A3 a tip recorded at the Drop, after the agent deleted highbay/build-1 (Q6)",
-			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				c1, t1 := commitBuild1(t, project, false)
-				build := filepath.Join(project, BuilderRole.Folder)
-				joinBuild(t, project, BuilderRole, b0)
-				runGit(t, build, "merge", "--quiet", "--no-edit", "--no-ff", "highbay/build-1")
-				runGit(t, project, "branch", "--quiet", "-D", "highbay/build-1")
-				in := asCandidate(revision(t, project, "highbay/build-2"), b0)
-				in.recorded = droppedBuild1(c1, t1)
-				return in, CommitCheck{
-					OnBranch: true,
-					FromBase: true,
-					Foreign:  []ForeignWork{work(c1, "highbay/build-1", "svc/refund.go")},
-				}
-			},
-		},
 	})
 }
 
@@ -664,7 +624,7 @@ func TestCheckBuildCommitAccepts(t *testing.T) {
 		{
 			name: "J3 the stated limit: the builder squashes highbay/build-1's files into a commit of its own",
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				c1, t1 := commitBuild1(t, project, false)
+				commitBuild1(t, project, false)
 				build := filepath.Join(project, BuilderRole.Folder)
 				joinBuild(t, project, BuilderRole, b0)
 				commitAll(t, build, "C2", map[string]string{"svc/a.go": "package svc // exports edit\n"})
@@ -673,23 +633,21 @@ func TestCheckBuildCommitAccepts(t *testing.T) {
 				x := revision(t, project, "highbay/build-2")
 				runGit(t, project, "cat-file", "-e", x+":svc/refund.go")
 				in := asCandidate(x, b0)
-				in.recorded = droppedBuild1(c1, t1)
 				return in, accepted
 			},
 		},
 		{
-			name: "J10 the user rewrote the history the dropped build started from",
+			name: "J10 the user rewrote the history the earlier build started from",
 			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
 				old := commitAll(t, project, "Bold", map[string]string{"svc/b1.go": "package svc // b1\n"})
 				runGit(t, filepath.Join(project, BuilderRole.Folder), "reset", "--quiet", "--hard", old)
-				c1, t1 := commitBuild1(t, project, false)
+				commitBuild1(t, project, false)
 				runGit(t, project, "commit", "--quiet", "--amend", "-m", "Bnew")
 				base := revision(t, project, "HEAD")
 				joinBuild(t, project, BuilderRole, base)
 				x := commitAll(t, filepath.Join(project, BuilderRole.Folder), "C2",
 					map[string]string{"svc/x.go": "package svc // exports\n"})
 				in := asCandidate(x, base)
-				in.recorded = droppedBuild1(c1, t1)
 				return in, accepted
 			},
 		},
@@ -741,43 +699,6 @@ func TestCheckBuildCommitAccepts(t *testing.T) {
 				return asCandidate(x, b0), accepted
 			},
 		},
-		{
-			name: "a recorded tip the repository no longer holds: no commit can hold it",
-			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				gone := runGit(t, project, "commit-tree", "--no-gpg-sign", b0+"^{tree}", "-p", b0,
-					"-m", "dropped, then pruned")
-				runGit(t, project, "prune", "--expire=now")
-				_, err := git(t.Context(), project, nil, "cat-file", "-e", gone)
-				assert.Error(t, err, "git pruned the recorded commit")
-				joinBuild(t, project, BuilderRole, b0)
-				x := commitAll(t, filepath.Join(project, BuilderRole.Folder), "C2",
-					map[string]string{"svc/export.go": "package svc // export\n"})
-				in := asCandidate(x, b0)
-				in.recorded = []BranchTip{{Branch: "highbay/build-1", Commit: gone}}
-				return in, accepted
-			},
-		},
-		{
-			name: "A23 a recorded tip a partial clone lacks: skipped without asking its promisor remote",
-			arrange: func(t *testing.T, project, b0 string) (checkInput, CommitCheck) {
-				joinBuild(t, project, BuilderRole, b0)
-				x := commitAll(t, filepath.Join(project, BuilderRole.Folder), "C2",
-					map[string]string{"svc/export.go": "package svc // export\n"})
-				// A lazy fetch would run the remote's ext:: command, the probe.
-				probe, marker := probeProgram(t)
-				for _, kv := range [][2]string{
-					{"core.repositoryformatversion", "1"}, {"extensions.partialClone", "origin"},
-					{"remote.origin.url", "ext::" + probe}, {"remote.origin.promisor", "true"},
-					{"protocol.ext.allow", "always"},
-				} {
-					runGit(t, project, "config", kv[0], kv[1])
-				}
-				in := asCandidate(x, b0)
-				in.recorded = []BranchTip{{Branch: "highbay/build-1", Commit: strings.Repeat("e", len(x))}}
-				in.markers = []string{marker}
-				return in, accepted
-			},
-		},
 	})
 }
 
@@ -822,22 +743,6 @@ func TestCheckBuildCommitFailsWhenGitFails(t *testing.T) {
 				runGit(t, project, "branch", "--quiet", "-D", "highbay/tests-1")
 				require.NoError(t, os.Remove(objectFile(t, project, b0)))
 				return asCandidate(revision(t, project, "highbay/build-2"), base)
-			},
-		},
-		{
-			name: "a recorded tip whose object is corrupt: git rev-parse exits 128",
-			arrange: func(t *testing.T, project, b0 string) checkInput {
-				c1, t1 := commitBuild1(t, project, false)
-				joinBuild(t, project, BuilderRole, b0)
-				x := commitAll(t, filepath.Join(project, BuilderRole.Folder), "C2",
-					map[string]string{"svc/export.go": "package svc // export\n"})
-				runGit(t, project, "branch", "--quiet", "-D", "highbay/build-1")
-				object := objectFile(t, project, c1)
-				require.NoError(t, os.Remove(object))
-				require.NoError(t, os.WriteFile(object, []byte("not a zlib stream"), 0o444))
-				in := asCandidate(x, b0)
-				in.recorded = droppedBuild1(c1, t1)
-				return in
 			},
 		},
 		{
@@ -893,7 +798,7 @@ func checkBuild(t *testing.T, project string, in checkInput) (CommitCheck, error
 		folder = project
 	}
 	own := [2]string{BuilderRole.Branch(openBuild), TestsRole.Branch(openBuild)}
-	return CheckBuildCommit(t.Context(), folder, in.commit, in.role.Branch(openBuild), in.base, "", own, in.recorded)
+	return CheckBuildCommit(t.Context(), folder, in.commit, in.role.Branch(openBuild), in.base, "", own)
 }
 
 // objectFile returns the file that holds object id loose in the repository of
@@ -999,12 +904,6 @@ func asCandidate(commit, base string) checkInput {
 // asTestsTip is the call for the tip of build 2's tests branch, highbay/tests-2.
 func asTestsTip(commit, base string) checkInput {
 	return checkInput{commit: commit, role: TestsRole, base: base}
-}
-
-// droppedBuild1 is what Drop recorded for build 1: the tips of its two
-// branches, C1 and T1.
-func droppedBuild1(c1, t1 string) []BranchTip {
-	return []BranchTip{{Branch: "highbay/build-1", Commit: c1}, {Branch: "highbay/tests-1", Commit: t1}}
 }
 
 // work is the ForeignWork of mergeBase through branch that names all of its

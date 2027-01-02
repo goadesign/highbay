@@ -31,7 +31,7 @@ type savedArchitecture struct {
 
 // validateRevisionMetadata accepts an intent saved before design evaluation
 // or a complete saved design, which names its saved evaluation. It checks
-// metadata independently of today's guide draft, so a later Drop cannot
+// metadata independently of today's guide draft, so a later draft edit cannot
 // invalidate an earlier revision.
 func validateRevisionMetadata(
 	architecture *savedArchitecture, architectureDigest, designCommit string,

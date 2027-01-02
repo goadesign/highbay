@@ -191,12 +191,12 @@ func TestReleaseTargetRefusesNonRegularFiles(t *testing.T) {
 // ReadTeam returns this test host's empty team.
 func (f *workflowTeamFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot, error) {
 	return &genhighbay.TeamSnapshot{
-		Team:                "test-workflow",
-		Channel:             "#test-workflow",
-		Roles:               []*genhighbay.TeamRoleState{},
-		RecentMessages:      []*genhighbay.TeamMessage{},
-		SavedChoices:        map[string]*genhighbay.SavedAgentChoice{},
-		DismissedNotices:    []string{},
+		Team:           "test-workflow",
+		Channel:        "#test-workflow",
+		Roles:          []*genhighbay.TeamRoleState{},
+		RecentMessages: []*genhighbay.TeamMessage{},
+		SavedChoices:   map[string]*genhighbay.SavedAgentChoice{},
+
 		ChorusStatus:        "unavailable",
 		MaxParallelBuilders: 4,
 	}, nil
@@ -275,13 +275,6 @@ func (f *workflowTeamFixture) AttachTerminal(
 	return errors.New("the test host has no terminals")
 }
 
-// StartAgents reports the actual unavailable host rather than fabricating work.
-func (f *workflowTeamFixture) StartAgents(
-	context.Context, map[string]*genhighbay.RoleAgentChoice,
-) (*genhighbay.ProjectTeam, error) {
-	return nil, errors.New("the test host does not launch agents")
-}
-
 // StartBuildWorkers refuses because this fixture has no agents to start.
 func (f *workflowTeamFixture) StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error {
 	return errors.New("the test host does not launch agents")
@@ -337,9 +330,6 @@ func (f *workflowTeamFixture) ListInstalledAgents(
 func (f *workflowTeamFixture) ListInstalledAgentClients(context.Context) ([]string, error) {
 	return []string{}, nil
 }
-
-// DismissNotice completes the test-only team operation without a preference store.
-func (f *workflowTeamFixture) DismissNotice(context.Context, string) error { return nil }
 
 // AskPersonQuestion completes the test-only question save without side effects.
 func (f *workflowTeamFixture) AskPersonQuestion(

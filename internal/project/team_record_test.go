@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -26,9 +25,8 @@ import (
 func TestTeamSettingsFollowTheSavedRecord(t *testing.T) {
 	t.Parallel()
 	const (
-		notice = "single_agent_family"
-		limit  = 2
-		team   = "renamed-team"
+		limit = 2
+		team  = "renamed-team"
 	)
 	writers := []struct {
 		name string
@@ -37,16 +35,6 @@ func TestTeamSettingsFollowTheSavedRecord(t *testing.T) {
 		// shown reports whether a team snapshot or a record holds the change.
 		shown func(*genhighbay.TeamSnapshot, Record) (live, saved bool)
 	}{
-		{
-			name: "dismissed notice",
-			write: func(ctx context.Context, server *Server) error {
-				return server.DismissNotice(ctx, notice)
-			},
-			shown: func(team *genhighbay.TeamSnapshot, record Record) (bool, bool) {
-				return slices.Contains(team.DismissedNotices, notice),
-					slices.Contains(record.DismissedNotices, notice)
-			},
-		},
 		{
 			name: "saved choice",
 			write: func(ctx context.Context, server *Server) error {

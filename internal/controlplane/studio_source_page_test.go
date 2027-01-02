@@ -51,8 +51,8 @@ var _ = Service("orders", func() {
 		"go.mod": "module example.com/studio\n",
 		file:     second,
 	})
-	record.dependencyReview, err = cp.readDependencyChangesAt(
-		t.Context(), cp.currentWorkspaceDir(), record.designCommit, record.madeFrom,
+	record.dependencyReview, err = fixtureDependencyChanges(
+		cp, t.Context(), cp.currentWorkspaceDir(), record.designCommit, record.madeFrom,
 	)
 	require.NoError(t, err)
 	next := *record.card

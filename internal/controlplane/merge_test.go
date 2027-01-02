@@ -275,7 +275,7 @@ func TestMergeChangeRefusesUnsafeOrStaleInputs(t *testing.T) {
 
 func TestMergeChangeChecksLiveApprovalAndPublication(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"tests changed", "binaries changed", "promotion unavailable", "approval changed during lookup", "drop during lookup"} {
+	for _, name := range []string{"tests changed", "binaries changed", "promotion unavailable", "approval changed during lookup", "build closed during lookup"} {
 		t.Run(name, func(t *testing.T) {
 			f := newMergeFixture(t, "written", "")
 			target := &promotionTargetStub{artifacts: map[string]string{}}
@@ -286,8 +286,8 @@ func TestMergeChangeChecksLiveApprovalAndPublication(t *testing.T) {
 					record := loadMetadataRecord(t, f.cp, f.payload.ChangeID)
 					record.card.Approval.ReportDigest = strings.Repeat("0", 64)
 					saveMetadataRecord(t, f.cp, record)
-				case "drop during lookup":
-					_, err := f.cp.DropBuild(f.ctx, f.dropPayload())
+				case "build closed during lookup":
+					err := closeFixtureBuild(f.cp, f.ctx, f.build.ChangeID, verdictTime(f.build.StartedAt))
 					require.NoError(t, err)
 				}
 				return target, nil
@@ -303,7 +303,7 @@ func TestMergeChangeChecksLiveApprovalAndPublication(t *testing.T) {
 			_, err := testApplyMerge(t, f.cp, f.ctx, &f.payload)
 			requireMergeRefusal(t, err, "not_approved", "current approval")
 			assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
-			if name == "drop during lookup" {
+			if name == "build closed during lookup" {
 				assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
 			} else {
 				assert.Empty(t, f.team.stopped)
@@ -455,59 +455,6 @@ func addMergeFixtureAttributes(t *testing.T, f *mergeFixture, suite bool, attrib
 		f.payload.CandidateCommit = commit
 	}
 	f.saveApprovedRun(t)
-}
-
-func TestDropBuildStopsWorkersOnlyAfterSave(t *testing.T) {
-	t.Parallel()
-	f := newMergeFixture(t, "evaluator", "")
-	f.team.onStop = func(context.Context) error {
-		build, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
-		require.NoError(t, err)
-		started, ok := build.Build.AsStarted()
-		require.True(t, ok)
-		assert.Equal(t, genhighbay.BuildDispositionKindDropped, started.Taking.Kind())
-		return errors.New("worker teardown failed")
-	}
-	_, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
-	require.NoError(t, err)
-	assert.Empty(t, f.team.stopped)
-	provenance, found, err := f.cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	if !found {
-		provenance = madeFromRecord{Write: 1, Start: madeFromStart{Write: 1}}
-	}
-	provenance.Request = &pendingDraftRequest{ChangeID: f.payload.ChangeID, UpdateID: "pending-request", Revision: strings.Repeat("a", 64)}
-	require.NoError(t, f.cp.cards.saveMadeFrom(provenance))
-	beforeDrop := provenance.Start.Write
-	staging := filepath.Join(f.cp.cards.dir, madeFromStagingFile)
-	require.NoError(t, os.Mkdir(staging, 0o700))
-	_, err = f.cp.DropBuild(f.ctx, f.dropPayload())
-	assert.ErrorContains(t, err, "save dropped build")
-	assert.Empty(t, f.team.stopped)
-	provenance, _, err = f.cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	require.NotNil(t, provenance.Request)
-	require.NoError(t, os.Remove(staging))
-	_, err = f.cp.DropBuild(f.ctx, f.dropPayload())
-	require.NoError(t, err, "a teardown failure cannot undo the durable drop")
-	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
-	provenance, _, err = f.cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	assert.Greater(t, provenance.Start.Write, beforeDrop)
-	assert.Nil(t, provenance.Request)
-	_, err = f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
-	require.NoError(t, err)
-	_, err = testApplyMerge(t, f.cp, f.ctx, &f.payload)
-	requireMergeRefusal(t, err, "not_approved", "open build")
-	assert.Equal(t, []BuildIdentity{f.identity()}, f.team.stopped)
-	assert.Equal(t, f.build.Base, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
-}
-
-// dropPayload names the open start the user saw.
-func (f *mergeFixture) dropPayload() *genhighbay.DropBuildPayload {
-	return &genhighbay.DropBuildPayload{
-		ChangeID: f.payload.ChangeID, StartedAt: f.build.StartedAt.Format(time.RFC3339Nano),
-	}
 }
 
 // newMergeFixture creates the project's divergent approved commits and saves

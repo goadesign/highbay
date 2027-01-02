@@ -161,11 +161,7 @@ func (c *ControlPlane) withDraftSnapshot(
 		refusal := genhighbay.MakeUnprocessable(errors.New("The draft folder already exists but this project's draft provenance is missing. Preserve it by moving .highbay-draft aside, or restore this project's draft records, then call refresh_story again."))
 		return errors.Join(refusal, draft.Close())
 	}
-	remake := missing || !exists
-	// Drop publishes only the new start. Its first materialization must read
-	// P/S even when the previous draft has already been deleted.
-	unmaterializedDrop := list.Start.Dropped != nil && list.Write == list.Start.Write && len(list.Entries) == 0
-	fromProject := !exists || missing && unmaterializedDrop
+	remake, fromProject := missing, !exists
 	var draftInfo fs.FileInfo
 	var marker []byte
 	var markerMissing bool
@@ -180,22 +176,12 @@ func (c *ControlPlane) withDraftSnapshot(
 		markerMissing = errors.Is(readErr, fs.ErrNotExist)
 		switch {
 		case errors.Is(readErr, fs.ErrNotExist):
-			if unmaterializedDrop {
-				// Keep the old folder unmarked until it is removed. Stamping it
-				// with this start would hide a stopped remake after the list save.
-				remake, fromProject, readErr = true, true, nil
-			} else {
-				repairMarker, readErr = true, nil
-			}
+			repairMarker, readErr = true, nil
 		case readErr == nil:
 			start, parseErr := draftMarkerStart(string(marker))
 			readErr = parseErr
 			if parseErr == nil && start != list.Start.Write {
-				if start > list.Start.Write {
-					readErr = errors.New("draft marker is newer than its design provenance")
-				} else {
-					remake, fromProject = true, true
-				}
+				readErr = errors.New("draft marker does not match its design provenance")
 			}
 		}
 		if err := errors.Join(readErr, draft.Close()); err != nil {
@@ -216,8 +202,7 @@ func (c *ControlPlane) withDraftSnapshot(
 		var revision draftProjectRevision
 		var committed map[string]string
 		{
-			// Repository commands run outside draftMu. A concurrent refresh or
-			// Drop wins rather than being overwritten by this prepared read.
+			// Repository commands run outside draftMu. A concurrent refresh wins rather than being overwritten by this prepared read.
 			c.draftMu.Unlock()
 			switch {
 			case fromProject:
@@ -284,7 +269,7 @@ func (c *ControlPlane) withDraftSnapshot(
 				defer func() { retErr = errors.Join(retErr, approved.Close()) }()
 			}
 			if err := c.makeDraft(ctx, wsDir, project, &list, restoredDesign, restoredHistory, restoredCommit, fromProject,
-				revision.commit, committed, approved, entryDir, draftInfo, markerMissing); err != nil {
+				revision.commit, committed, approved, entryDir); err != nil {
 				return draftCreationError(err)
 			}
 		}
@@ -319,7 +304,6 @@ func (c *ControlPlane) makeDraft(
 	ctx context.Context, wsDir string, project *os.Root, list *madeFromRecord,
 	design map[string]string, restored *madeFromSnapshot, restoredCommit string, fromProject bool,
 	commit string, committed map[string]string, approved *gitread.ModuleSource, entryDir string,
-	draftInfo fs.FileInfo, markerMissing bool,
 ) (retErr error) {
 	var err error
 	if restored != nil {
@@ -435,9 +419,6 @@ func (c *ControlPlane) makeDraft(
 		return err
 	}
 	list.Write++
-	if list.Write < list.Start.Write {
-		list.Write = list.Start.Write
-	}
 	if list.Entries == nil {
 		list.Entries = map[string][]madeFromVersion{}
 	}
@@ -478,14 +459,6 @@ func (c *ControlPlane) makeDraft(
 		}
 	}
 	list.Pending = nil
-	if markerMissing && draftInfo != nil {
-		// Only the unmaterialized Drop case retains a missing marker here.
-		// Remove its exact old folder before publishing the list: a stop then
-		// leaves a missing draft, never dropped text stamped as a new draft.
-		if err := removeUnmarkedDroppedDraft(project, draftInfo); err != nil {
-			return err
-		}
-	}
 	if err := c.cards.saveMadeFrom(*list); err != nil {
 		return err
 	}
@@ -659,24 +632,6 @@ func draftMarkerStart(marker string) (uint64, error) {
 		return 0, errors.New("draft .gitignore has no Highbay draft marker; the folder was left unchanged")
 	}
 	return start, nil
-}
-
-// removeUnmarkedDroppedDraft removes only the real, still-unmarked old folder
-// inspected for an unmaterialized Drop. Drop already discarded its draft edits.
-func removeUnmarkedDroppedDraft(project *os.Root, before fs.FileInfo) error {
-	root, err := openDraftFolder(project, draftFolderName)
-	if err != nil {
-		return err
-	}
-	info, statErr := root.Stat(".")
-	_, markerErr := designeval.ReadRegularFile(root, ".gitignore", maxLayoutFileBytes)
-	if err := errors.Join(statErr, root.Close()); err != nil {
-		return err
-	}
-	if !os.SameFile(before, info) || !errors.Is(markerErr, fs.ErrNotExist) {
-		return genhighbay.MakeUnprocessable(errors.New("draft changed before its remake; call refresh_story again"))
-	}
-	return project.RemoveAll(draftFolderName)
 }
 
 // removeOwnedDraft removes only a real folder with Highbay's first-written

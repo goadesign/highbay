@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestTeamChoicesUseTheGeneratedContract proves choices reach their owner and
-// invalid keys or required fields fail before a team effect.
+// TestTeamChoicesUseTheGeneratedContract checks the model and permissions
+// choices accepted by the generated decoders.
 func TestTeamChoicesUseTheGeneratedContract(t *testing.T) {
 	t.Parallel()
 	f := &teamServiceFixture{}
@@ -25,25 +25,7 @@ func TestTeamChoicesUseTheGeneratedContract(t *testing.T) {
 		request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 		return request
 	}
-	valid := `{"choices":{"builder":{"client":"codex","program":"/fixture/codex","yolo":false,"model":"fixture-model","thinking":"high"}}}`
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, pageRequest(http.MethodPost, "/team/agents", valid))
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	require.Contains(t, f.choices, "builder")
-	assert.Equal(t, "fixture-model", *f.choices["builder"].Model)
-	assert.Equal(t, "high", *f.choices["builder"].Thinking)
-	assert.False(t, f.choices["builder"].Yolo)
-	for _, body := range []string{
-		`{"choices":{"other":{"client":"codex","program":"/fixture/codex","yolo":false}}}`,
-		`{"choices":{"builder":{"client":"codex","program":"/fixture/codex"}}}`,
-	} {
-		before := len(f.calls)
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, pageRequest(http.MethodPost, "/team/agents", body))
-		assert.Equal(t, http.StatusBadRequest, response.Code, response.Body.String())
-		assert.Len(t, f.calls, before)
-	}
-	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, pageRequest(http.MethodPost, "/build/target", `{"agreements":[{"change_id":"change","request_revision":"revision"}],"base":{"kind":"no_open_build","choices":{"guide":{"client":"codex","program":"/fixture/codex","yolo":false}}}}`))
 	assert.Equal(t, http.StatusBadRequest, response.Code, response.Body.String())
 	assert.Contains(t, response.Body.String(), "guide")

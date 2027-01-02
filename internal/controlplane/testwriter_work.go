@@ -65,10 +65,6 @@ func (s testerCycleSnapshot) inFlightUnread() bool {
 }
 
 // concluded reports whether the cycle finished and this session read that.
-func (s testerCycleSnapshot) concluded() bool {
-	return s.state == testsAccepted && s.read
-}
-
 // work derives the outcome of a current cycle from its saved facts. Only
 // outcomes that carry assignment material wait for the working copy.
 func (s testerCycleSnapshot) work(waitReason string) testWriterWorkSnapshot {
@@ -120,7 +116,7 @@ func (s testWriterWorkSnapshot) carriesAssignment() bool {
 // the Tester, even if its assignment was read before work stopped.
 func (s testWriterWorkSnapshot) needsOutcomeRead() bool {
 	return !s.cycle.outcomeRead &&
-		(s.kind == genhighbay.TestWriterWorkKindCouldNotRun || s.kind == genhighbay.TestWriterWorkKindDropped)
+		s.kind == genhighbay.TestWriterWorkKindCouldNotRun
 }
 
 // needsDelivery reports that this result has a cycle still owed to the Tester.
@@ -129,7 +125,7 @@ func (s testWriterWorkSnapshot) needsDelivery() bool {
 	switch s.kind {
 	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings,
 		genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted,
-		genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped,
+		genhighbay.TestWriterWorkKindCouldNotRun,
 		genhighbay.TestWriterWorkKindReplaced:
 		return !s.cycle.read || s.needsOutcomeRead()
 	default:
@@ -152,7 +148,7 @@ func (s testWriterWorkSnapshot) fingerprint() string {
 // not landed (a checked report, a verdict it cannot act on, or a drop).
 // An outcome not yet served is news and serves at once; the repeats after
 // it wait server-side instead of spinning. Reported and accepted use the
-// cycle's read marker. Dropped and could_not_run use outcomeRead because
+// cycle's read marker. Could not run uses outcomeRead because
 // the Tester may have read its assignment before receiving either verdict.
 // An assignment remains available until the Tester submits its report,
 // including when a stopped check's cleanup releases the copy.
@@ -162,7 +158,7 @@ func (s testWriterWorkSnapshot) waiting() bool {
 		return true
 	case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted:
 		return s.cycle.read
-	case genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped:
+	case genhighbay.TestWriterWorkKindCouldNotRun:
 		return s.cycle.outcomeRead
 	}
 	return false
@@ -181,7 +177,7 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindReported,
 		genhighbay.TestWriterWorkKindWaiting:
 		return AssignmentGeneration{}, nil
-	case genhighbay.TestWriterWorkKindDropped, genhighbay.TestWriterWorkKindCouldNotRun:
+	case genhighbay.TestWriterWorkKindCouldNotRun:
 		if s.cycle.outcomeRead {
 			return AssignmentGeneration{}, nil
 		}
@@ -280,10 +276,9 @@ func (c *ControlPlane) deriveTestWriterWork(
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
 	state, err := c.cards.loadProjectBuilds()
-	var provenance madeFromRecord
-	var hasProvenance, owned bool
+	var owned bool
 	if err == nil {
-		provenance, hasProvenance, owned, err = c.testWriterWorkInputs(state, principal)
+		owned, err = c.ownsOpenTesterWork(state, principal)
 	}
 	c.mu.RUnlock()
 	if err != nil {
@@ -292,32 +287,29 @@ func (c *ControlPlane) deriveTestWriterWork(
 	if !owned {
 		return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}, nil
 	}
-	return c.testWriterWorkAt(ctx, workspace, state, provenance, hasProvenance)
+	return c.testWriterWorkAt(ctx, workspace, state)
 }
 
-// testWriterWorkInputs reads the drop record and checks that the caller may
-// see the current build. The caller holds the card lock.
-func (c *ControlPlane) testWriterWorkInputs(
-	state projectBuilds, principal Principal,
-) (provenance madeFromRecord, hasProvenance, owned bool, err error) {
-	provenance, hasProvenance, err = c.cards.loadMadeFrom()
-	if err != nil || state.Current == nil {
-		return provenance, hasProvenance, err == nil, err
+// ownsOpenTesterWork checks ownership before the caller reads the current
+// build's assignments. The caller holds the card lock.
+func (c *ControlPlane) ownsOpenTesterWork(state projectBuilds, principal Principal) (bool, error) {
+	if state.Current == nil {
+		return true, nil
 	}
 	record, found, err := c.cards.loadWorkflow(state.Current.ChangeID)
-	return provenance, hasProvenance, found && record.owner == principal.ID, err
+	return found && record.owner == principal.ID, err
 }
 
 // testWriterWorkAt first offers service startup when the open target needs a
 // proposal. The normal test assignment becomes available once the Tester
 // submits it, independently of the owner's review.
 func (c *ControlPlane) testWriterWorkAt(
-	ctx context.Context, workspace string, state projectBuilds, provenance madeFromRecord, hasProvenance bool,
+	ctx context.Context, workspace string, state projectBuilds,
 ) (testWriterWorkSnapshot, error) {
-	testWork := c.testWriterWork(ctx, state, provenance, hasProvenance)
+	testWork := c.testWriterWork(ctx, state)
 	build := state.Current
 	if build == nil || build.newestAcceptedTarget() == nil ||
-		build.workerWaitReason() != "" || hasProvenance && buildDropped(provenance, *build) {
+		build.workerWaitReason() != "" {
 		return testWork, nil
 	}
 	ready, err := c.verificationReadinessAt(ctx, workspace, *build, build.AssembledCommit, state.Startup)
@@ -346,7 +338,7 @@ func (s testWriterWorkSnapshot) withStartup(ready verificationReadiness) testWri
 // testWriterWork derives the outcome from project build records already read
 // for the owner. The read and the notice scan both use it without serving work.
 func (c *ControlPlane) testWriterWork(
-	ctx context.Context, state projectBuilds, provenance madeFromRecord, hasProvenance bool,
+	ctx context.Context, state projectBuilds,
 ) testWriterWorkSnapshot {
 	noWork := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}
 	finished, hasFinished := lastTesterFinishedCycle(state.Finished)
@@ -356,21 +348,6 @@ func (c *ControlPlane) testWriterWork(
 			// the wait check below reads it once when work depends on it.
 			tester := c.readTesterStep(ctx, *current, state.TesterCheck)
 			cycle := cycleFromBuild(*current, tester)
-			dropped := hasProvenance && buildDropped(provenance, *current)
-			if dropped {
-				if cycle.concluded() {
-					return noWork
-				}
-				if cycle.state != testsAccepted {
-					// The drop is this cycle's current truth until it
-					// concludes or a newer build supersedes it; the
-					// supervisor owes it one generation either way.
-					return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindDropped, cycle: cycle}
-				}
-				// An accepted but unread cycle keeps its verdict below:
-				// the drop is the build's outcome, acceptance is the
-				// test writer's, and only the verdict tells it anything.
-			}
 			if cycle.state == testsAssigned && hasFinished && finished.inFlightUnread() {
 				return testWriterWorkSnapshot{
 					kind: genhighbay.TestWriterWorkKindReplaced, cycle: finished,
@@ -393,20 +370,13 @@ func (c *ControlPlane) testWriterWork(
 		if hasFinished && finished.state == testsAccepted && !finished.read {
 			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAccepted, cycle: finished}
 		}
-		// A started current build supersedes a finished cycle's dropped
-		// outcome, even when this build has no test writer: dropped
-		// describes a build that is not the open one.
 		return noWork
 	}
 	if hasFinished {
 		if finished.state == testsAccepted && !finished.read {
 			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAccepted, cycle: finished}
 		}
-		if hasProvenance &&
-			buildDropped(provenance, buildFile{ChangeID: finished.changeID, StartedAt: finished.startedAt}) &&
-			!finished.concluded() {
-			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindDropped, cycle: finished}
-		}
+
 	}
 	return noWork
 }
@@ -591,7 +561,7 @@ func (c *ControlPlane) finishTestWriterRead(
 }
 
 // markTestWriterCycleRead reloads the selected outcome as part of delivering
-// it. A dropped or failed outcome is recorded independently of its material.
+// it. A failed outcome is recorded independently of its material.
 // When the saved outcome changed, the caller derives the new one.
 func (c *ControlPlane) markTestWriterCycleRead(
 	ctx context.Context, served testWriterWorkSnapshot, principal Principal,
@@ -602,11 +572,11 @@ func (c *ControlPlane) markTestWriterCycleRead(
 	if err != nil {
 		return false, err
 	}
-	provenance, hasProvenance, owned, err := c.testWriterWorkInputs(state, principal)
+	owned, err := c.ownsOpenTesterWork(state, principal)
 	if err != nil || !owned {
 		return false, err
 	}
-	latest := c.testWriterWork(ctx, state, provenance, hasProvenance)
+	latest := c.testWriterWork(ctx, state)
 	if served.fingerprint() != latest.fingerprint() {
 		return false, nil
 	}
@@ -654,10 +624,6 @@ func (snap testWriterWorkSnapshot) outcome(
 		work = genhighbay.NewTestWriterWorkCouldNotRun(&genhighbay.TestWriterCouldNotRun{
 			ChangeID: cycle.changeID, RequestRevision: cycle.revision, Report: cycle.report,
 			Reason: cycle.reason, Step: cycle.step, CheckedAt: verdictTime(cycle.checkedAt),
-		})
-	case genhighbay.TestWriterWorkKindDropped:
-		work = genhighbay.NewTestWriterWorkDropped(&genhighbay.TestWriterDropped{
-			ChangeID: cycle.changeID, RequestRevision: cycle.revision, Report: cycle.report,
 		})
 	case genhighbay.TestWriterWorkKindReplaced:
 		work = genhighbay.NewTestWriterWorkReplaced(&genhighbay.TestWriterReplaced{

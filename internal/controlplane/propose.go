@@ -306,7 +306,6 @@ func (c *ControlPlane) ProposeChange(
 		return nil, err
 	}
 	if source == nil {
-		c.suppressDraftDropNote(snapshot.madeFrom)
 	}
 	unlockLocks()
 	span.SetAttributes(attribute.String("highbay.public_summary", fmt.Sprintf("Proposed Change Card (%s).", status)))

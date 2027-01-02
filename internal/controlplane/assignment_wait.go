@@ -18,7 +18,7 @@ const (
 	// coding clients, which end a call that runs for about a minute.
 	defaultAssignmentWait = 30 * time.Second
 	// defaultAssignmentPoll is how often a waiting call derives the outcome
-	// again. A worker learns of an accepted report or a dropped build
+	// again. A worker learns of an accepted report or a withdrawn assignment
 	// within it.
 	defaultAssignmentPoll = time.Second
 )

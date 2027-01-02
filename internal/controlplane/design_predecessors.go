@@ -65,7 +65,7 @@ func (c *ControlPlane) draftRevisionOrder(
 			}
 		}
 	}
-	if state.Current != nil && !buildDropped(provenance, *state.Current) {
+	if state.Current != nil {
 		if target := state.Current.newestAcceptedTarget(); target != nil {
 			for _, agreement := range target.Agreements {
 				record, found := byID[agreement.ChangeID]

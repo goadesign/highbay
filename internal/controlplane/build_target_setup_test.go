@@ -123,17 +123,17 @@ func TestBuildTargetStartWorkersAcceptsWorkAndResumesCleanly(t *testing.T) {
 	releaseOnce := sync.OnceFunc(func() { close(releaseStart) })
 	defer releaseOnce()
 	origStart := team.start
-	team.start = func(ctx context.Context) (*genhighbay.ProjectTeam, error) {
+	team.start = func(ctx context.Context) error {
 		close(startEntered)
 		select {
 		case <-releaseStart:
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return ctx.Err()
 		}
 		if origStart != nil {
 			return origStart(ctx)
 		}
-		return &genhighbay.ProjectTeam{Team: "team", Roles: []*genhighbay.ProjectTeamRole{}, Step: "ok"}, nil
+		return nil
 	}
 
 	_, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{

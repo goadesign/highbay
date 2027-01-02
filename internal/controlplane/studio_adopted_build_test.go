@@ -1025,9 +1025,7 @@ func main() { var _ contracts.Service = gamma.Service{} }
 	writeWorkspaceFiles(t, repo, map[string]string{model: files[model]})
 	productionBuildGit(t, repo, "add", "--", model)
 	productionBuildGit(t, repo, "commit", "-m", "Record the agreed service placement only")
-	_, err = cp.DropBuild(asCaller(studioOwner, CallerUser), &genhighbay.DropBuildPayload{
-		ChangeID: card.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
-	})
+	err = closeFixtureBuild(cp, asCaller(studioOwner, CallerUser), card.ChangeID, saved.StartedAt.UTC().Format(time.RFC3339Nano))
 	require.NoError(t, err)
 	readDraftForTest(t, cp)
 	afterDrop := mustRefreshStory(t, cp, guide)

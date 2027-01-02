@@ -314,14 +314,6 @@ type SendTeamMessageRequestBody struct {
 	Context *TeamMessageSubjectRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 }
 
-// StartTeamAgentsRequestBody is the type of the "highbay" service
-// "start_team_agents" endpoint HTTP request body.
-type StartTeamAgentsRequestBody struct {
-	// Choices for missing roles; guide is accepted only when not running. Omitted
-	// and empty choices both use saved choices and installed defaults.
-	Choices map[string]*RoleAgentChoiceRequestBody `form:"choices,omitempty" json:"choices,omitempty" xml:"choices,omitempty"`
-}
-
 // StartTeamRoleRequestBody is the type of the "highbay" service
 // "start_team_role" endpoint HTTP request body.
 type StartTeamRoleRequestBody struct {
@@ -367,13 +359,6 @@ type RestartTeamRoleRequestBody struct {
 // AttachRoleTerminalStreamingBody is the type of the "highbay" service
 // "attach_role_terminal" endpoint HTTP request body.
 type AttachRoleTerminalStreamingBody TerminalClientFrameStreamingBody
-
-// DismissTeamNoticeRequestBody is the type of the "highbay" service
-// "dismiss_team_notice" endpoint HTTP request body.
-type DismissTeamNoticeRequestBody struct {
-	// Notice to dismiss.
-	Notice *string `form:"notice,omitempty" json:"notice,omitempty" xml:"notice,omitempty"`
-}
 
 // ReportProgressRequestBody is the type of the "highbay" service
 // "report_progress" endpoint HTTP request body.
@@ -681,14 +666,6 @@ type RecoverRepositoryDiffRequestBody struct {
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
 	// Exact repository check displayed in the selected review.
 	CheckOpID *string `form:"check_op_id,omitempty" json:"check_op_id,omitempty" xml:"check_op_id,omitempty"`
-}
-
-// DropBuildRequestBody is the type of the "highbay" service "drop_build"
-// endpoint HTTP request body.
-type DropBuildRequestBody struct {
-	// started_at of the open build the page showed, exactly as get_build reported
-	// it.
-	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
 }
 
 // ReportTestsFinishedRequestBody is the type of the "highbay" service
@@ -1692,9 +1669,7 @@ type RefreshStoryResponseBody struct {
 	Decisions []*DraftDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -1738,9 +1713,7 @@ type RefreshDesignUpdateResponseBody struct {
 	Decisions []*DraftDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -1784,9 +1757,7 @@ type RefreshDrawingReviewResponseBody struct {
 	Decisions []*DraftDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -1830,9 +1801,7 @@ type GetStoryRefreshResponseBody struct {
 	Decisions []*DraftDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -1872,8 +1841,6 @@ type GetTeamResponseBody struct {
 	SavedChoices map[string]*SavedAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders int `form:"max_parallel_builders" json:"max_parallel_builders" xml:"max_parallel_builders"`
-	// Dismissed project notices.
-	DismissedNotices []string `form:"dismissed_notices" json:"dismissed_notices" xml:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus string `form:"chorus_status" json:"chorus_status" xml:"chorus_status"`
 }
@@ -1933,17 +1900,6 @@ type SendTeamMessageResponseBody struct {
 	// what the person can mark seen after displaying this message. Absence cannot
 	// advance that position.
 	IncomingGeneration *string `form:"incoming_generation,omitempty" json:"incoming_generation,omitempty" xml:"incoming_generation,omitempty"`
-}
-
-// StartTeamAgentsResponseBody is the type of the "highbay" service
-// "start_team_agents" endpoint HTTP response body.
-type StartTeamAgentsResponseBody struct {
-	// Stable Chorus team name.
-	Team string `form:"team" json:"team" xml:"team"`
-	// Observed state of each registered project role.
-	Roles []*ProjectTeamRoleResponseBody `form:"roles" json:"roles" xml:"roles"`
-	// What the user does next for the prepared team.
-	Step string `form:"step" json:"step" xml:"step"`
 }
 
 // RestartTeamRoleResponseBody is the type of the "highbay" service
@@ -3343,44 +3299,11 @@ type CheckTestRepairResponseBody struct {
 	OriginalTestProof *RepairCheckStatusResponseBody `form:"original_test_proof,omitempty" json:"original_test_proof,omitempty" xml:"original_test_proof,omitempty"`
 }
 
-// DropBuildResponseBody is the type of the "highbay" service "drop_build"
-// endpoint HTTP response body.
-type DropBuildResponseBody struct {
-	// Change Card identifier.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: add_to_build would refuse it
-	// with drafted_before_drop. It becomes true after that drop and false once the
-	// user adopts a revision drafted after the drop, even if its request_revision
-	// is unchanged. A waiting proposal does not change this fact; ask the guide to
-	// refresh_story and revise_change from that refresh, then adopt the revision
-	// before building. False says only that this refusal does not apply, not that
-	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. add_to_build rechecks concurrent
-	// changes.
-	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
-	// started carries the usable open build, including a merge already observed in
-	// Git. merged names the recorded landing for the current agreed revision.
-	// not_started means neither applies.
-	Build ChangeBuildStateResponseBody `form:"build" json:"build" xml:"build"`
-}
-
 // GetBuildResponseBody is the type of the "highbay" service "get_build"
 // endpoint HTTP response body.
 type GetBuildResponseBody struct {
 	// Change Card identifier.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: add_to_build would refuse it
-	// with drafted_before_drop. It becomes true after that drop and false once the
-	// user adopts a revision drafted after the drop, even if its request_revision
-	// is unchanged. A waiting proposal does not change this fact; ask the guide to
-	// refresh_story and revise_change from that refresh, then adopt the revision
-	// before building. False says only that this refusal does not apply, not that
-	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. add_to_build rechecks concurrent
-	// changes.
-	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
 	// started carries the usable open build, including a merge already observed in
 	// Git. merged names the recorded landing for the current agreed revision.
 	// not_started means neither applies.
@@ -3427,8 +3350,8 @@ type GetTestWriterAssignmentResponseBody struct {
 	// Where the test writer's work stands: startup with the commands to prepare,
 	// assigned with its test-writing assignment in full, reported while Highbay's
 	// check runs, findings with its assignment in full, accepted, could_not_run,
-	// dropped, replaced by a newer build, waiting while the build cannot serve
-	// material, or no_work while waiting for a build.
+	// replaced by a newer build, waiting while the build cannot serve material, or
+	// no_work while waiting for a build.
 	Work TestWriterWorkResponseBody `form:"work" json:"work" xml:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -3446,8 +3369,8 @@ type ReportTestsFinishedResponseBody struct {
 	// Where the test writer's work stands: startup with the commands to prepare,
 	// assigned with its test-writing assignment in full, reported while Highbay's
 	// check runs, findings with its assignment in full, accepted, could_not_run,
-	// dropped, replaced by a newer build, waiting while the build cannot serve
-	// material, or no_work while waiting for a build.
+	// replaced by a newer build, waiting while the build cannot serve material, or
+	// no_work while waiting for a build.
 	Work TestWriterWorkResponseBody `form:"work" json:"work" xml:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -4572,25 +4495,6 @@ type ProposeChangeNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// ProposeChangeDraftedBeforeDropResponseBody is the type of the "highbay"
-// service "propose_change" endpoint HTTP response body for the
-// "drafted_before_drop" error.
-type ProposeChangeDraftedBeforeDropResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // ProposeChangeConflictResponseBody is the type of the "highbay" service
 // "propose_change" endpoint HTTP response body for the "conflict" error.
 type ProposeChangeConflictResponseBody struct {
@@ -4645,10 +4549,9 @@ type ProposeChangeForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// ReviseChangeDraftedBeforeDropResponseBody is the type of the "highbay"
-// service "revise_change" endpoint HTTP response body for the
-// "drafted_before_drop" error.
-type ReviseChangeDraftedBeforeDropResponseBody struct {
+// ReviseChangeNotFoundResponseBody is the type of the "highbay" service
+// "revise_change" endpoint HTTP response body for the "not_found" error.
+type ReviseChangeNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -4667,24 +4570,6 @@ type ReviseChangeDraftedBeforeDropResponseBody struct {
 // ReviseChangeConflictResponseBody is the type of the "highbay" service
 // "revise_change" endpoint HTTP response body for the "conflict" error.
 type ReviseChangeConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// ReviseChangeNotFoundResponseBody is the type of the "highbay" service
-// "revise_change" endpoint HTTP response body for the "not_found" error.
-type ReviseChangeNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -7551,62 +7436,6 @@ type DismissPersonQuestionForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// StartTeamAgentsTeamUnavailableResponseBody is the type of the "highbay"
-// service "start_team_agents" endpoint HTTP response body for the
-// "team_unavailable" error.
-type StartTeamAgentsTeamUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// StartTeamAgentsUnprocessableResponseBody is the type of the "highbay"
-// service "start_team_agents" endpoint HTTP response body for the
-// "unprocessable" error.
-type StartTeamAgentsUnprocessableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// StartTeamAgentsForbiddenResponseBody is the type of the "highbay" service
-// "start_team_agents" endpoint HTTP response body for the "forbidden" error.
-type StartTeamAgentsForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // StartTeamRoleConflictResponseBody is the type of the "highbay" service
 // "start_team_role" endpoint HTTP response body for the "conflict" error.
 type StartTeamRoleConflictResponseBody struct {
@@ -8077,43 +7906,6 @@ type ListTeamAgentOptionsTeamUnavailableResponseBody struct {
 // service "list_team_agent_options" endpoint HTTP response body for the
 // "forbidden" error.
 type ListTeamAgentOptionsForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// DismissTeamNoticeTeamUnavailableResponseBody is the type of the "highbay"
-// service "dismiss_team_notice" endpoint HTTP response body for the
-// "team_unavailable" error.
-type DismissTeamNoticeTeamUnavailableResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// DismissTeamNoticeForbiddenResponseBody is the type of the "highbay" service
-// "dismiss_team_notice" endpoint HTTP response body for the "forbidden" error.
-type DismissTeamNoticeForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -13250,74 +13042,6 @@ type CheckTestRepairForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DropBuildNotFoundResponseBody is the type of the "highbay" service
-// "drop_build" endpoint HTTP response body for the "not_found" error.
-type DropBuildNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// DropBuildConflictResponseBody is the type of the "highbay" service
-// "drop_build" endpoint HTTP response body for the "conflict" error.
-type DropBuildConflictResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// DropBuildBuildChangedResponseBody is the type of the "highbay" service
-// "drop_build" endpoint HTTP response body for the "build_changed" error.
-type DropBuildBuildChangedResponseBody struct {
-	// Error name.
-	Name string `form:"name" json:"name" xml:"name"`
-	// What was refused, why, and the user's step, worded for the page.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Change the open build is for; drop_build takes it.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// The open build as get_build reports it, with the commits to merge once a
-	// verification of it passed; drop_build takes its started_at.
-	Build *StartedBuildResponseBody `form:"build" json:"build" xml:"build"`
-}
-
-// DropBuildForbiddenResponseBody is the type of the "highbay" service
-// "drop_build" endpoint HTTP response body for the "forbidden" error.
-type DropBuildForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // GetBuildNotFoundResponseBody is the type of the "highbay" service
 // "get_build" endpoint HTTP response body for the "not_found" error.
 type GetBuildNotFoundResponseBody struct {
@@ -13578,24 +13302,6 @@ type GetTestWriterAssignmentForbiddenResponseBody struct {
 // service "report_tests_finished" endpoint HTTP response body for the
 // "invalid_coverage" error.
 type ReportTestsFinishedInvalidCoverageResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// ReportTestsFinishedNoBuildResponseBody is the type of the "highbay" service
-// "report_tests_finished" endpoint HTTP response body for the "no_build" error.
-type ReportTestsFinishedNoBuildResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -13935,25 +13641,6 @@ type AddToBuildTestsBranchInUseResponseBody struct {
 // AddToBuildWorkingCopyBusyResponseBody is the type of the "highbay" service
 // "add_to_build" endpoint HTTP response body for the "working_copy_busy" error.
 type AddToBuildWorkingCopyBusyResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// AddToBuildDraftedBeforeDropResponseBody is the type of the "highbay" service
-// "add_to_build" endpoint HTTP response body for the "drafted_before_drop"
-// error.
-type AddToBuildDraftedBeforeDropResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -20442,21 +20129,6 @@ type SeveralRecipientsResponseBody struct {
 type NoRecipientResponseBody struct {
 }
 
-// ProjectTeamRoleResponseBody is used to define fields on response body types.
-type ProjectTeamRoleResponseBody struct {
-	// Trusted role.
-	Role string `form:"role" json:"role" xml:"role"`
-	// Scoped service key when this role is a service-slice builder.
-	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Stable Chorus handle and Highbay actor identity.
-	Handle string `form:"handle" json:"handle" xml:"handle"`
-	// True when this role is backed by a live or owned herdr-core (hc) terminal.
-	HasTerminal bool `form:"has_terminal" json:"has_terminal" xml:"has_terminal"`
-	// True when the role has a live hc agent terminal or active external Chorus
-	// presence.
-	Running bool `form:"running" json:"running" xml:"running"`
-}
-
 // TerminalOutputFrameResponseBody is used to define fields on response body
 // types.
 type TerminalOutputFrameResponseBody struct {
@@ -20751,8 +20423,6 @@ type TeamSnapshotResponseBody struct {
 	SavedChoices map[string]*SavedAgentChoiceResponseBody `form:"saved_choices" json:"saved_choices" xml:"saved_choices"`
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders int `form:"max_parallel_builders" json:"max_parallel_builders" xml:"max_parallel_builders"`
-	// Dismissed project notices.
-	DismissedNotices []string `form:"dismissed_notices" json:"dismissed_notices" xml:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus string `form:"chorus_status" json:"chorus_status" xml:"chorus_status"`
 }
@@ -23063,8 +22733,8 @@ type StartedBuildResponseBody struct {
 	// Whether the user has taken this build: building until a verification passes,
 	// verification_unreadable when the latest result cannot be read, passed with
 	// the commits to merge, merged once the project's checked-out branch holds the
-	// commits of one passed run, or dropped after the user drops it. The project
-	// can start a new build after the open build is merged or dropped.
+	// commits of one passed run. The project can start a new build after the open
+	// build is merged or the owner sets its agreements aside.
 	Taking BuildDispositionResponseBody `form:"taking" json:"taking" xml:"taking"`
 }
 
@@ -23325,8 +22995,8 @@ type BuildPassedResponseBody struct {
 	Tests MergeableTestSuiteResponseBody `form:"tests" json:"tests" xml:"tests"`
 	// False when the branch checked out in the project folder no longer holds the
 	// commit this build started from, because its history was rewritten: merging
-	// these commits brings that history back, and dropping the build and building
-	// again starts from the branch as it is.
+	// these commits brings that history back, and setting the build’s agreements
+	// aside lets the owner start a build from the branch as it is.
 	BaseInBranch bool `form:"base_in_branch" json:"base_in_branch" xml:"base_in_branch"`
 }
 
@@ -23345,14 +23015,6 @@ type BuildMergedResponseBody struct {
 	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
 	// Passed verification run matching the integrated result.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-}
-
-// BuildDroppedResponseBody is used to define fields on response body types.
-type BuildDroppedResponseBody struct {
-	// The build's own branches that exist and hold a commit made after the build's
-	// base, where its work stays (git log <branch> shows it); empty when nothing
-	// was committed for it.
-	KeptBranches []string `form:"kept_branches" json:"kept_branches" xml:"kept_branches"`
 }
 
 // BuilderAssignedResponseBody is used to define fields on response body types.
@@ -23485,9 +23147,9 @@ type BuilderWaitingResponseBody struct {
 
 // BuilderDroppedResponseBody is used to define fields on response body types.
 type BuilderDroppedResponseBody struct {
-	// Change Card of the dropped build.
+	// Change Card of the closed build.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Agreed revision of the dropped build.
+	// Agreed revision of the closed build.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
@@ -23637,18 +23299,6 @@ type TestWriterCouldNotRunResponseBody struct {
 	Step string `form:"step" json:"step" xml:"step"`
 	// When Highbay's check stopped.
 	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`
-}
-
-// TestWriterDroppedResponseBody is used to define fields on response body
-// types.
-type TestWriterDroppedResponseBody struct {
-	// Change Card the dropped build was for.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Change Card revision the dropped build was for.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// Number of the test writer's latest report of the dropped build: 0 when it
-	// never reported.
-	Report int `form:"report" json:"report" xml:"report"`
 }
 
 // TestWriterReplacedResponseBody is used to define fields on response body
@@ -30350,7 +30000,6 @@ type BuildDispositionResponseBody struct {
 	verificationUnreadable *BuildVerificationUnreadableResponseBody
 	passed                 *BuildPassedResponseBody
 	merged                 *BuildMergedResponseBody
-	dropped                *BuildDroppedResponseBody
 }
 
 // BuildDispositionResponseBodyKind records which BuildDispositionResponseBody branch is selected.
@@ -30365,8 +30014,6 @@ const (
 	BuildDispositionResponseBodyKindPassed BuildDispositionResponseBodyKind = "passed"
 	// BuildDispositionResponseBodyKindMerged identifies the merged branch.
 	BuildDispositionResponseBodyKindMerged BuildDispositionResponseBodyKind = "merged"
-	// BuildDispositionResponseBodyKindDropped identifies the dropped branch.
-	BuildDispositionResponseBodyKindDropped BuildDispositionResponseBodyKind = "dropped"
 )
 
 // Kind returns the selected branch.
@@ -30470,30 +30117,6 @@ func (u *BuildDispositionResponseBody) SetMerged(v *BuildMergedResponseBody) {
 	}
 }
 
-// NewBuildDispositionResponseBodyDropped constructs BuildDispositionResponseBody with the dropped branch set.
-func NewBuildDispositionResponseBodyDropped(v *BuildDroppedResponseBody) BuildDispositionResponseBody {
-	return BuildDispositionResponseBody{
-		kind:    BuildDispositionResponseBodyKindDropped,
-		dropped: v,
-	}
-}
-
-// AsDropped returns the value when the dropped branch is selected.
-func (u BuildDispositionResponseBody) AsDropped() (_ *BuildDroppedResponseBody, ok bool) {
-	if u.kind != BuildDispositionResponseBodyKindDropped {
-		return
-	}
-	return u.dropped, true
-}
-
-// SetDropped selects the dropped branch and stores v.
-func (u *BuildDispositionResponseBody) SetDropped(v *BuildDroppedResponseBody) {
-	*u = BuildDispositionResponseBody{
-		kind:    BuildDispositionResponseBodyKindDropped,
-		dropped: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u BuildDispositionResponseBody) Validate() error {
 	_, err := u.Value()
@@ -30510,7 +30133,6 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
-			string(BuildDispositionResponseBodyKindDropped),
 		})
 	case BuildDispositionResponseBodyKindBuilding:
 		if u.building == nil {
@@ -30532,18 +30154,12 @@ func (u BuildDispositionResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
 		}
 		return u.merged, nil
-	case BuildDispositionResponseBodyKindDropped:
-		if u.dropped == nil {
-			return nil, goa.MissingFieldError("value", "BuildDispositionResponseBody")
-		}
-		return u.dropped, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(BuildDispositionResponseBodyKindBuilding),
 			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
-			string(BuildDispositionResponseBodyKindDropped),
 		})
 	}
 }
@@ -30627,12 +30243,6 @@ func (u *BuildDispositionResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetMerged(v)
-	case string(BuildDispositionResponseBodyKindDropped):
-		var v *BuildDroppedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetDropped(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "BuildDispositionResponseBody")
@@ -30642,7 +30252,6 @@ func (u *BuildDispositionResponseBody) UnmarshalJSON(data []byte) error {
 			string(BuildDispositionResponseBodyKindVerificationUnreadable),
 			string(BuildDispositionResponseBodyKindPassed),
 			string(BuildDispositionResponseBodyKindMerged),
-			string(BuildDispositionResponseBodyKindDropped),
 		})
 	}
 	return nil
@@ -47270,7 +46879,6 @@ type TestWriterWorkResponseBody struct {
 	findings    *TestWriterFindingsResponseBody
 	accepted    *TestWriterAcceptedResponseBody
 	couldNotRun *TestWriterCouldNotRunResponseBody
-	dropped     *TestWriterDroppedResponseBody
 	replaced    *TestWriterReplacedResponseBody
 	waiting     *TestWriterWaitingResponseBody
 	noWork      *TestWriterNoWorkResponseBody
@@ -47292,8 +46900,6 @@ const (
 	TestWriterWorkResponseBodyKindAccepted TestWriterWorkResponseBodyKind = "accepted"
 	// TestWriterWorkResponseBodyKindCouldNotRun identifies the could_not_run branch.
 	TestWriterWorkResponseBodyKindCouldNotRun TestWriterWorkResponseBodyKind = "could_not_run"
-	// TestWriterWorkResponseBodyKindDropped identifies the dropped branch.
-	TestWriterWorkResponseBodyKindDropped TestWriterWorkResponseBodyKind = "dropped"
 	// TestWriterWorkResponseBodyKindReplaced identifies the replaced branch.
 	TestWriterWorkResponseBodyKindReplaced TestWriterWorkResponseBodyKind = "replaced"
 	// TestWriterWorkResponseBodyKindWaiting identifies the waiting branch.
@@ -47451,30 +47057,6 @@ func (u *TestWriterWorkResponseBody) SetCouldNotRun(v *TestWriterCouldNotRunResp
 	}
 }
 
-// NewTestWriterWorkResponseBodyDropped constructs TestWriterWorkResponseBody with the dropped branch set.
-func NewTestWriterWorkResponseBodyDropped(v *TestWriterDroppedResponseBody) TestWriterWorkResponseBody {
-	return TestWriterWorkResponseBody{
-		kind:    TestWriterWorkResponseBodyKindDropped,
-		dropped: v,
-	}
-}
-
-// AsDropped returns the value when the dropped branch is selected.
-func (u TestWriterWorkResponseBody) AsDropped() (_ *TestWriterDroppedResponseBody, ok bool) {
-	if u.kind != TestWriterWorkResponseBodyKindDropped {
-		return
-	}
-	return u.dropped, true
-}
-
-// SetDropped selects the dropped branch and stores v.
-func (u *TestWriterWorkResponseBody) SetDropped(v *TestWriterDroppedResponseBody) {
-	*u = TestWriterWorkResponseBody{
-		kind:    TestWriterWorkResponseBodyKindDropped,
-		dropped: v,
-	}
-}
-
 // NewTestWriterWorkResponseBodyReplaced constructs TestWriterWorkResponseBody with the replaced branch set.
 func NewTestWriterWorkResponseBodyReplaced(v *TestWriterReplacedResponseBody) TestWriterWorkResponseBody {
 	return TestWriterWorkResponseBody{
@@ -47565,7 +47147,6 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 			string(TestWriterWorkResponseBodyKindFindings),
 			string(TestWriterWorkResponseBodyKindAccepted),
 			string(TestWriterWorkResponseBodyKindCouldNotRun),
-			string(TestWriterWorkResponseBodyKindDropped),
 			string(TestWriterWorkResponseBodyKindReplaced),
 			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
@@ -47600,11 +47181,6 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
 		}
 		return u.couldNotRun, nil
-	case TestWriterWorkResponseBodyKindDropped:
-		if u.dropped == nil {
-			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
-		}
-		return u.dropped, nil
 	case TestWriterWorkResponseBodyKindReplaced:
 		if u.replaced == nil {
 			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
@@ -47628,7 +47204,6 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 			string(TestWriterWorkResponseBodyKindFindings),
 			string(TestWriterWorkResponseBodyKindAccepted),
 			string(TestWriterWorkResponseBodyKindCouldNotRun),
-			string(TestWriterWorkResponseBodyKindDropped),
 			string(TestWriterWorkResponseBodyKindReplaced),
 			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
@@ -47727,12 +47302,6 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetCouldNotRun(v)
-	case string(TestWriterWorkResponseBodyKindDropped):
-		var v *TestWriterDroppedResponseBody
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetDropped(v)
 	case string(TestWriterWorkResponseBodyKindReplaced):
 		var v *TestWriterReplacedResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -47762,7 +47331,6 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(TestWriterWorkResponseBodyKindFindings),
 			string(TestWriterWorkResponseBodyKindAccepted),
 			string(TestWriterWorkResponseBodyKindCouldNotRun),
-			string(TestWriterWorkResponseBodyKindDropped),
 			string(TestWriterWorkResponseBodyKindReplaced),
 			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
@@ -52223,14 +51791,6 @@ func NewGetTeamResponseBody(res *highbay.TeamSnapshot) *GetTeamResponseBody {
 			body.SavedChoices[tk] = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(val)
 		}
 	}
-	if res.DismissedNotices != nil {
-		body.DismissedNotices = make([]string, len(res.DismissedNotices))
-		for i, val := range res.DismissedNotices {
-			body.DismissedNotices[i] = val
-		}
-	} else {
-		body.DismissedNotices = []string{}
-	}
 	return body
 }
 
@@ -52315,28 +51875,6 @@ func NewSendTeamMessageResponseBody(res *highbay.TeamMessage) *SendTeamMessageRe
 			u.SetNone((*NoRecipientResponseBody)(obj))
 			body.Recipient = u
 		}
-	}
-	return body
-}
-
-// NewStartTeamAgentsResponseBody builds the HTTP response body from the result
-// of the "start_team_agents" endpoint of the "highbay" service.
-func NewStartTeamAgentsResponseBody(res *highbay.ProjectTeam) *StartTeamAgentsResponseBody {
-	body := &StartTeamAgentsResponseBody{
-		Team: res.Team,
-		Step: res.Step,
-	}
-	if res.Roles != nil {
-		body.Roles = make([]*ProjectTeamRoleResponseBody, len(res.Roles))
-		for i, val := range res.Roles {
-			if val == nil {
-				body.Roles[i] = nil
-				continue
-			}
-			body.Roles[i] = marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody(val)
-		}
-	} else {
-		body.Roles = []*ProjectTeamRoleResponseBody{}
 	}
 	return body
 }
@@ -54395,53 +53933,11 @@ func NewCheckTestRepairResponseBody(res *highbay.TestRepairProgress) *CheckTestR
 	return body
 }
 
-// NewDropBuildResponseBody builds the HTTP response body from the result of
-// the "drop_build" endpoint of the "highbay" service.
-func NewDropBuildResponseBody(res *highbay.ChangeBuild) *DropBuildResponseBody {
-	body := &DropBuildResponseBody{
-		ChangeID:          res.ChangeID,
-		DraftedBeforeDrop: res.DraftedBeforeDrop,
-	}
-	if res.Build.Kind() != "" {
-		switch string(res.Build.Kind()) {
-		case "not_started":
-			actual, _ := res.Build.AsNotStarted()
-			var obj *BuildNotStartedResponseBody
-			if actual != nil {
-				obj = marshalHighbayBuildNotStartedToBuildNotStartedResponseBody(actual)
-			}
-			u := body.Build
-			u.SetNotStarted((*BuildNotStartedResponseBody)(obj))
-			body.Build = u
-		case "started":
-			actual, _ := res.Build.AsStarted()
-			var obj *StartedBuildResponseBody
-			if actual != nil {
-				obj = marshalHighbayStartedBuildToStartedBuildResponseBody(actual)
-			}
-			u := body.Build
-			u.SetStarted((*StartedBuildResponseBody)(obj))
-			body.Build = u
-		case "merged":
-			actual, _ := res.Build.AsMerged()
-			var obj *MergedChangeResponseBody
-			if actual != nil {
-				obj = marshalHighbayMergedChangeToMergedChangeResponseBody(actual)
-			}
-			u := body.Build
-			u.SetMerged((*MergedChangeResponseBody)(obj))
-			body.Build = u
-		}
-	}
-	return body
-}
-
 // NewGetBuildResponseBody builds the HTTP response body from the result of the
 // "get_build" endpoint of the "highbay" service.
 func NewGetBuildResponseBody(res *highbay.ChangeBuild) *GetBuildResponseBody {
 	body := &GetBuildResponseBody{
-		ChangeID:          res.ChangeID,
-		DraftedBeforeDrop: res.DraftedBeforeDrop,
+		ChangeID: res.ChangeID,
 	}
 	if res.Build.Kind() != "" {
 		switch string(res.Build.Kind()) {
@@ -54644,15 +54140,6 @@ func NewGetTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignmentOut
 			u := body.Work
 			u.SetCouldNotRun((*TestWriterCouldNotRunResponseBody)(obj))
 			body.Work = u
-		case "dropped":
-			actual, _ := res.Work.AsDropped()
-			var obj *TestWriterDroppedResponseBody
-			if actual != nil {
-				obj = marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(actual)
-			}
-			u := body.Work
-			u.SetDropped((*TestWriterDroppedResponseBody)(obj))
-			body.Work = u
 		case "replaced":
 			actual, _ := res.Work.AsReplaced()
 			var obj *TestWriterReplacedResponseBody
@@ -54764,15 +54251,6 @@ func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentOutcome
 			}
 			u := body.Work
 			u.SetCouldNotRun((*TestWriterCouldNotRunResponseBody)(obj))
-			body.Work = u
-		case "dropped":
-			actual, _ := res.Work.AsDropped()
-			var obj *TestWriterDroppedResponseBody
-			if actual != nil {
-				obj = marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(actual)
-			}
-			u := body.Work
-			u.SetDropped((*TestWriterDroppedResponseBody)(obj))
 			body.Work = u
 		case "replaced":
 			actual, _ := res.Work.AsReplaced()
@@ -58077,20 +57555,6 @@ func NewProposeChangeNotFoundResponseBody(res *goa.ServiceError) *ProposeChangeN
 	return body
 }
 
-// NewProposeChangeDraftedBeforeDropResponseBody builds the HTTP response body
-// from the result of the "propose_change" endpoint of the "highbay" service.
-func NewProposeChangeDraftedBeforeDropResponseBody(res *goa.ServiceError) *ProposeChangeDraftedBeforeDropResponseBody {
-	body := &ProposeChangeDraftedBeforeDropResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewProposeChangeConflictResponseBody builds the HTTP response body from the
 // result of the "propose_change" endpoint of the "highbay" service.
 func NewProposeChangeConflictResponseBody(res *goa.ServiceError) *ProposeChangeConflictResponseBody {
@@ -58133,10 +57597,10 @@ func NewProposeChangeForbiddenResponseBody(res *goa.ServiceError) *ProposeChange
 	return body
 }
 
-// NewReviseChangeDraftedBeforeDropResponseBody builds the HTTP response body
-// from the result of the "revise_change" endpoint of the "highbay" service.
-func NewReviseChangeDraftedBeforeDropResponseBody(res *goa.ServiceError) *ReviseChangeDraftedBeforeDropResponseBody {
-	body := &ReviseChangeDraftedBeforeDropResponseBody{
+// NewReviseChangeNotFoundResponseBody builds the HTTP response body from the
+// result of the "revise_change" endpoint of the "highbay" service.
+func NewReviseChangeNotFoundResponseBody(res *goa.ServiceError) *ReviseChangeNotFoundResponseBody {
+	body := &ReviseChangeNotFoundResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -58151,20 +57615,6 @@ func NewReviseChangeDraftedBeforeDropResponseBody(res *goa.ServiceError) *Revise
 // result of the "revise_change" endpoint of the "highbay" service.
 func NewReviseChangeConflictResponseBody(res *goa.ServiceError) *ReviseChangeConflictResponseBody {
 	body := &ReviseChangeConflictResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewReviseChangeNotFoundResponseBody builds the HTTP response body from the
-// result of the "revise_change" endpoint of the "highbay" service.
-func NewReviseChangeNotFoundResponseBody(res *goa.ServiceError) *ReviseChangeNotFoundResponseBody {
-	body := &ReviseChangeNotFoundResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -60402,48 +59852,6 @@ func NewDismissPersonQuestionForbiddenResponseBody(res *goa.ServiceError) *Dismi
 	return body
 }
 
-// NewStartTeamAgentsTeamUnavailableResponseBody builds the HTTP response body
-// from the result of the "start_team_agents" endpoint of the "highbay" service.
-func NewStartTeamAgentsTeamUnavailableResponseBody(res *goa.ServiceError) *StartTeamAgentsTeamUnavailableResponseBody {
-	body := &StartTeamAgentsTeamUnavailableResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewStartTeamAgentsUnprocessableResponseBody builds the HTTP response body
-// from the result of the "start_team_agents" endpoint of the "highbay" service.
-func NewStartTeamAgentsUnprocessableResponseBody(res *goa.ServiceError) *StartTeamAgentsUnprocessableResponseBody {
-	body := &StartTeamAgentsUnprocessableResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewStartTeamAgentsForbiddenResponseBody builds the HTTP response body from
-// the result of the "start_team_agents" endpoint of the "highbay" service.
-func NewStartTeamAgentsForbiddenResponseBody(res *goa.ServiceError) *StartTeamAgentsForbiddenResponseBody {
-	body := &StartTeamAgentsForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewStartTeamRoleConflictResponseBody builds the HTTP response body from the
 // result of the "start_team_role" endpoint of the "highbay" service.
 func NewStartTeamRoleConflictResponseBody(res *goa.ServiceError) *StartTeamRoleConflictResponseBody {
@@ -60812,35 +60220,6 @@ func NewListTeamAgentOptionsTeamUnavailableResponseBody(res *goa.ServiceError) *
 // service.
 func NewListTeamAgentOptionsForbiddenResponseBody(res *goa.ServiceError) *ListTeamAgentOptionsForbiddenResponseBody {
 	body := &ListTeamAgentOptionsForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewDismissTeamNoticeTeamUnavailableResponseBody builds the HTTP response
-// body from the result of the "dismiss_team_notice" endpoint of the "highbay"
-// service.
-func NewDismissTeamNoticeTeamUnavailableResponseBody(res *goa.ServiceError) *DismissTeamNoticeTeamUnavailableResponseBody {
-	body := &DismissTeamNoticeTeamUnavailableResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewDismissTeamNoticeForbiddenResponseBody builds the HTTP response body from
-// the result of the "dismiss_team_notice" endpoint of the "highbay" service.
-func NewDismissTeamNoticeForbiddenResponseBody(res *goa.ServiceError) *DismissTeamNoticeForbiddenResponseBody {
-	body := &DismissTeamNoticeForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -64872,62 +64251,6 @@ func NewCheckTestRepairForbiddenResponseBody(res *goa.ServiceError) *CheckTestRe
 	return body
 }
 
-// NewDropBuildNotFoundResponseBody builds the HTTP response body from the
-// result of the "drop_build" endpoint of the "highbay" service.
-func NewDropBuildNotFoundResponseBody(res *goa.ServiceError) *DropBuildNotFoundResponseBody {
-	body := &DropBuildNotFoundResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewDropBuildConflictResponseBody builds the HTTP response body from the
-// result of the "drop_build" endpoint of the "highbay" service.
-func NewDropBuildConflictResponseBody(res *goa.ServiceError) *DropBuildConflictResponseBody {
-	body := &DropBuildConflictResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewDropBuildBuildChangedResponseBody builds the HTTP response body from the
-// result of the "drop_build" endpoint of the "highbay" service.
-func NewDropBuildBuildChangedResponseBody(res *highbay.OpenBuildRefusal) *DropBuildBuildChangedResponseBody {
-	body := &DropBuildBuildChangedResponseBody{
-		Name:     res.Name,
-		Message:  res.Message,
-		ChangeID: res.ChangeID,
-	}
-	if res.Build != nil {
-		body.Build = marshalHighbayStartedBuildToStartedBuildResponseBody(res.Build)
-	}
-	return body
-}
-
-// NewDropBuildForbiddenResponseBody builds the HTTP response body from the
-// result of the "drop_build" endpoint of the "highbay" service.
-func NewDropBuildForbiddenResponseBody(res *goa.ServiceError) *DropBuildForbiddenResponseBody {
-	body := &DropBuildForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewGetBuildNotFoundResponseBody builds the HTTP response body from the
 // result of the "get_build" endpoint of the "highbay" service.
 func NewGetBuildNotFoundResponseBody(res *goa.ServiceError) *GetBuildNotFoundResponseBody {
@@ -65139,20 +64462,6 @@ func NewGetTestWriterAssignmentForbiddenResponseBody(res *goa.ServiceError) *Get
 // "highbay" service.
 func NewReportTestsFinishedInvalidCoverageResponseBody(res *goa.ServiceError) *ReportTestsFinishedInvalidCoverageResponseBody {
 	body := &ReportTestsFinishedInvalidCoverageResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewReportTestsFinishedNoBuildResponseBody builds the HTTP response body from
-// the result of the "report_tests_finished" endpoint of the "highbay" service.
-func NewReportTestsFinishedNoBuildResponseBody(res *goa.ServiceError) *ReportTestsFinishedNoBuildResponseBody {
-	body := &ReportTestsFinishedNoBuildResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -65419,20 +64728,6 @@ func NewAddToBuildTestsBranchInUseResponseBody(res *goa.ServiceError) *AddToBuil
 // the result of the "add_to_build" endpoint of the "highbay" service.
 func NewAddToBuildWorkingCopyBusyResponseBody(res *goa.ServiceError) *AddToBuildWorkingCopyBusyResponseBody {
 	body := &AddToBuildWorkingCopyBusyResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewAddToBuildDraftedBeforeDropResponseBody builds the HTTP response body
-// from the result of the "add_to_build" endpoint of the "highbay" service.
-func NewAddToBuildDraftedBeforeDropResponseBody(res *goa.ServiceError) *AddToBuildDraftedBeforeDropResponseBody {
-	body := &AddToBuildDraftedBeforeDropResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -69446,25 +68741,6 @@ func NewDismissPersonQuestionPayload(questionID string) *highbay.DismissPersonQu
 	return v
 }
 
-// NewStartTeamAgentsPayload builds a highbay service start_team_agents
-// endpoint payload.
-func NewStartTeamAgentsPayload(body *StartTeamAgentsRequestBody) *highbay.StartTeamAgentsPayload {
-	v := &highbay.StartTeamAgentsPayload{}
-	if body.Choices != nil {
-		v.Choices = make(map[string]*highbay.RoleAgentChoice, len(body.Choices))
-		for key, val := range body.Choices {
-			tk := key
-			if val == nil {
-				v.Choices[tk] = nil
-				continue
-			}
-			v.Choices[tk] = unmarshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
-		}
-	}
-
-	return v
-}
-
 // NewStartTeamRolePayload builds a highbay service start_team_role endpoint
 // payload.
 func NewStartTeamRolePayload(body *StartTeamRoleRequestBody, role string, serviceKey *string) *highbay.StartTeamRolePayload {
@@ -69585,16 +68861,6 @@ func NewAttachRoleTerminalStreamingBody(body *AttachRoleTerminalStreamingBody) *
 		u := v.ClientFrame
 		u.SetCredit((*highbay.TerminalCreditFrame)(obj))
 		v.ClientFrame = u
-	}
-
-	return v
-}
-
-// NewDismissTeamNoticePayload builds a highbay service dismiss_team_notice
-// endpoint payload.
-func NewDismissTeamNoticePayload(body *DismissTeamNoticeRequestBody) *highbay.DismissTeamNoticePayload {
-	v := &highbay.DismissTeamNoticePayload{
-		Notice: *body.Notice,
 	}
 
 	return v
@@ -70420,16 +69686,6 @@ func NewGetTestRepairFileSourcePayload(repairID string, candidateCommit string, 
 	v.RepairID = highbay.TestRepairID(repairID)
 	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
 	v.Path = path
-
-	return v
-}
-
-// NewDropBuildPayload builds a highbay service drop_build endpoint payload.
-func NewDropBuildPayload(body *DropBuildRequestBody, changeID string) *highbay.DropBuildPayload {
-	v := &highbay.DropBuildPayload{
-		StartedAt: *body.StartedAt,
-	}
-	v.ChangeID = changeID
 
 	return v
 }
@@ -71661,22 +70917,6 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 	return
 }
 
-// ValidateStartTeamAgentsRequestBody runs the validations defined on
-// StartTeamAgentsRequestBody
-func ValidateStartTeamAgentsRequestBody(body *StartTeamAgentsRequestBody) (err error) {
-	for k, v := range body.Choices {
-		if !(k == "guide" || k == "skeptic" || k == "builder" || k == "test_writer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.choices.key", k, []any{"guide", "skeptic", "builder", "test_writer"}))
-		}
-		if v != nil {
-			if err2 := validateRoleAgentChoiceRequestBody(v, "body.choices[key]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
 // ValidateStartTeamRoleRequestBody runs the validations defined on
 // StartTeamRoleRequestBody
 func ValidateStartTeamRoleRequestBody(body *StartTeamRoleRequestBody) (err error) {
@@ -71787,20 +71027,6 @@ func ValidateAttachRoleTerminalStreamingBody(body *AttachRoleTerminalStreamingBo
 			}
 		}
 
-	}
-	return
-}
-
-// ValidateDismissTeamNoticeRequestBody runs the validations defined on
-// DismissTeamNoticeRequestBody
-func ValidateDismissTeamNoticeRequestBody(body *DismissTeamNoticeRequestBody) (err error) {
-	if body.Notice == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("notice", "body"))
-	}
-	if body.Notice != nil {
-		if !(*body.Notice == "single_agent_family") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.notice", *body.Notice, []any{"single_agent_family"}))
-		}
 	}
 	return
 }
@@ -72520,18 +71746,6 @@ func ValidateRecoverRepositoryDiffRequestBody(body *RecoverRepositoryDiffRequest
 	}
 	if body.CheckOpID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.check_op_id", *body.CheckOpID, "^[0-9a-f]{32}$"))
-	}
-	return
-}
-
-// ValidateDropBuildRequestBody runs the validations defined on
-// DropBuildRequestBody
-func ValidateDropBuildRequestBody(body *DropBuildRequestBody) (err error) {
-	if body.StartedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
-	}
-	if body.StartedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
 	}
 	return
 }

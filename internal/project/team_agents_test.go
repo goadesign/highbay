@@ -307,19 +307,17 @@ func buildTeam(t *testing.T, server *Server) (builder, tests string) {
 	return builder, tests
 }
 
-// TestStartAgentsStartsMissingWorkers follows one start: each worker with
+// TestStartBuildWorkersStartsMissingWorkers follows one start: each worker with
 // work gets a terminal of its own, in its folder, with the labels the team
 // and Chorus follow, the chosen agent's command line and the login
 // environment. A new server leaves the running agents alone.
-func TestStartAgentsStartsMissingWorkers(t *testing.T) {
+func TestStartBuildWorkersStartsMissingWorkers(t *testing.T) {
 	server, fakes := teamServer(t)
 	builder, tests := buildTeam(t, server)
 	record, _ := server.currentTeam()
 
-	team, err := server.StartAgents(userContext(server.state), nil)
+	err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 	require.NoError(t, err)
-	assert.Equal(t, record.Team, team.Team)
-	assert.Equal(t, "The agents are starting. Follow them on the Highbay page.", team.Step)
 	require.Len(t, fakes.core.runs, 2)
 	for i, want := range []struct {
 		role, folder, client, program string
@@ -360,56 +358,15 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, restarted.Close()) })
 	fixtureAssignments(restarted, true)
-	_, err = restarted.StartAgents(userContext(state), nil)
+	err = restarted.StartBuildWorkers(userContext(state), fixtureBuildTargetID)
 	require.NoError(t, err)
 	assert.Len(t, fakes.core.runs, 2, "the new server reuses both running worker terminals")
 	assert.Empty(t, fakes.core.kills, "reopening a project ends no running worker")
 }
 
-// TestStartAgentsSavesChoicesOnlyForAdmittedRoles gives the Builder to a
-// session that appears after the Architect starts in the same request.
-func TestStartAgentsSavesChoicesOnlyForAdmittedRoles(t *testing.T) {
-	server, fakes := teamServer(t)
-	buildTeam(t, server)
-	user := userContext(server.state)
-	claude := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}
-	codex := &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}
-	require.NoError(t, server.saveChoices(user, map[string]*genhighbay.RoleAgentChoice{"builder": claude}))
-	record, _ := server.currentTeam()
-	oldBuilderChoice := record.SavedChoices["builder"]
-	builder := teamRole{Role: "builder", Handle: builderSlotHandle(0, record.ID)}
-	require.Contains(t, record.Agents, builder.Handle)
-	terminal := hc.Terminal{
-		Address: "concurrent-builder", State: hc.StateLive, PID: 42, Labels: roleLabels(record, builder),
-		Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
-	}
-	fakes.core.onRun = func(request hc.RunRequest) {
-		if request.Labels[labelRole] == "guide" {
-			fakes.core.add(terminal)
-		}
-	}
-
-	_, err := server.StartAgents(user, map[string]*genhighbay.RoleAgentChoice{"guide": codex, "builder": codex})
-	require.NoError(t, err)
-	require.Equal(t, 2, len(fakes.core.runs))
-	assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
-	assert.Equal(t, "test_writer", fakes.core.runs[1].Labels[labelRole])
-	assert.Empty(t, fakes.core.kills)
-	assert.Empty(t, fakes.core.removes)
-	assert.Empty(t, fakes.core.labels)
-	remaining, found := fakes.core.record(terminal.Address)
-	require.True(t, found)
-	assert.Equal(t, terminal, remaining)
-	saved, err := Open(server.state.Dir)
-	require.NoError(t, err)
-	assert.Equal(t, oldBuilderChoice, saved.Record.SavedChoices["builder"], "a skipped role keeps its preference")
-	assert.Equal(t, "codex", saved.Record.SavedChoices["guide"].Client, "the role that started saves its choice")
-	assert.NotContains(t, saved.Record.SavedChoices, "test_writer", "a default launch saves no preference")
-}
-
-// TestStartAgentsReplacesWhatIsLeftOfARole checks that a finished managed
+// TestStartBuildWorkersReplacesWhatIsLeftOfARole checks that a finished managed
 // record is removed and that kept terminals and idle shells lose only labels.
-func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
+func TestStartBuildWorkersReplacesWhatIsLeftOfARole(t *testing.T) {
 	server, fakes := teamServer(t)
 	buildTeam(t, server)
 	record, _ := server.currentTeam()
@@ -455,7 +412,7 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 		Address: "studio/t2", State: hc.StateLive, Labels: labels("test_writer", false), Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
 	})
 
-	_, err := server.StartAgents(userContext(server.state), nil)
+	err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 	require.NoError(t, err)
 	assert.Empty(t, fakes.core.kills)
 	assert.Equal(t, []string{"old-finished"}, fakes.core.removes)
@@ -479,9 +436,9 @@ func TestStartAgentsReplacesWhatIsLeftOfARole(t *testing.T) {
 	assert.Len(t, fakes.core.runs, 2)
 }
 
-// TestStartAgentsGuide starts an inactive guide from launch facts even when
+// TestStartRoleGuide starts an inactive guide from launch facts even when
 // picker discovery fails. A new request cannot replace the running guide.
-func TestStartAgentsGuide(t *testing.T) {
+func TestStartRoleGuide(t *testing.T) {
 	server, fakes := teamServer(t)
 	fixtureAssignments(server, false)
 	var discoveryReads int
@@ -493,106 +450,77 @@ func TestStartAgentsGuide(t *testing.T) {
 	require.Error(t, err)
 	effort := "high"
 	choice := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Thinking: &effort, Yolo: true}
-	requested := map[string]*genhighbay.RoleAgentChoice{"guide": choice}
+	request := &genhighbay.StartTeamRolePayload{Role: "guide", Choice: choice}
 
-	team, err := server.StartAgents(userContext(server.state), requested)
+	err = server.StartRole(userContext(server.state), request)
 	require.NoError(t, err)
 	require.Len(t, fakes.core.runs, 1)
 	assert.Equal(t, server.state.Record.Directory, fakes.core.runs[0].Cwd, "the guide works in the project folder")
 	assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
-	require.Len(t, team.Roles, 1)
-	assert.Equal(t, teamName("guide", server.state.Record.ID), team.Roles[0].Handle)
-	assert.Contains(t, server.state.Record.Agents, team.Roles[0].Handle, "starting the guide registers it")
+	assert.Contains(t, server.state.Record.Agents, teamName("guide", server.state.Record.ID), "starting the guide registers it")
 	assert.Equal(t, roleChoice{
 		Client: "claude", Program: "/bin/claude", Thinking: &effort,
 		Permission: unattendedFor("claude", "/bin/claude"),
 	}, server.state.Record.SavedChoices["guide"])
 	assert.Equal(t, 1, discoveryReads, "launch must only read executable and switch information")
 
-	_, err = server.StartAgents(userContext(server.state), requested)
-	assert.Equal(t, "unprocessable", errorName(err), "a running guide is never replaced")
+	err = server.StartRole(userContext(server.state), request)
+	assert.Equal(t, "conflict", errorName(err), "a running guide is never replaced")
 	assert.Len(t, fakes.core.runs, 1)
 }
 
-// TestStartAgentsRefusals covers every way a start is refused, each before a
+// TestStartBuildWorkersRefusals covers every way a start is refused, each before a
 // terminal is started.
-func TestStartAgentsRefusals(t *testing.T) {
+func TestStartBuildWorkersRefusals(t *testing.T) {
 	for _, test := range []struct {
 		name    string
-		arrange func(t *testing.T, server *Server, fakes *teamFakes) map[string]*genhighbay.RoleAgentChoice
+		arrange func(t *testing.T, server *Server, fakes *teamFakes)
 		want    string
 		cause   string
 	}{
 		{
 			name: "the server is stopping",
-			arrange: func(t *testing.T, server *Server, _ *teamFakes) map[string]*genhighbay.RoleAgentChoice {
+			arrange: func(t *testing.T, server *Server, _ *teamFakes) {
 				require.NoError(t, server.Close())
-				return nil
 			},
 			want: "team_unavailable", cause: "stopping",
 		},
 		{
 			name: "assignments cannot be read",
-			arrange: func(_ *testing.T, server *Server, _ *teamFakes) map[string]*genhighbay.RoleAgentChoice {
+			arrange: func(_ *testing.T, server *Server, _ *teamFakes) {
 				server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
 					return controlplane.TeamAssignments{}, errors.New("store locked")
 				})
-				return nil
 			},
 			want: "team_unavailable", cause: "project_state",
 		},
 		{
 			name: "herdr-core cannot be reached",
-			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) map[string]*genhighbay.RoleAgentChoice {
+			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) {
 				fakes.core.dialErr = errors.New("hc is not installed")
-				return nil
 			},
 			want: "team_unavailable", cause: "hc",
 		},
 		{
 			name: "herdr-core refuses the call",
-			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) map[string]*genhighbay.RoleAgentChoice {
+			arrange: func(_ *testing.T, _ *Server, fakes *teamFakes) {
 				fakes.core.callErr = hc.ErrClosed
-				return nil
 			},
 			want: "team_unavailable", cause: "hc",
 		},
 		{
 			name: "a role's folder is gone",
-			arrange: func(t *testing.T, server *Server, _ *teamFakes) map[string]*genhighbay.RoleAgentChoice {
+			arrange: func(t *testing.T, server *Server, _ *teamFakes) {
 				require.NoError(t, os.Remove(server.state.Record.Agents[teamName("builder", server.state.Record.ID)].Folder))
-				return nil
 			},
 			want: "team_unavailable", cause: "role_folder",
 		},
 		{
-			name: "a choice names a program that is not installed",
-			arrange: func(*testing.T, *Server, *teamFakes) map[string]*genhighbay.RoleAgentChoice {
-				return map[string]*genhighbay.RoleAgentChoice{"builder": {Client: "codex", Program: "/bin/other"}}
-			},
-			want: "unprocessable",
-		},
-		{
-			name: "a choice asks for an option its client lacks",
-			arrange: func(*testing.T, *Server, *teamFakes) map[string]*genhighbay.RoleAgentChoice {
-				return map[string]*genhighbay.RoleAgentChoice{"builder": {Client: "codex", Program: "/bin/codex", Yolo: true}}
-			},
-			want: "unprocessable",
-		},
-		{
-			name: "a guide choice without a client",
-			arrange: func(*testing.T, *Server, *teamFakes) map[string]*genhighbay.RoleAgentChoice {
-				return map[string]*genhighbay.RoleAgentChoice{"guide": nil}
-			},
-			want: "unprocessable",
-		},
-		{
 			name: "the command line cannot be built",
-			arrange: func(_ *testing.T, server *Server, _ *teamFakes) map[string]*genhighbay.RoleAgentChoice {
+			arrange: func(_ *testing.T, server *Server, _ *teamFakes) {
 				server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
 					return nil, errors.New("unknown client")
 				}
-				return nil
 			},
 			want: "unprocessable",
 		},
@@ -600,8 +528,8 @@ func TestStartAgentsRefusals(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
 			buildTeam(t, server)
-			requested := test.arrange(t, server, fakes)
-			_, err := server.StartAgents(userContext(server.state), requested)
+			test.arrange(t, server, fakes)
+			err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 			require.Error(t, err)
 			assert.Equal(t, test.want, errorName(err))
 			var unavailable *genproject.TeamUnavailable
@@ -616,7 +544,7 @@ func TestStartAgentsRefusals(t *testing.T) {
 		server, fakes := teamServer(t)
 		buildTeam(t, server)
 		fakes.trustErr = &controlplane.TeamPolicyRefusal{Kind: controlplane.PolicyCodexServerDisabled, Client: "codex", Server: "highbay"}
-		_, err := server.StartAgents(userContext(server.state), nil)
+		err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 		var policy *controlplane.TeamPolicyRefusal
 		require.ErrorAs(t, err, &policy, "the control plane phrases the refusal")
 		assert.Equal(t, controlplane.PolicyCodexServerDisabled, policy.Kind)
@@ -624,9 +552,9 @@ func TestStartAgentsRefusals(t *testing.T) {
 	})
 }
 
-// TestStartAgentsWithoutWork checks that nothing starts when the open build
+// TestStartBuildWorkersWithoutWork checks that nothing starts when the open build
 // needs no worker, or there is no open build.
-func TestStartAgentsWithoutWork(t *testing.T) {
+func TestStartBuildWorkersWithoutWork(t *testing.T) {
 	for _, test := range []struct {
 		name        string
 		assignments controlplane.TeamAssignments
@@ -638,15 +566,18 @@ func TestStartAgentsWithoutWork(t *testing.T) {
 		{name: "dropped build", assignments: controlplane.TeamAssignments{
 			BuildIdentity: &controlplane.BuildIdentity{ChangeID: "change"}, Dropped: true, BuilderHasWork: true,
 		}},
-		{name: "open build without work", assignments: controlplane.TeamAssignments{BuildIdentity: &controlplane.BuildIdentity{ChangeID: "change"}}},
+		{name: "open build without work", assignments: controlplane.TeamAssignments{BuildIdentity: &controlplane.BuildIdentity{ChangeID: "change"}, Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
 			buildTeam(t, server)
 			server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) { return test.assignments, nil })
-			team, err := server.StartAgents(userContext(server.state), nil)
-			require.NoError(t, err)
-			assert.Equal(t, "No build workers need work.", team.Step)
+			err := server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
+			if test.assignments.Target == nil {
+				assert.Equal(t, "target_changed", errorName(err))
+			} else {
+				require.NoError(t, err)
+			}
 			assert.Empty(t, fakes.core.runs)
 			assert.Zero(t, fakes.core.dials, "nothing to start asks herdr-core nothing")
 		})
@@ -677,10 +608,9 @@ func TestStopWorkers(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
 			buildTeam(t, server)
-			_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
-				"guide": {Client: "claude", Program: "/bin/claude"},
-			})
+			err := server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}})
 			require.NoError(t, err)
+			require.NoError(t, server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID))
 			require.Len(t, fakes.core.runs, 3)
 			server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) { return test.assignments, nil })
 
@@ -932,9 +862,7 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	handle := teamName("guide", record.ID)
 
 	// Starting a managed guide persists its herdr-core terminal address on disk.
-	_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
-		"guide": {Client: "claude", Program: "/bin/claude"},
-	})
+	err := server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}})
 	require.NoError(t, err)
 	require.Len(t, fakes.core.runs, 1)
 	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t1"}, server.state.Record.Agents[handle])
@@ -1463,9 +1391,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		server, fakes := teamServer(t)
 		fixtureAssignments(server, false)
 
-		_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
-			"guide": {Client: "claude", Program: "/bin/claude"},
-		})
+		err := server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}})
 		require.NoError(t, err)
 		require.Len(t, fakes.core.runs, 1)
 
@@ -1765,11 +1691,10 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 		return agent, nil
 	}
 
-	_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
-		"guide": {Client: "codex", Program: "/bin/codex"},
-	})
+	err := server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex"}})
 	require.NoError(t, err)
-	assert.Equal(t, 1, probes, "one installed-agent probe serves every role started together")
+	require.NoError(t, server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID))
+	assert.Equal(t, 2, probes, "the guide and worker starts each check their launch options")
 	require.Len(t, fakes.core.runs, 3)
 
 	byRole := map[string]hc.RunRequest{}

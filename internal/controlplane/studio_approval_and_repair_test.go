@@ -1208,22 +1208,7 @@ func TestReviewStudioApprovalRequiresCurrentRunBinding(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, approvedG4.Approval)
 
-	// Mark the open build dropped in made_from.json (exact mechanism DropBuild uses).
-	cp.mu.Lock()
-	prov, hasProv, provErr := cp.cards.loadMadeFrom()
-	require.NoError(t, provErr)
-	if !hasProv {
-		prov = madeFromRecord{Start: build.MadeFrom.Start}
-	}
-	prov.Write = max(prov.Write, build.MadeFrom.Start.Write) + 1
-	prov.Start.Write = prov.Write
-	prov.Start.Dropped = &droppedBuild{
-		ChangeID:  build.ChangeID,
-		StartedAt: build.StartedAt,
-		Number:    build.Number,
-	}
-	require.NoError(t, cp.cards.saveMadeFrom(prov))
-	cp.mu.Unlock()
+	require.NoError(t, closeFixtureBuild(cp, user, build.ChangeID, verdictTime(build.StartedAt)))
 
 	cardAfterDrop := mustGetChange(t, cp, user, f.card.ChangeID)
 	assert.Nil(t, cardAfterDrop.Approval, "dropping a Studio build must hide its saved approval on GetChange")

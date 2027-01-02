@@ -235,8 +235,6 @@ Read `highbay://golden-path` for the review rules and
 - `get_build` reads a change's build: the revision built, whether each role
   read its assignment, the active `base_generation` and per-service `slices`
   (when building a system design's change), and the test writer's state.
-  When it reports `drafted_before_drop` after the user dropped a build, call
-  `refresh_story` and `revise_change` before the next build.
 - In a system design's build, Highbay synthesizes a shared generated base
   commit (`highbay/base-<n>-g0`), assigns each affected service slice
   (`highbay/build-<n>-<service_key>`) to up to 4 parallel Builder copies (or

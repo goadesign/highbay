@@ -668,17 +668,6 @@ type (
 	GetBuildResult = struct {
 		// Change Card identifier.
 		ChangeID string
-		// True only when the current agreed revision’s saved record of how its design
-		// was drafted predates the current actual drop: add_to_build would refuse it
-		// with drafted_before_drop. It becomes true after that drop and false once the
-		// user adopts a revision drafted after the drop, even if its request_revision
-		// is unchanged. A waiting proposal does not change this fact; ask the guide to
-		// refresh_story and revise_change from that refresh, then adopt the revision
-		// before building. False says only that this refusal does not apply, not that
-		// every other build check will pass; it is also false without an agreed
-		// revision or saved record of its draft. add_to_build rechecks concurrent
-		// changes.
-		DraftedBeforeDrop bool
 		// started carries the usable open build, including a merge already observed in
 		// Git. merged names the recorded landing for the current agreed revision.
 		// not_started means neither applies.
@@ -800,9 +789,7 @@ type (
 		Decisions []*DraftDecision
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemoval
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message string
 	}
 	// GetStudioSnapshotPayload defines the JSON payload for the highbay.get_studio_snapshot tool.
@@ -880,8 +867,8 @@ type (
 		// Where the test writer's work stands: startup with the commands to prepare,
 		// assigned with its test-writing assignment in full, reported while Highbay's
 		// check runs, findings with its assignment in full, accepted, could_not_run,
-		// dropped, replaced by a newer build, waiting while the build cannot serve
-		// material, or no_work while waiting for a build.
+		// replaced by a newer build, waiting while the build cannot serve material, or
+		// no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1311,9 +1298,7 @@ type (
 		Decisions []*DraftDecision
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemoval
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message string
 	}
 	// RefreshDrawingReviewPayload defines the JSON payload for the highbay.refresh_drawing_review tool.
@@ -1360,9 +1345,7 @@ type (
 		Decisions []*DraftDecision
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemoval
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message string
 	}
 	// RefreshStoryPayload defines the JSON payload for the highbay.refresh_story tool.
@@ -1406,9 +1389,7 @@ type (
 		Decisions []*DraftDecision
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemoval
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message string
 	}
 	// ReportDesignUpdateAttentionPayload defines the JSON payload for the highbay.report_design_update_attention tool.
@@ -1478,8 +1459,8 @@ type (
 		// Where the test writer's work stands: startup with the commands to prepare,
 		// assigned with its test-writing assignment in full, reported while Highbay's
 		// check runs, findings with its assignment in full, accepted, could_not_run,
-		// dropped, replaced by a newer build, waiting while the build cannot serve
-		// material, or no_work while waiting for a build.
+		// replaced by a newer build, waiting while the build cannot serve material, or
+		// no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -2065,13 +2046,6 @@ type (
 	}
 	// BuildBuilding is a nested type used by the generated JSON contract.
 	BuildBuilding = struct{}
-	// BuildDropped is a nested type used by the generated JSON contract.
-	BuildDropped = struct {
-		// The build's own branches that exist and hold a commit made after the build's
-		// base, where its work stays (git log <branch> shows it); empty when nothing
-		// was committed for it.
-		KeptBranches []string
-	}
 	// BuildMerged is a nested type used by the generated JSON contract.
 	BuildMerged = struct {
 		// Exact accepted target whose candidate and tests reached the project branch.
@@ -2096,8 +2070,8 @@ type (
 		Tests MergeableTestSuite
 		// False when the branch checked out in the project folder no longer holds the
 		// commit this build started from, because its history was rewritten: merging
-		// these commits brings that history back, and dropping the build and building
-		// again starts from the branch as it is.
+		// these commits brings that history back, and setting the build’s agreements
+		// aside lets the owner start a build from the branch as it is.
 		BaseInBranch bool
 	}
 	// BuildPassedTests is a nested type used by the generated JSON contract.
@@ -2308,9 +2282,9 @@ type (
 	}
 	// BuilderDropped is a nested type used by the generated JSON contract.
 	BuilderDropped = struct {
-		// Change Card of the dropped build.
+		// Change Card of the closed build.
 		ChangeID string
-		// Agreed revision of the dropped build.
+		// Agreed revision of the closed build.
 		RequestRevision string
 	}
 	// BuilderNextAction is a nested type used by the generated JSON contract.
@@ -4476,8 +4450,8 @@ type (
 		// Whether the user has taken this build: building until a verification passes,
 		// verification_unreadable when the latest result cannot be read, passed with
 		// the commits to merge, merged once the project's checked-out branch holds the
-		// commits of one passed run, or dropped after the user drops it. The project
-		// can start a new build after the open build is merged or dropped.
+		// commits of one passed run. The project can start a new build after the open
+		// build is merged or the owner sets its agreements aside.
 		Taking BuildDisposition
 	}
 	// StartupAddressFormat is a nested type used by the generated JSON contract.
@@ -4798,16 +4772,6 @@ type (
 		Step string
 		// When Highbay's check stopped.
 		CheckedAt string
-	}
-	// TestWriterDropped is a nested type used by the generated JSON contract.
-	TestWriterDropped = struct {
-		// Change Card the dropped build was for.
-		ChangeID string
-		// Change Card revision the dropped build was for.
-		RequestRevision string
-		// Number of the test writer's latest report of the dropped build: 0 when it
-		// never reported.
-		Report int
 	}
 	// TestWriterFindings is a nested type used by the generated JSON contract.
 	TestWriterFindings = struct {

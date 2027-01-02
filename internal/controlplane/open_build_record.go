@@ -55,7 +55,7 @@ type (
 		Builders *closedBuilderWork `json:"builders,omitempty"`
 		// TestWriterState and the fields after it snapshot the test writer
 		// cycle at finish, so a later work read can still name its terminal
-		// outcome (accepted, dropped or replaced). Empty on builds that
+		// outcome (accepted, withdrawn or replaced). Empty on builds that
 		// never had a test writer.
 		TestWriterState    string `json:"test_writer_state,omitempty"`
 		TestWriterRevision string `json:"test_writer_revision,omitempty"`
@@ -283,7 +283,7 @@ type (
 		// Read records delivery of the current assignment material or verdict.
 		// Finishing confirmation issues the assignment again with Read false.
 		Read bool `json:"read"`
-		// OutcomeRead records that a dropped or could_not_run outcome of
+		// OutcomeRead records that a could_not_run outcome of
 		// this cycle was already served, so repeat reads wait for the next
 		// news instead of serving that outcome again at once. It is kept
 		// apart from Read: reading the assignment material is not reading
@@ -785,7 +785,6 @@ func (s *cardStore) commitProjectBuilds(ctx context.Context, state projectBuilds
 		saved := *state.Current
 		saved.StartedAt = saved.StartedAt.UTC()
 		saved.TestWriter.CheckedAt = saved.TestWriter.CheckedAt.UTC()
-		saved.MadeFrom.Start = utcMadeFromStart(saved.MadeFrom.Start)
 		saved.CopyReviews = slices.DeleteFunc(slices.Clone(saved.CopyReviews), func(review builderCopyReview) bool {
 			_, current := saved.copyReviewByID(string(review.Evidence.ID))
 			return !current

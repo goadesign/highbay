@@ -44,9 +44,9 @@ func TestWholeJourneyThroughTheProjectServer(t *testing.T) {
 		{"the user merges the passed run's commits and the build reads merged", j.mergePassedRun},
 		{"the second change is built from the merged branch and each copy joins at its worker's read",
 			j.buildSecondChange},
-		{"the user drops the second build and the builder's copy keeps its uncommitted work",
-			j.dropSecondBuild},
-		{"a third change is built and the leftovers stay on the dropped build's branch",
+		{"the user sets aside the second agreement and the builder's copy keeps its uncommitted work",
+			j.setAsideSecondBuild},
+		{"a third change is built and the leftovers stay on the earlier build's branch",
 			j.buildThirdChange},
 	} {
 		if !t.Run(step.name, step.run) {

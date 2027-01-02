@@ -1037,7 +1037,6 @@ func TestGitIgnoresRepositoryGrafts(t *testing.T) {
 		b0,
 		"",
 		[2]string{"highbay/build-2", "highbay/tests-2"},
-		nil,
 	)
 	require.NoError(t, err)
 	assert.Equal(t, CommitCheck{

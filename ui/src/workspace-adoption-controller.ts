@@ -526,7 +526,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
   }
 
   // reconcileOpenBuild closes a Build files pane once the workspace reports
-  // another numbered Build or none: a new check, a merge or a dropped build.
+  // another numbered Build or none: a new check, a merge or a build set aside.
   // A successor target of the same Build keeps it.
   function reconcileOpenBuild(openBuild: WorkspaceOpenBuild | undefined) {
     const evidence = state.evidence;
