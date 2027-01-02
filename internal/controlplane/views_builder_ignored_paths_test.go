@@ -150,15 +150,15 @@ await until(() => page.$(":focus") === ordinary, "closing the file lost the paus
 const reopened = await openPage(origin, {storage: page.win.localStorage, search: "?view=build"});
 await until(() => reopened.$("#highbay-team-toggle[data-has-requests]"), "reopening the paused build lost Needs you");
 reopened.$("#highbay-team-toggle[data-has-requests]").click();
-const links = await until(() => {
-  const items = reopened.$$("#highbay-workspace-team-panel a").filter(item => item.textContent.includes("working copy"));
+const rows = await until(() => {
+  const items = reopened.$$("#highbay-workspace-team-panel li").filter(item => item.textContent.includes("working copy"));
   return items.length > 0 ? items : undefined;
-}, "the reopened tray lost the saved copy");
-expect(links.length === 1 && links[0].textContent.includes("2 uncommitted files, 17 ignored files"),
+}, "Team lost the saved copy when the paused build reopened");
+expect(rows.length === 1 && rows[0].textContent.includes("2 uncommitted files, 17 ignored files"),
   "the paused review was duplicated or lost its saved counts");
-links[0].click();
+rows[0].querySelector("a").click();
 await until(() => reopened.$(":focus") && reopened.$(":focus") === reopened.$(selector + " [data-copy-review-heading]"),
-  "the paused Needs you entry did not focus its review");
+  "the paused Team entry did not focus its review");
 reopened.close();
 
 check.focus();

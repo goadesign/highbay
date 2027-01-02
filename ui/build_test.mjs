@@ -16148,7 +16148,7 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
   assert.match(stickyBarReconnecting, /class="workspace-top"[\s\S]*recovery-banner" data-tone="reconnecting"/);
   assert.match(stickyBarReconnecting, /Reconnecting to Highbay/);
 
-  // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
+  // A delivery receipt says why the Builder is paused on a terminal prompt.
   const blockedTracker = conv.messageDeliveryStatus(
     [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", recipient: { type: "one", value: "builder-2" }, text: "@builder-2 status?", mentions: [{ handle: "builder-2", role: "builder", service_key: "billing" }], sent_at_ms: Date.now() }],
     [blockedBuilder],
@@ -16158,11 +16158,10 @@ test("live progress cards, Chorus delivery tracking, and the Project channel sho
   assert.equal(blockedTracker?.phase, "blocked");
   const blockedReceiptHtml = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, {
     tracker: blockedTracker,
-    onOpenChannel: () => {},
-    compact: true,
   }));
+  assert.match(blockedReceiptHtml, /paused on a terminal prompt|Waiting for you in terminal/);
   assert.equal(blockedReceiptHtml.includes("Open terminal"), false,
-    "DeliveryStatusLine must not duplicate StageAttentionBanner's Open terminal button");
+    "the terminal prompt remains actionable in Team");
 
   // 7aa. resolveAddressedRole never falls back to roles[0] when no Architect or addressed role exists.
   assert.equal(
@@ -26045,7 +26044,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   const opened = [];
   const recovery = { composer, openTerminal: (role) => opened.push(role.handle) };
   const render = (tracker, activeRecovery = true) => React.act(() => root.render(React.createElement(DeliveryStatusLine, {
-    tracker, inChannel: true, recovery: activeRecovery ? recovery : undefined,
+    tracker, recovery: activeRecovery ? recovery : undefined,
   })));
   const detail = () => document.querySelector('[role="dialog"]');
   const trigger = () => host.querySelector('button[aria-haspopup="dialog"]');

@@ -12780,26 +12780,16 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 10px;
-    margin-block-start: var(--s2);
-    padding: 8px 12px;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: var(--surface-2);
-    font-size: 12.5px;
-  }
-  .delivery-status[data-compact=true] {
-    margin: 0;
-    background: var(--surface);
-    box-shadow: var(--shadow-lg);
-  }
-  .delivery-status[data-in-channel=true] {
     inline-size: min(100%, 840px);
     margin: 0 auto;
     padding: 5px 10px;
     font-size: 12px;
     flex: none;
   }
-  .delivery-status[data-in-channel=true][data-recovery=true] {
+  .delivery-status[data-recovery=true] {
     padding-block: 2px;
   }
   .delivery-indicator {
@@ -47658,7 +47648,7 @@ children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("path", { d: paths[name]
 );
 }
 
-var import_react7 = __toESM(require_react(), 1), NARROW_TOAST_MEDIA = "(max-width: 680px)", EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]', LIVE_ITEM_POSITION = "live-item-position", REVEAL_AFTER_MOVE = "reveal-after-move";
+var import_react7 = __toESM(require_react(), 1), NARROW_EDITABLE_MEDIA = "(max-width: 680px)", EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]', LIVE_ITEM_POSITION = "live-item-position", REVEAL_AFTER_MOVE = "reveal-after-move";
 function motionDuration(style, token) {
 let duration3 = /^([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(ms|s)$/i.exec(style.getPropertyValue(token).trim());
 return duration3 === null ? Number.NaN : Number(duration3[1]) * (duration3[2].toLowerCase() === "s" ? 1e3 : 1);
@@ -47707,7 +47697,7 @@ let [transition, setTransition] = (0, import_react7.useState)({ done, settling: 
 return transition.done !== done ? setTransition({ done, settling: done && enabled }) : transition.settling && !enabled && setTransition({ done, settling: !1 }), transition.settling && enabled;
 }
 function isNarrowEditableFocused() {
-if (typeof window > "u" || typeof document > "u" || typeof window.matchMedia != "function" || !window.matchMedia(NARROW_TOAST_MEDIA).matches)
+if (typeof window > "u" || typeof document > "u" || typeof window.matchMedia != "function" || !window.matchMedia(NARROW_EDITABLE_MEDIA).matches)
 return !1;
 let active = document.activeElement;
 return active instanceof HTMLElement ? active.isContentEditable || active.matches(EDITABLE_FOCUS_SELECTOR) : !1;
@@ -144803,11 +144793,8 @@ tracker,
 offline = !1,
 serviceTitles,
 singleServiceKey,
-onOpenChannel,
 startRole,
-recovery,
-compact = !1,
-inChannel = !1
+recovery
 }) {
 let { phase, agent, queuedCount, sent, terminalActivity } = tracker, name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey), errorID = (0, import_react77.useId)(), messageKey = teamMessageRefKey(teamMessageToRef(sent)), start = phase === "offline" && canStartRoleSession(agent) ? startRole : void 0, starting = start !== void 0 && matchesStart(start.pending, agent.role, agent.service_key, messageKey), failure2 = phase === "offline" ? startRole?.failure : void 0, error62 = failure2 != null && matchesStart(failure2.target, agent.role, agent.service_key, messageKey) ? failure2.message : void 0, animate = !offline && agent.availability === "running" && phase === "waking", countPrefix = queuedCount > 1 ? "".concat(queuedCount, " messages sent") : "Sent", showRecovery = recovery !== void 0 && !offline && phase === "unread" && agent.agent_state.type === "idle" && agent.agent_state.value.session === "waiting" && agent.has_terminal, summary;
 switch (phase) {
@@ -144840,8 +144827,6 @@ return /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)(
 "div",
 {
 className: "delivery-status",
-"data-compact": compact || void 0,
-"data-in-channel": inChannel || void 0,
 "data-phase": phase,
 "data-animated": animate || void 0,
 "data-recovery": showRecovery || void 0,
@@ -144857,8 +144842,7 @@ recovery
 },
 JSON.stringify([messageKey, agent.handle, agent.terminal_managed, agent.state_since])
 ) : /* @__PURE__ */ (0, import_jsx_runtime104.jsx)("strong", { className: "delivery-summary", children: summary }) }),
-/* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("span", { className: "delivery-actions", children: [
-start !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
+/* @__PURE__ */ (0, import_jsx_runtime104.jsx)("span", { className: "delivery-actions", children: start !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(
 WorkspaceWriteButton,
 {
 variant: "secondary",
@@ -144867,9 +144851,7 @@ disabled: offline || start.pending !== null,
 onClick: () => start.onStart(agent, messageKey),
 children: starting ? "Starting ".concat(name, "\u2026") : "Start ".concat(name)
 }
-) : null,
-compact && onOpenChannel !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime104.jsx)(LinkButton, { variant: "text", onClick: onOpenChannel, children: "Channel" }) : null
-] }),
+) : null }),
 error62 === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime104.jsxs)("p", { id: errorID, className: "delivery-error", role: "alert", children: [
 "Couldn't start ",
 name,
@@ -145316,8 +145298,7 @@ offline,
 serviceTitles,
 singleServiceKey,
 startRole,
-recovery: active && team?.chorus_status === "connected" ? { composer, openTerminal: onTerminal } : void 0,
-inChannel: !0
+recovery: active && team?.chorus_status === "connected" ? { composer, openTerminal: onTerminal } : void 0
 }
 ),
 /* @__PURE__ */ (0, import_jsx_runtime105.jsxs)("form", { className: "workspace-channel-compose", onSubmit: (event) => {

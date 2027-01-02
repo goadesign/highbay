@@ -1855,7 +1855,7 @@ reopened.close();
 }
 
 // TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest proves:
-//  1. Open person questions surface in the anchored Needs you tray
+//  1. Open person questions appear in Team
 //     without injecting an in-flow banner or LiveTeamCard above Proposal reading;
 //  2. Respond sends a reply to the saved question's original Project channel post.
 //     Dismiss closes the question without posting and Activity keeps its unsent draft.
@@ -1975,23 +1975,23 @@ expect(page.$(".agent-you-callout") === null && page.$(".live-team-card") === nu
   "Proposal surface must not inject in-flow AgentMessageCallout or duplicate LiveTeamCard");
 expect(needsBtn.textContent.includes("Needs you"), "the bar omits the waiting count");
 
-// Open anchored Needs you tray directly over the active Proposal.
+// Open Team beside the active Proposal.
 needsBtn.click();
-const tray = await until(() => page.$("#highbay-workspace-team-panel"), "anchored Needs you tray did not open");
-expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
-expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("Should Sev-1 canary"),
-  "Needs you tray did not display the Skeptic's question");
-expect(tray.querySelector(".workspace-team-entry-detail").textContent.includes("Sev-1 canary rollbacks require responder sign-off"),
+const team = await until(() => page.$("#highbay-workspace-team-panel"), "Team did not open");
+expect(page.text("main h1").length > 0, "opening Team lost the active Proposal");
+expect(team.textContent.includes("Skeptic") && team.textContent.includes("Should Sev-1 canary"),
+  "Team did not display the Skeptic's question");
+expect(team.querySelector(".workspace-team-entry-detail").textContent.includes("Sev-1 canary rollbacks require responder sign-off"),
   "Needs you must preview the question");
-expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it") && !tray.textContent.includes("Show full message"),
-  "Needs you tray leaked @You, ambiguous Got it copy, or inline Show full message toggle");
-const options = tray.querySelector('[aria-label="Options for Skeptic"]');
+expect(!team.textContent.includes("@You") && !team.textContent.includes("Got it") && !team.textContent.includes("Show full message"),
+  "Team leaked @You, ambiguous Got it copy, or inline Show full message toggle");
+const options = team.querySelector('[aria-label="Options for Skeptic"]');
 options.focus();
 options.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 const readBtn = await until(() => page.$$('[role="menuitem"]').find(item => item.textContent === "Read in Project channel"),
   "the question did not offer its original post");
 readBtn.click();
-await until(() => page.$("#highbay-workspace-team-panel") === null, "Read message did not close Needs you tray");
+await until(() => page.$("#highbay-workspace-team-panel") === null, "Read in Project channel did not close Team");
 await until(() => page.text(".workspace-messages").includes("Option A: always require on-call approval."),
   "Read message did not open Project channel to the full Skeptic question");
 expect(page.sent("POST", "/team/messages").length === 0, "Read message must not send a chat message");
@@ -2107,11 +2107,11 @@ await until(() => composer.value === "", "composer did not clear after departed 
 page.$(".dp-close").click();
 await until(() => page.$(".workspace-channel textarea") === null, "Project channel did not close");
 page.$("#highbay-team-toggle[data-has-requests]").click();
-const trayForReply = await until(() => page.$("#highbay-workspace-team-panel"), "Needs you tray did not reopen");
-expect(trayForReply.querySelector(".workspace-team-entry-detail").textContent.includes("Option A: always require on-call approval."),
-  "Needs you tray must show the typed question with its options, unchanged by loading Project channel");
-const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Respond");
-expect(replyBtn !== undefined, "Needs you tray message item had no Respond button");
+const teamForReply = await until(() => page.$("#highbay-workspace-team-panel"), "Team did not reopen");
+expect(teamForReply.querySelector(".workspace-team-entry-detail").textContent.includes("Option A: always require on-call approval."),
+  "Team must show the typed question with its options, unchanged by loading Project channel");
+const replyBtn = Array.from(teamForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Respond");
+expect(replyBtn !== undefined, "the Team question had no Respond button");
 replyBtn.click();
 const respondPane = '[data-response-kind="question"]';
 const replyComposer = await until(() => page.$(respondPane + " textarea"),
@@ -2143,7 +2143,7 @@ const nextDraft = await until(() => page.$(respondPane + " textarea"), "the repl
 const unsentWords = "Keep the rollback window.\n\nNotify the responder before retrying.";
 page.type(nextDraft, unsentWords);
 const dismissBtn = page.$$(respondPane + " button").find(button => button.textContent.trim() === "Dismiss");
-expect(dismissBtn !== null, "Needs you tray question item had no Dismiss button");
+expect(dismissBtn !== null, "Respond had no Dismiss button");
 dismissBtn.click();
 await until(() => page.sent("POST", "/team/questions/q-skeptic-1/dismiss")[0],
   "clicking Dismiss did not call POST /team/questions/q-skeptic-1/dismiss");

@@ -733,15 +733,17 @@ await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => stat
 await until(() => card()?.textContent.includes("Applied · Wording only"), "the open history pane stayed pending after the one failed read");
 expect(page.$(".dp") !== null && page.doc.activeElement === text && card().querySelector("pre") === text &&
   text.textContent === input.edited, "the pane lost the expanded text or its focus as the edit moved into history");
-expect(page.text(".dp").includes("Earlier") && history()?.textContent === "History", "the pane and its button count disagree");
+const historyPane = () => card()?.closest(".dp");
+expect(historyPane()?.textContent.includes("Earlier") && history()?.textContent === "History", "the pane and its button count disagree");
 expect(new URLSearchParams(page.win.location.search).get("revision") === applied.status.request_revision,
   "the pane updated before the live proposal was read");
 expect(page.$(".workspace-channel textarea")?.value === words && page.sent("POST", "/team/messages").length === 0,
   "the retry changed or sent the draft");
-page.$('.dp button[aria-label="Back to your request"]').click();
-await until(() => page.$(".dp") === null, "the history pane did not close");
+historyPane().querySelector('button[aria-label="Back to your request"]').click();
+await until(() => !historyPane(), "the history pane did not close");
+expect(page.$(".workspace-channel textarea")?.value === words, "closing History lost the Project channel draft");
 history().click();
-await until(() => page.$(".dp") !== null && card()?.textContent.includes("Applied · Wording only"),
+await until(() => historyPane() && card()?.textContent.includes("Applied · Wording only"),
   "the applied edit did not appear when reopening the same pane");
 page.close();
 `)

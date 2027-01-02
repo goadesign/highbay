@@ -30,11 +30,8 @@ export interface DeliveryStatusLineProps {
   offline?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
-  onOpenChannel?: () => void;
   startRole?: DeliveryStartAction;
   recovery?: DeliveryRecovery;
-  compact?: boolean;
-  inChannel?: boolean;
 }
 
 // DeliveryStatusLine renders what Highbay knows about a sent message: its
@@ -44,11 +41,8 @@ export function DeliveryStatusLine({
   offline = false,
   serviceTitles,
   singleServiceKey,
-  onOpenChannel,
   startRole,
   recovery,
-  compact = false,
-  inChannel = false,
 }: DeliveryStatusLineProps) {
   const { phase, agent, queuedCount, sent, terminalActivity } = tracker;
   const name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey);
@@ -107,8 +101,6 @@ export function DeliveryStatusLine({
   return (
     <div
       className="delivery-status"
-      data-compact={compact || undefined}
-      data-in-channel={inChannel || undefined}
       data-phase={phase}
       data-animated={animate || undefined}
       data-recovery={showRecovery || undefined}
@@ -132,9 +124,6 @@ export function DeliveryStatusLine({
           >
             {starting ? `Starting ${name}…` : `Start ${name}`}
           </WorkspaceWriteButton>
-        ) : null}
-        {compact && onOpenChannel !== undefined ? (
-          <LinkButton variant="text" onClick={onOpenChannel}>Channel</LinkButton>
         ) : null}
       </span>
       {error === undefined ? null : (

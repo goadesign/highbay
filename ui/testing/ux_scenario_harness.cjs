@@ -91,8 +91,8 @@ const BOOTSTRAP_COLLECTORS =
               const sources = entry.sources || [];
               const page = sources.filter(({ node }) =>
                 !(node instanceof Element ? node : node?.parentElement)?.closest(".workspace-team-bar"));
-              // The closed Agents box and the page often change in the same
-              // frame, since both show the same update. The box's own moves
+              // The bottom bar and the page often change in the same
+              // frame, since both show the same update. The bar's own moves
               // never count as the page's: a frame that moved both scores the
               // page's sources alone. Chrome names at most five sources, so a
               // page box beyond them goes unscored in such a frame.
@@ -3018,20 +3018,19 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     throw new Error("verify-repair-recovery: could not open Validate from Build completion");
   }
   const review = `Array.from(document.querySelectorAll("#highbay-workspace-team-panel .workspace-team-entry a"))
-    .find(link => link.href === ${JSON.stringify(opened)} && link.textContent.trim() === "Review")`;
+    .find(link => link.href === ${JSON.stringify(opened)} && link.textContent.trim() === "Review result")`;
   if ((await until(tab, `Boolean(${review})`)).timed_out) {
-    throw new Error("verify-repair-recovery: Needs you must offer the same passed run as Review result");
+    throw new Error("verify-repair-recovery: Team must offer Review result for the same passed run as Build");
   }
-  const trayDetail = "Ready to merge";
-  const trayCopy = await evaluate(tab, `(() => {
+  const teamCopy = await evaluate(tab, `(() => {
     const link = (${review});
     return {
       title: link.closest("li").querySelector(".workspace-team-entry-title")?.innerText.trim(),
       detail: link.closest("li").querySelector(".workspace-team-entry-detail")?.innerText.trim(),
     };
   })()`);
-  if (trayCopy.detail !== trayDetail) {
-    throw new Error(`verify-repair-recovery: Needs you must name the passed outcome, got ${JSON.stringify(trayCopy.detail)}`);
+  if (teamCopy.detail !== "Ready to merge") {
+    throw new Error(`verify-repair-recovery: Team must name the passed outcome, got ${JSON.stringify(teamCopy.detail)}`);
   }
   const { result: { objectId } } = await tab.dt.send("Runtime.evaluate", { expression: review }, tab.sessionId);
   const { nodes: [accessibleLink] } = await tab.dt.send("Accessibility.getPartialAXTree", {
@@ -5769,10 +5768,25 @@ async function setQuestionActivity(tab, expanded, inlineAllowed = false) {
   if (!open) await openActivityWithPointer(tab);
 }
 
-// Open the Activity disclosure with trusted pointer input so focus styling
+// Open Activity from Project options with trusted pointer input so focus styling
 // reflects the way a person clicked the panel.
 async function openActivityWithPointer(tab) {
-  await openProjectOption(tab, "Activity");
+  const activity = `Array.from(document.querySelectorAll('[role="menuitem"]'))
+    .find(item => item.textContent.trim() === "Activity")`;
+  for (const control of ['document.querySelector(\'button[aria-label="Project options"]\')', activity]) {
+    const point = await until(tab, `(() => {
+      const button = ${control};
+      if (button == null) return null;
+      const box = button.getBoundingClientRect();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    })()`);
+    if (point.timed_out) throw new Error("Project options did not make Activity reachable");
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await tab.dt.send("Input.dispatchMouseEvent", { ...point.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+    }
+  }
   if ((await until(tab, `document.querySelector('#highbay-agents[data-state="open"][data-tab="activity"]') !== null`)).timed_out) {
     throw new Error("Project options did not open Activity");
   }

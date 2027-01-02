@@ -2567,6 +2567,17 @@ async function runRespondScenario(dt, input) {
       !document.querySelector('#highbay-agents [role="tab"][data-state="active"]')?.textContent.includes('Project channel')`,
       "All activity did not replace Team with Activity");
     await capture("team-activity");
+    await setViewport(tab, 1440, 900);
+    await ready(`(() => {
+      const activity = document.querySelector('#highbay-agents[data-state="open"]');
+      const bar = document.querySelector(".workspace-team-bar");
+      const team = ${teamButton};
+      if (!activity || !bar || !team?.textContent.includes("Needs you 3")) return false;
+      const box = team.getBoundingClientRect();
+      return Math.abs(activity.getBoundingClientRect().bottom - bar.getBoundingClientRect().top) <= 1 &&
+        team.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })()`, "Desktop Activity covered the waiting count or left a gap above the bar");
+    await setViewport(tab, 390, 844, true);
     await evaluate(tab, `document.querySelector('#highbay-dock-close').click()`);
     await ready(`document.activeElement === (${teamButton})`, "Closing Activity did not return to Team");
     await sendKey("j", 74, 2);
@@ -3176,7 +3187,7 @@ async function runArchitectureRepairScenario(dt, input) {
     })()`);
     if (passiveNeedsYou.hasToggle) {
       if ((await until(tabA, `Boolean(document.getElementById("highbay-workspace-team-panel"))`)).timed_out) {
-        throw new Error("Needs you tray failed to open during passive-wait check");
+        throw new Error("Team failed to open during passive-wait check");
       }
       const featureInTray = await evaluate(tabA, `(() => {
         const tray = document.getElementById("highbay-workspace-team-panel");

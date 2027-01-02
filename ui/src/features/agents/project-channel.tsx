@@ -681,7 +681,6 @@ export function ProjectChannel({
           singleServiceKey={singleServiceKey}
           startRole={startRole}
           recovery={active && team?.chorus_status === "connected" ? { composer, openTerminal: onTerminal } : undefined}
-          inChannel
         />
       )}
       <form className="workspace-channel-compose" onSubmit={(event) => {

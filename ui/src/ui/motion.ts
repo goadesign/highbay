@@ -6,7 +6,7 @@ export interface PresenceState {
   readonly state: "open" | "closing";
 }
 
-const NARROW_TOAST_MEDIA = "(max-width: 680px)";
+const NARROW_EDITABLE_MEDIA = "(max-width: 680px)";
 const EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
 const LIVE_ITEM_POSITION = "live-item-position";
 const REVEAL_AFTER_MOVE = "reveal-after-move";
@@ -95,11 +95,10 @@ export function useCheckSettling(done: boolean, enabled: boolean): boolean {
 }
 
 // isNarrowEditableFocused reports whether a phone-width viewport currently has
-// keyboard focus inside an editable control outside the arrival toast, so the
-// toast stays quiet instead of occluding active drafting or virtual keyboards.
+// keyboard focus inside an editable control.
 export function isNarrowEditableFocused(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
-  if (typeof window.matchMedia !== "function" || !window.matchMedia(NARROW_TOAST_MEDIA).matches) {
+  if (typeof window.matchMedia !== "function" || !window.matchMedia(NARROW_EDITABLE_MEDIA).matches) {
     return false;
   }
   const active = document.activeElement;

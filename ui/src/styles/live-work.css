@@ -1,24 +1,12 @@
-/* Quick message and its in-channel delivery state. */
+/* Message delivery state in Project channel. */
 .delivery-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  margin-block-start: var(--s2);
-  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface-2);
-  font-size: 12.5px;
-}
-
-.delivery-status[data-compact="true"] {
-  margin: 0;
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-}
-
-.delivery-status[data-in-channel="true"] {
   inline-size: min(100%, 840px);
   margin: 0 auto;
   padding: 5px 10px;
@@ -26,7 +14,7 @@
   flex: none;
 }
 
-.delivery-status[data-in-channel="true"][data-recovery="true"] {
+.delivery-status[data-recovery="true"] {
   padding-block: 2px;
 }
 
