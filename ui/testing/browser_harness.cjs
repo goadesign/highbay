@@ -388,6 +388,21 @@ async function until(tab, expression) {
   }
 }
 
+// settledScrollTop waits for the gesture to reach the requested position and
+// for that offset to hold across four more frames before the test changes the page.
+async function settledScrollTop(tab, position, ready) {
+  const settled = await until(tab, `(async () => {
+    if (!(${ready})) return null;
+    const top = ${position};
+    for (let frame = 0; frame < 4; frame++) {
+      await new Promise(requestAnimationFrame);
+      if (${position} !== top || !(${ready})) return null;
+    }
+    return { top };
+  })()`);
+  return settled.value?.top;
+}
+
 async function settle(tab, select, min, stillOpen = () => false) {
   const deadline = Date.now() + STEP_TIMEOUT_MS;
   const settled = (r) => r.failure !== "" || (r.sent_headers !== null && (r.status !== 0 || stillOpen(r)));
@@ -7163,8 +7178,8 @@ async function runFirstBriefScenario(dt, input, facts) {
         return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
       })()`);
       await tab.dt.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...point, deltaX: 0, deltaY }, tab.sessionId);
-      if ((await until(tab, ready)).timed_out) throw new Error(`Could not scroll the request to the ${label}`);
-      const beforeCollapse = await evaluate(tab, scrollPosition);
+      const beforeCollapse = await settledScrollTop(tab, `${scrollPosition}.stage`, ready);
+      if (beforeCollapse === undefined) throw new Error(`Could not settle the request scroll at the ${label}`);
       if (input.capture_directory) {
         await captureScreenshot(tab, path.join(input.capture_directory, `agents-reading-${label}-open.png`));
       }
@@ -7177,23 +7192,25 @@ async function runFirstBriefScenario(dt, input, facts) {
       }
       const collapsed = await evaluate(tab, scrollPosition);
       const collapsedTop = Math.max(collapsed.body, collapsed.document);
-      const expectedTop = Math.min(beforeCollapse.stage, Math.max(collapsed.bodyRange, collapsed.documentRange));
+      const expectedTop = Math.min(beforeCollapse, Math.max(collapsed.bodyRange, collapsed.documentRange));
       if (Math.abs(collapsedTop - expectedTop) > 1) {
         throw new Error(`Closing Agents lost the request reading position at the ${label}: ` +
-          JSON.stringify({ beforeCollapse, collapsed }));
+          JSON.stringify({ expectedTop, beforeCollapse, collapsed }));
       }
       if (input.capture_directory) {
         await captureScreenshot(tab, path.join(input.capture_directory, `agents-reading-${label}-collapsed.png`));
       }
-      let reopenTop = beforeCollapse.stage;
+      let reopenTop = beforeCollapse;
       if (label === "middle") {
+        const closedScrollTop = `(() => {
+          const bounds = ${scrollPosition};
+          return Math.max(bounds.body, bounds.document);
+        })()`;
         await tab.dt.send("Input.dispatchMouseEvent", {
           type: "mouseWheel", ...point, deltaX: 0, deltaY: -200,
         }, tab.sessionId);
-        if ((await until(tab, `${scrollPosition}.body < ${collapsed.body}`)).timed_out) {
-          throw new Error("The request could not scroll while Agents was closed");
-        }
-        reopenTop = (await evaluate(tab, scrollPosition)).body;
+        reopenTop = await settledScrollTop(tab, closedScrollTop, `${closedScrollTop} < ${collapsedTop}`);
+        if (reopenTop === undefined) throw new Error("The request scroll did not settle after scrolling up with Agents closed");
       }
       await openWorkspaceOption(tab, "Activity");
       const resumed = await until(tab, `(() => {
@@ -7201,8 +7218,9 @@ async function runFirstBriefScenario(dt, input, facts) {
         return !!(${activity}) && Math.abs(bounds.stage - Math.min(${reopenTop}, bounds.stageRange)) <= 1;
       })()`);
       if (resumed.timed_out) {
+        const actual = await evaluate(tab, scrollPosition);
         throw new Error(`Reopening Agents lost the request reading position at the ${label}: ` +
-          JSON.stringify(await evaluate(tab, scrollPosition)));
+          JSON.stringify({ expectedTop: Math.min(reopenTop, actual.stageRange), actual }));
       }
     }
     await setViewport(tab, 390, 844, true);
@@ -7684,8 +7702,9 @@ async function runFirstBriefScenario(dt, input, facts) {
       }
       const before = await evaluate(tab, scrollTop);
       await scroll();
-      if ((await until(tab, `${scrollTop} > ${before} + 150 &&
-        document.activeElement === window.__scrollSave`)).timed_out) {
+      const scrolled = await settledScrollTop(tab, scrollTop,
+        `${scrollTop} > ${before} + 150 && document.activeElement === window.__scrollSave`);
+      if (scrolled === undefined) {
         const after = await evaluate(tab, `({ position: ${scrollPosition}, focused: document.activeElement === window.__scrollSave,
           button: window.__scrollSave.getBoundingClientRect().toJSON() })`);
         throw new Error(label + " did not move the reading position while Save kept focus: " + JSON.stringify({ before, after }));
