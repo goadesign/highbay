@@ -20,7 +20,7 @@ export function ProgressChecklist({ steps, milestones, currentMark, label }: {
           data-current-mark={step.status === "in_progress" ? currentMark : undefined}
           aria-current={step.status === "in_progress" ? "step" : undefined}>
           <span className="progress-step-mark" aria-hidden="true">
-            <StepIcon status={step.status} waiting={currentMark === "waiting"} />
+            <StepIcon status={step.status} />
           </span>
           <span className="progress-step-copy">
             <span>{step.title}</span>
@@ -33,7 +33,7 @@ export function ProgressChecklist({ steps, milestones, currentMark, label }: {
           data-current-mark={milestone.status === "in_progress" ? currentMark : undefined}
           aria-current={milestone.status === "in_progress" ? "step" : undefined}>
           <span className="progress-step-mark" aria-hidden="true">
-            <StepIcon status={milestone.status} waiting={currentMark === "waiting"} />
+            <StepIcon status={milestone.status} />
           </span>
           <span className="progress-step-copy">
             <span>{milestone.title}</span>
@@ -45,10 +45,9 @@ export function ProgressChecklist({ steps, milestones, currentMark, label }: {
   );
 }
 
-// StepIcon gives finished and waiting steps recognizable marks without motion.
-function StepIcon({ status, waiting }: { status: ProgressStep["status"] | ProgressMilestone["status"]; waiting: boolean }) {
+// StepIcon marks completed or failed steps with a check or cross.
+function StepIcon({ status }: { status: ProgressStep["status"] | ProgressMilestone["status"] }) {
   if (status === "done") return <Icon name="check" />;
   if (status === "failed") return <Icon name="close" />;
-  if (status === "in_progress" && waiting) return <Icon name="warn" />;
   return null;
 }

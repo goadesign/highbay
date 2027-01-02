@@ -604,7 +604,14 @@
   border-style: solid;
   border-color: var(--warning);
   background: var(--warning-soft);
-  color: var(--warning);
+}
+
+.progress-checklist > li[data-current-mark="waiting"] .progress-step-mark::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--warning);
 }
 
 .progress-checklist > li[data-current-mark="neutral"] .progress-step-mark {

@@ -2131,7 +2131,13 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     border-style: solid;
     border-color: var(--warning);
     background: var(--warning-soft);
-    color: var(--warning);
+  }
+  .progress-checklist > li[data-current-mark=waiting] .progress-step-mark:after {
+    content: "";
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: var(--warning);
   }
   .progress-checklist > li[data-current-mark=neutral] .progress-step-mark {
     border-style: solid;
@@ -4252,6 +4258,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   @container agents-panel (max-width: 600px) {
     .activity-panel-reply-row {
+      align-items: center;
       flex-wrap: wrap;
       justify-content: flex-end;
     }
@@ -130140,7 +130147,7 @@ steps.map((step, index2) => /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)(
 "data-current-mark": step.status === "in_progress" ? currentMark : void 0,
 "aria-current": step.status === "in_progress" ? "step" : void 0,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(StepIcon, { status: step.status, waiting: currentMark === "waiting" }) }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(StepIcon, { status: step.status }) }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("span", { className: "progress-step-copy", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: step.title }),
 step.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-detail", children: step.detail })
@@ -130158,7 +130165,7 @@ step.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("s
 "data-current-mark": milestone.status === "in_progress" ? currentMark : void 0,
 "aria-current": milestone.status === "in_progress" ? "step" : void 0,
 children: [
-/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(StepIcon, { status: milestone.status, waiting: currentMark === "waiting" }) }),
+/* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-mark", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(StepIcon, { status: milestone.status }) }),
 /* @__PURE__ */ (0, import_jsx_runtime62.jsxs)("span", { className: "progress-step-copy", children: [
 /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { children: milestone.title }),
 milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.jsx)("span", { className: "progress-step-detail", children: milestone.detail })
@@ -130169,8 +130176,8 @@ milestone.detail === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime62.js
 ))
 ] });
 }
-function StepIcon({ status, waiting }) {
-return status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "check" }) : status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "close" }) : status === "in_progress" && waiting ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "warn" }) : null;
+function StepIcon({ status }) {
+return status === "done" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "check" }) : status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(Icon, { name: "close" }) : null;
 }
 
 var import_jsx_runtime63 = __toESM(require_jsx_runtime(), 1);
@@ -133377,19 +133384,34 @@ states.some((state) => hasOwnPage(state) && state.recovery === "retry") ? /* @__
 ] });
 }
 
-var personReplyPrefix = "person-question:";
-function restoreAgentMessage(storageKey, channel) {
-let raw = storedValue(storageKey);
-if (raw !== null)
+var personReplyPrefix = "person-question:", newerDraftNotice = "Another tab saved a newer draft. Your draft is still here.";
+function readAgentMessage(storageKey, channel, parent) {
+let savedValue;
 try {
-let value = JSON.parse(raw);
-if (!Array.isArray(value)) return;
-let stored = value, [words, seq, sentAt] = stored;
-if (typeof words != "string") return;
-if (seq === null && sentAt === null) return { storageKey, words, sending: !1 };
-if (typeof seq == "number" && Number.isSafeInteger(seq) && seq > 0 && typeof sentAt == "number" && Number.isSafeInteger(sentAt) && sentAt >= 0)
-return { storageKey, words, parent: { channel, seq, sent_at_ms: sentAt }, sending: !1 };
+savedValue = window.localStorage.getItem(storageKey);
 } catch {
+}
+let empty = { storageKey, savedValue, words: "", parent, sending: !1 };
+if (savedValue == null) return empty;
+try {
+let value = JSON.parse(savedValue);
+if (!Array.isArray(value)) return empty;
+let stored = value, [words, seq, sentAt] = stored;
+if (typeof words != "string") return empty;
+if (seq === null && sentAt === null) return { ...empty, words, parent: void 0 };
+if (typeof seq == "number" && Number.isSafeInteger(seq) && seq > 0 && typeof sentAt == "number" && Number.isSafeInteger(sentAt) && sentAt >= 0)
+return { ...empty, words, parent: { channel, seq, sent_at_ms: sentAt } };
+} catch {
+}
+return empty;
+}
+function writeAgentMessage(key, expected, value) {
+if (expected === void 0) return "blocked";
+try {
+let storage = window.localStorage;
+return storage.getItem(key) !== expected ? "newer" : (value !== expected && (value === null ? storage.removeItem(key) : storage.setItem(key, value)), "saved");
+} catch {
+return "blocked";
 }
 }
 function personReplyKey(question) {
@@ -133421,8 +133443,8 @@ let identity = JSON.parse(storageKey.slice(prefix.length));
 if (!Array.isArray(identity)) continue;
 let [teamName, key] = identity;
 if (teamName !== team.team || typeof key != "string" || !key.startsWith(personReplyPrefix) || state.agentMessageDrafts.has(key)) continue;
-let draft = restoreAgentMessage(storageKey, team.channel);
-draft?.parent !== void 0 && draft.words !== "" && state.agentMessageDrafts.set(key, draft);
+let draft = readAgentMessage(storageKey, team.channel);
+draft.parent !== void 0 && draft.words !== "" && state.agentMessageDrafts.set(key, draft);
 } catch {
 }
 }
@@ -133437,7 +133459,7 @@ function preparePersonReply(team, question) {
 openMessageDraft(team, personReplyKey(question), question.message);
 }
 function openMessageDraft(team, key, parent) {
-let storageKey = prefix + JSON.stringify([team.team, key]), saved = state.agentMessageDrafts.get(key) ?? restoreAgentMessage(storageKey, team.channel), draft = saved !== void 0 && draftHasContent(saved) ? saved : { storageKey, words: "", parent, sending: !1 };
+let storageKey = prefix + JSON.stringify([team.team, key]), current = state.agentMessageDrafts.get(key), draft = current?.storageKey === storageKey && (current.sending || draftHasContent(current)) ? current : readAgentMessage(storageKey, team.channel, parent);
 state.agentMessageDrafts.set(key, draft), host.render();
 }
 function closeAgentMessage() {
@@ -133447,31 +133469,23 @@ key === null || state.agentMessageDrafts.get(key)?.sending || (state.agentCompos
 function discardAgentMessage(key) {
 let draft = state.agentMessageDrafts.get(key);
 if (draft === void 0 || draft.sending || !draftHasContent(draft)) return;
-let saved = storedAgentReply(draft), error62;
-try {
-let storage = window.localStorage, current = storage.getItem(draft.storageKey);
-current !== null && current !== saved ? error62 = "Another tab saved a newer draft. Your draft is still here." : current !== null && storage.removeItem(draft.storageKey);
-} catch {
-error62 = "This browser couldn\u2019t discard your draft. Your draft is still here.";
-}
-if (error62 !== void 0) {
-state.agentMessageDrafts.set(key, { ...draft, error: error62 }), host.render();
+let saved = storedAgentReply(draft), discarded = writeAgentMessage(draft.storageKey, draft.savedValue, null);
+if (discarded !== "saved") {
+let storageError = discarded === "newer" ? newerDraftNotice : "This browser couldn\u2019t discard your draft. Your draft is still here.";
+state.agentMessageDrafts.set(key, { ...draft, storageError }), host.render();
 return;
 }
-return state.agentComposerKey === key ? state.agentMessageDrafts.set(key, { storageKey: draft.storageKey, parent: draft.parent, words: "", sending: !1 }) : state.agentMessageDrafts.delete(key), host.render(), () => {
+return state.agentComposerKey === key ? state.agentMessageDrafts.set(key, {
+storageKey: draft.storageKey,
+savedValue: null,
+parent: draft.parent,
+words: "",
+sending: !1
+}) : state.agentMessageDrafts.delete(key), host.render(), () => {
 let current = state.agentMessageDrafts.get(key);
 if (current !== void 0 && (current.storageKey !== draft.storageKey || current.sending || draftHasContent(current) || (current.parent && teamMessageRefKey(current.parent)) !== (draft.parent && teamMessageRefKey(draft.parent)))) return "newer";
-if (saved === null)
-try {
-if (window.localStorage.getItem(draft.storageKey) !== null) return "newer";
-} catch {
-return "blocked";
-}
-else {
-let result = restoreStoredValue(draft.storageKey, saved);
-if (result !== "restored") return result;
-}
-return state.agentMessageDrafts.set(key, { ...draft, error: void 0 }), host.render(), "restored";
+let restored = writeAgentMessage(draft.storageKey, null, saved);
+return restored !== "saved" ? restored : (state.agentMessageDrafts.set(key, { ...draft, savedValue: saved, error: void 0, storageError: void 0 }), host.render(), "restored");
 };
 }
 function storedAgentReply({ words, parent }) {
@@ -133480,18 +133494,23 @@ return words === "" ? null : JSON.stringify([words, parent?.seq, parent?.sent_at
 function activityTextAtRisk() {
 return [...state.agentMessageDrafts.values()].flatMap((draft) => {
 if (draft.words === "") return [];
-let saved = restoreAgentMessage(draft.storageKey, draft.parent?.channel ?? "");
-return saved !== void 0 && storedAgentReply(saved) === storedAgentReply(draft) ? [] : [draft.words];
+let saved = readAgentMessage(draft.storageKey, draft.parent?.channel ?? "");
+return storedAgentReply(saved) === storedAgentReply(draft) ? [] : [draft.words];
 });
 }
 function clearAgentMessage(key, draft) {
-storedValue(draft.storageKey) === storedAgentReply(draft) && saveStoredValue(draft.storageKey, null), state.agentMessageDrafts.delete(key);
+writeAgentMessage(draft.storageKey, draft.savedValue, null), state.agentMessageDrafts.delete(key);
 }
 function setAgentMessageWords(key, words) {
 let draft = state.agentMessageDrafts.get(key);
 if (draft === void 0 || draft.sending) return;
-let next = { ...draft, words, error: void 0, unconfirmed: words.trim() === "" ? void 0 : draft.unconfirmed };
-state.agentMessageDrafts.set(key, next), saveStoredValue(next.storageKey, storedAgentReply(next)), host.render();
+let next = { ...draft, words, error: void 0, unconfirmed: words.trim() === "" ? void 0 : draft.unconfirmed }, saved = storedAgentReply(next), result = writeAgentMessage(draft.storageKey, draft.savedValue, saved);
+if (result === "saved") state.agentMessageDrafts.set(key, { ...next, savedValue: saved, storageError: void 0 });
+else {
+let storageError = result === "newer" ? newerDraftNotice : "This browser couldn\u2019t save your draft. Your draft is still here.";
+state.agentMessageDrafts.set(key, { ...next, storageError });
+}
+host.render();
 }
 function setAgentMessageFiles(key, files) {
 let draft = state.agentMessageDrafts.get(key);
@@ -133644,10 +133663,6 @@ setFileError(error62), error62 === null && agents.setAgentMessageFiles(draftKey3
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { id: audienceID, className: "response-audience", children: "Posts to Project channel" })
 ] }) : /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.Fragment, { children: [
-/* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled: draft.sending, onClick: () => {
-let restoreFocus = afterClose();
-agents.closeAgentMessage(), restoreFocus();
-}, children: "Close" }),
 draft.words === "" ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(DiscardButton, { undo, disabled: fieldReadOnly, discard: () => {
 let restore = agents.discardAgentMessage(draftKey3);
 if (restore !== void 0) return {
@@ -133658,7 +133673,11 @@ files: draft.files,
 restore,
 control: () => field.current
 };
-} })
+} }),
+/* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Button, { variant: "secondary", disabled: draft.sending, onClick: () => {
+let restoreFocus = afterClose();
+agents.closeAgentMessage(), restoreFocus();
+}, children: "Close" })
 ] }),
 /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(Button, { type: "submit", variant: draft.unconfirmed ? "secondary" : "primary", disabled: !canSend, children: [
 draft.sending ? "Sending\u2026" : draft.unconfirmed ? "Send again" : "Send",
@@ -133671,7 +133690,8 @@ response && !draft.sending && !draft.unconfirmed ? /* @__PURE__ */ (0, import_js
 response ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(DiscardedNotice, { undo }),
 fileError === null ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: fileError }),
 draft.unconfirmed && !draft.sending ? /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(MessageReplyUnconfirmed, { action: "open-channel", onAction: agents.openChannelFrom }) : null,
-draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: draft.error })
+draft.error === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: draft.error }),
+draft.storageError === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime74.jsx)("p", { className: "workspace-error", role: "alert", children: draft.storageError })
 ] });
 }
 
@@ -147099,7 +147119,7 @@ UnsentActivityReply,
 {
 words: draft.words,
 files: draft.files,
-error: draft.error,
+error: draft.storageError ?? draft.error,
 undo,
 original: messages.find((message) => teamMessageRefMatches(message, parent)),
 active: activityActive,

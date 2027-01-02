@@ -109,17 +109,17 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
           </Button>
           <p id={audienceID} className="response-audience">Posts to Project channel</p>
         </> : <>
-          <Button variant="secondary" disabled={draft.sending} onClick={() => {
-            const restoreFocus = afterClose();
-            agents.closeAgentMessage();
-            restoreFocus();
-          }}>Close</Button>
           {draft.words === "" ? null : <DiscardButton undo={undo} disabled={fieldReadOnly} discard={() => {
             const restore = agents.discardAgentMessage(draftKey);
             if (restore !== undefined) return {
               slot: draftKey, name: "Draft", words: draft.words, files: draft.files, restore, control: () => field.current,
             };
           }} />}
+          <Button variant="secondary" disabled={draft.sending} onClick={() => {
+            const restoreFocus = afterClose();
+            agents.closeAgentMessage();
+            restoreFocus();
+          }}>Close</Button>
         </>}
         <Button type="submit" variant={draft.unconfirmed ? "secondary" : "primary"} disabled={!canSend}>
           {draft.sending ? "Sending…" : draft.unconfirmed ? "Send again" : "Send"}
@@ -130,6 +130,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
       {fileError === null ? null : <p className="workspace-error" role="alert">{fileError}</p>}
       {draft.unconfirmed && !draft.sending ? <MessageReplyUnconfirmed action="open-channel" onAction={agents.openChannelFrom} /> : null}
       {draft.error === undefined ? null : <p className="workspace-error" role="alert">{draft.error}</p>}
+      {draft.storageError === undefined ? null : <p className="workspace-error" role="alert">{draft.storageError}</p>}
     </form>
   );
 }

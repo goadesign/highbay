@@ -339,7 +339,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const messages = drafts.length === 0 ? [] : agents.mergedMessages(workspace.team);
   const replies = drafts.map(({ key, draft, parent }) => ({
     key,
-    view: <UnsentActivityReply key={key} words={draft.words} files={draft.files} error={draft.error} undo={undo}
+    view: <UnsentActivityReply key={key} words={draft.words} files={draft.files} error={draft.storageError ?? draft.error} undo={undo}
       original={messages.find((message) => teamMessageRefMatches(message, parent))}
       active={activityActive} focusOnArrival={showingSelection && agents.state.agentComposerKey === key}
       restoredReply={undo.slot === key ? (node) => { restoredReply.current = node; } : undefined}

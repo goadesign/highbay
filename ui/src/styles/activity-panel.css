@@ -451,6 +451,7 @@
 
 @container agents-panel (max-width: 600px) {
   .activity-panel-reply-row {
+    align-items: center;
     flex-wrap: wrap;
     justify-content: flex-end;
   }
