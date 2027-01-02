@@ -18,7 +18,7 @@ import (
 // the same worker facts separately so the workspace can compose agent states.
 func (c *ControlPlane) targetProgress(
 	ctx context.Context, workspace string, state projectBuilds, tester testerCheckReading,
-	record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run,
+	record storedChangeCard, team WorkspaceTeam, evidence buildVerificationEvidence,
 	disposition genhighbay.BuildDispositionKind,
 ) (*genhighbay.BuildTargetProgress, roleAttentionContext, error) {
 	var work roleAttentionContext
@@ -30,8 +30,7 @@ func (c *ControlPlane) targetProgress(
 		disposition != genhighbay.BuildDispositionKindMerged
 	if activeDisposition {
 		var err error
-		work, err = c.buildAgentWork(state, record, runs, team,
-			disposition != genhighbay.BuildDispositionKindVerificationUnreadable)
+		work, err = c.buildAgentWork(state, record, evidence, team)
 		if err != nil {
 			return nil, work, err
 		}
@@ -44,6 +43,9 @@ func (c *ControlPlane) targetProgress(
 	}
 	if disposition == genhighbay.BuildDispositionKindVerificationUnreadable {
 		work.testerOwesWork = c.testerAbsencePreventsProgress(state, tester, nil)
+		if err := c.testerRestartWorkAt(ctx, workspace, team, &work); err != nil {
+			return nil, work, err
+		}
 		progress := build.targetProgress(team, work)
 		progress.Phase = "verification_unreadable"
 		return progress, work, nil
@@ -63,6 +65,7 @@ func (c *ControlPlane) targetProgress(
 	}
 	progress := build.targetProgress(team, work)
 	progress.ServiceStartup = startup
+	runs := evidence.runs
 	var latest, repair *genhighbay.VerificationAttempt
 	var currentRunning, currentFailed bool
 	for i, run := range runs {

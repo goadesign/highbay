@@ -27,9 +27,8 @@ import (
 // Card steps require a readable brief. Worker recovery uses the saved build,
 // which can still give them work when the original brief cannot be opened.
 // builds is the project build record as Highbay saves it once it records a
-// merge Git already shows. history is the open build's verification history
-// as readBuildRuns returns it, and historyUnknown reports that its newest
-// target's latest result could not be read.
+// merge Git already shows. evidence carries the open build's verification
+// history, and historyUnknown reports an unreadable latest result.
 type projectStatusSelection struct {
 	record            storedChangeCard
 	newest            storedChangeCard
@@ -39,7 +38,7 @@ type projectStatusSelection struct {
 	shown             bool
 	builds            projectBuilds
 	build             *buildFile
-	history           []verifyrun.Run
+	evidence          buildVerificationEvidence
 	historyUnknown    bool
 	merged            bool
 	architectOwesWork bool
@@ -124,7 +123,7 @@ func (c *ControlPlane) composeStatusAgentStates(
 	var work roleAttentionContext
 	if selected.build != nil {
 		var err error
-		work, err = c.buildAgentWork(selected.builds, selected.record, selected.history, team, !selected.historyUnknown)
+		work, err = c.buildAgentWork(selected.builds, selected.record, selected.evidence, team)
 		if err != nil {
 			return err
 		}
@@ -265,10 +264,11 @@ func (c *ControlPlane) observeProjectStatusBuild(
 		switch {
 		case errors.Is(err, errBuildRunsUnreadable):
 			selected.historyUnknown = true
+			selected.evidence.listingFailed = errors.Is(err, errBuildRunsUnlisted)
 		case err != nil:
 			return err
 		default:
-			selected.history = history
+			selected.evidence.runs = history
 			if passed := eligibleBuildRuns(*build, history); len(passed) > 0 {
 				taken, err := projectBuildTaken(ctx, c.currentWorkspaceDir(), *build, passed)
 				if err != nil {
@@ -276,7 +276,7 @@ func (c *ControlPlane) observeProjectStatusBuild(
 				}
 				if taken != nil {
 					selected.builds = selected.builds.withObservedMerge(build.mergeForRun(*taken))
-					selected.record, selected.build, selected.history = selected.newest, nil, nil
+					selected.record, selected.build, selected.evidence = selected.newest, nil, buildVerificationEvidence{}
 				}
 			}
 		}
@@ -389,7 +389,7 @@ func (c *ControlPlane) projectChangeStage(
 	// Older damaged runs simply do not count as passing below; the stage
 	// stays at the build step until a readable run passes.
 	stage, attention := "build", ""
-	for _, run := range selected.history {
+	for _, run := range selected.evidence.runs {
 		if run.Request.AcceptedAt.Before(build.StartedAt) ||
 			run.Request.Plan.RequestRevision != build.RequestRevision {
 			continue

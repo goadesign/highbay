@@ -7,7 +7,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/agentstate"
-	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // composeAgentStates projects the saved work and current observation onto each
@@ -144,7 +143,7 @@ func (work roleAttentionContext) builderAssignment(
 // buildAgentWork binds the accepted target and its current repair assignments
 // without relying on the Build view being available.
 func (c *ControlPlane) buildAgentWork(
-	state projectBuilds, record storedChangeCard, runs []verifyrun.Run, team WorkspaceTeam, historyReadable bool,
+	state projectBuilds, record storedChangeCard, evidence buildVerificationEvidence, team WorkspaceTeam,
 ) (roleAttentionContext, error) {
 	var work roleAttentionContext
 	build := state.Current
@@ -156,7 +155,7 @@ func (c *ControlPlane) buildAgentWork(
 		return work, nil
 	}
 	held := heldBuild{file: *build, record: record}
-	repairs, err := c.builderRepairAssignments(state, held, runs)
+	repairs, err := c.builderRepairAssignments(state, held, evidence.runs)
 	if err != nil {
 		return roleAttentionContext{}, err
 	}
@@ -165,7 +164,7 @@ func (c *ControlPlane) buildAgentWork(
 	work.buildPaused = build.Paused
 	work.targetPreparing = build.TargetSetup.State == "preparing"
 	work.builderRepairs = repairs
-	work.restartAllowed = historyReadable && build.workerWaitReason() == ""
+	work.restartAllowed = !evidence.listingFailed && build.workerWaitReason() == ""
 	if work.restartAllowed && !build.TestWriterOnly && team.hasEndedWorker("builder") {
 		c.mu.RLock()
 		outcomes, err := c.ownedBuilderOutcomes(state, &held, false)

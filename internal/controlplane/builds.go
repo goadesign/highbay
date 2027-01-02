@@ -55,6 +55,9 @@ type (
 	buildVerificationEvidence struct {
 		runs  []verifyrun.Run
 		merge *buildMerge
+		// A failed listing prevents the supervisor from reading assignments.
+		// A damaged result prevents decisions that depend on that result.
+		listingFailed bool
 	}
 
 	// builderAssignment is the builder's saved assignment for one build. It
@@ -155,7 +158,7 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		}
 		build.TargetProgress, _, err = c.targetProgress(
 			ctx, c.currentWorkspaceDir(), state, c.readTesterAssignmentCheck(ctx, state),
-			record, observed, evidence.runs, build.Taking.Kind(),
+			record, observed, evidence, build.Taking.Kind(),
 		)
 		if err != nil {
 			return nil, err
@@ -685,7 +688,7 @@ func (c *ControlPlane) readStartedBuildAt(
 	if errors.Is(err, errBuildRunsUnreadable) {
 		taking := genhighbay.NewBuildDispositionVerificationUnreadable(&genhighbay.BuildVerificationUnreadable{})
 		build, renderErr := startedBuild(held, taking)
-		return build, buildVerificationEvidence{}, renderErr
+		return build, buildVerificationEvidence{listingFailed: errors.Is(err, errBuildRunsUnlisted)}, renderErr
 	}
 	if err != nil {
 		return nil, buildVerificationEvidence{}, err

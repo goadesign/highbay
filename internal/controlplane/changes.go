@@ -366,8 +366,7 @@ func (c *ControlPlane) readProjectChanges(
 	studioVersions := make([]string, 0, len(records))
 	var held *genhighbay.StartedBuild
 	var heldRecord storedChangeCard
-	var heldRuns []verifyrun.Run
-	var heldMerge *buildMerge
+	var heldEvidence buildVerificationEvidence
 	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
@@ -394,7 +393,7 @@ func (c *ControlPlane) readProjectChanges(
 		studioVersions = append(studioVersions, studioVer)
 		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
 			held = started
-			heldRecord, heldRuns, heldMerge = record, evidence.runs, evidence.merge
+			heldRecord, heldEvidence = record, evidence
 			if kind := started.Taking.Kind(); kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
 				openBuild = &genhighbay.OpenBuildSummary{
 					ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
@@ -421,7 +420,7 @@ func (c *ControlPlane) readProjectChanges(
 	// A merge Git already shows closes the held build here as recording it
 	// will: first use, Merged, placement and Run checks again count only its
 	// target. The Change Card's last merge stays the one Highbay recorded.
-	placed := projectBuild.withObservedMerge(heldMerge)
+	placed := projectBuild.withObservedMerge(heldEvidence.merge)
 	landed := placed.hasLanding()
 	// init_project holds the workspace while it prepares the starter.
 	// Keep workspace reads, including design refresh state, in the
@@ -603,7 +602,7 @@ func (c *ControlPlane) readProjectChanges(
 	if activeFound && c.team.Owner == owner && openBuild != nil {
 		target, agentWork, err = c.targetProgress(
 			ctx, c.currentWorkspaceDir(), projectBuild, tester, heldRecord, workspaceTeam,
-			heldRuns, held.Taking.Kind(),
+			heldEvidence, held.Taking.Kind(),
 		)
 		if err != nil {
 			return nil, err
@@ -617,16 +616,16 @@ func (c *ControlPlane) readProjectChanges(
 		// Workers can still read this build even when the owner cannot open its
 		// change. Check for a landing before offering recovery for saved work.
 		runs, err := c.readBuildRuns(ctx, owner, saved)
-		runsReadable := err == nil
 		if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
 			return nil, err
 		}
+		evidence := buildVerificationEvidence{runs: runs, listingFailed: errors.Is(err, errBuildRunsUnlisted)}
 		landing, err := observedBuildLanding(ctx, c.currentWorkspaceDir(), saved, runs)
 		if err != nil {
 			return nil, err
 		}
 		if landing == nil {
-			agentWork, err = c.buildAgentWork(projectBuild, buildWithoutBrief, runs, workspaceTeam, runsReadable)
+			agentWork, err = c.buildAgentWork(projectBuild, buildWithoutBrief, evidence, workspaceTeam)
 			if err != nil {
 				return nil, err
 			}
@@ -638,7 +637,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	if team != nil {
 		facts := milestoneContext{
-			build: saved, buildFound: activeFound, runs: heldRuns,
+			build: saved, buildFound: activeFound, runs: heldEvidence.runs,
 			records: make(map[string]storedChangeCard, len(records)),
 		}
 		for _, record := range records {

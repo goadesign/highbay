@@ -312,7 +312,8 @@ func (c *ControlPlane) observeBuildTarget(
 		disposition = genhighbay.BuildDispositionKindPassed
 	}
 	tester := c.readTesterAssignmentCheck(ctx, state)
-	progress, _, err := c.targetProgress(ctx, workspace, state, tester, record, observed, runs, disposition)
+	progress, _, err := c.targetProgress(ctx, workspace, state, tester, record, observed,
+		buildVerificationEvidence{runs: runs}, disposition)
 	return progress, err
 }
 
