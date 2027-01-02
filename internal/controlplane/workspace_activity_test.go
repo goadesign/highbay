@@ -244,7 +244,7 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 			TargetSetup: buildTargetSetup{State: "ready"},
 			Targets:     []publishedBuildTarget{{buildTarget: buildTarget{ID: string(target)}}},
 			WorkerSlots: []savedBuilderWorkerSlot{{Slot: 0, Handle: role.Handle}},
-			Slices:      []sliceAssignment{{WorkerSlot: 0, WorkerHandle: role.Handle, State: "active"}},
+			Slices:      []sliceAssignment{{ServiceKey: "refunds", WorkerSlot: 0, WorkerHandle: role.Handle, State: "active"}},
 		}},
 	}
 	facts := state.workspaceTeam.ObservedWork[role.Handle]

@@ -183,7 +183,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 			},
 			{
 				name:            "failed Builder still owes its assignment when the original brief is unreadable",
-				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", ServiceKey: new("shop"), Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", ServiceKey: new("previous-service"), Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 				briefMissing:    true,
 				wantKind:        "error",
 				wantBlockerKind: "unavailable",
@@ -249,9 +249,13 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 					require.NoError(t, err)
 					assert.True(t, assignments.WorkerHasWork[tc.role.Handle])
 					// Service-scoped Restart resolves the handle from this live map.
-					require.NotNil(t, tc.role.ServiceKey)
-					assert.Equal(t, *tc.role.ServiceKey, assignments.WorkerSlices[tc.role.Handle])
+					service := assignments.WorkerSlices[tc.role.Handle]
+					require.Equal(t, "shop", service)
+					assert.Equal(t, &service, agentRequests[0].ServiceKey, "Needs you uses the service resolved by Restart")
 					require.Len(t, ws.Team.Roles, 1)
+					assert.Equal(t, &service, ws.Team.Roles[0].ServiceKey)
+					require.Len(t, progress.AssignedWorkers, 1)
+					assert.Equal(t, &service, progress.AssignedWorkers[0].ServiceKey)
 					recovery, needsRecovery := ws.Team.Roles[0].AgentState.AsRecovery()
 					require.True(t, needsRecovery)
 					assert.Equal(t, "session_failed", recovery.Reason)

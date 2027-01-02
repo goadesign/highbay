@@ -322,8 +322,12 @@ func (build buildFile) targetProgress(
 		owed := assigned && attentionCtx.testerOwesWork && workerBelongsToTarget(role, observed, attentionCtx)
 		canBlock := assigned && (observed.AssignedTarget == "" || observed.AssignedTarget == progress.Target.ID)
 		if role.Role == "builder" {
-			owed = attentionCtx.builderOwesWork(role, observed)
+			assignment := attentionCtx.builderAssignment(role, observed)
+			owed = assignment != nil
 			canBlock = owed
+			if assignment != nil {
+				worker.ServiceKey = &assignment.ServiceKey
+			}
 		}
 		if owed {
 			progress.AssignedWorkers = append(progress.AssignedWorkers, worker)
