@@ -506,8 +506,10 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 		rec, exists, loadErr := cp.cards.load(agreedCard.ChangeID)
 		require.NoError(t, loadErr)
 		require.True(t, exists)
+		pass := newSkepticPass(rec.draftSeq)
 		rec.earlyAgreementReview = savedEarlyAgreementReview{
-			ProposalRevision: agreedCard.RequestRevision,
+			ReviewID: pass.ReviewID, DraftSeq: pass.DraftSeq,
+			ProposalRevision: agreedCard.RequestRevision, AgreedRevision: agreedCard.RequestRevision,
 		}
 		require.NoError(t, cp.cards.save(rec))
 	}()
