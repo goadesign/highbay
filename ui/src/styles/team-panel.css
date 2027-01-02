@@ -318,6 +318,15 @@ body:has(.workspace-team-bar) {
     grid-row: 2;
   }
 
+  .workspace-team-bar:has(.workspace-team-unreadable) .workspace-team-toggle {
+    min-inline-size: 0;
+    white-space: normal;
+  }
+
+  .workspace-team-bar:has(.workspace-team-unreadable) .workspace-team-toggle > .ui-button {
+    max-inline-size: 100%;
+  }
+
   .workspace-team-unreadable :is(.workspace-link, .ui-button) {
     min-block-size: 44px;
   }
