@@ -8076,7 +8076,7 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
     const visible = await evaluate(tab, `({
       receipt: document.querySelector(".answer-receipt")?.innerText,
       question: document.querySelector(".ui-question-card h2")?.innerText,
-      workspaceExpanded: document.querySelector(".activity-panel-header button")?.getAttribute("aria-expanded"),
+      workspaceExpanded: document.querySelector('#highbay-agents[data-state="open"][data-tab="activity"]') !== null,
     })`);
     throw new Error(`answer-receipt: one pick must send once and open the next question beside its receipt: ${JSON.stringify(visible)}`);
   }
@@ -9044,7 +9044,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           throw new Error(`build-turn-pause: two idle roles must keep their checklists without claiming work: ${JSON.stringify(activity)}`);
         }
         if (captureDir !== "") {
-          await evaluate(work, 'document.querySelector(".activity-panel-header button[aria-expanded=false]")?.click()');
           await measureAndCaptureViewports(work, captureDir, scenarioName, "work-between-steps", viewports, themes);
         }
       } finally {
