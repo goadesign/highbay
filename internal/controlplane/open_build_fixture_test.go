@@ -169,7 +169,7 @@ func setAgreeableDesign(t *testing.T, cp *ControlPlane, record *storedChangeCard
 	eval := evaluationFixture()
 	eval.Flows = []*genhighbay.StudioFlow{{Key: flowKey, Title: "Refund an order", Complete: true}}
 	eval.ServiceContracts = []*genhighbay.StudioServiceContract{{ServiceKey: "shop", Title: "shop"}}
-	dependencies, err := cp.readDependencyChangesAt(t.Context(), cp.currentWorkspaceDir(), design.designCommit, design.madeFrom)
+	dependencies, err := fixtureDependencyChanges(cp, t.Context(), cp.currentWorkspaceDir(), design.designCommit, design.madeFrom)
 	require.NoError(t, err)
 	if record.proposed != nil {
 		record.proposed.systemEval, record.proposed.evaluation = eval, evaluationBinding{}
@@ -240,12 +240,16 @@ func saveAssignedBuildFixture(t *testing.T, cp *ControlPlane, card *genhighbay.C
 	}
 	saved := fixtureOpenBuild(t, cp, card, roles)
 	cp.mu.Lock()
-	previous, found, err := cp.cards.loadOpenBuild()
+	state, err := cp.cards.loadProjectBuilds()
 	if err == nil {
-		if found {
-			saved.Number = previous.Number + 1
+		if n := len(state.Finished); n > 0 {
+			saved.Number = state.Finished[n-1].Number + 1
 		}
-		err = cp.cards.saveOpenBuild(saved)
+		if state.Current != nil {
+			saved.Number = state.Current.Number + 1
+		}
+		state.Current = &saved
+		err = cp.cards.saveProjectBuilds(state)
 	}
 	cp.mu.Unlock()
 	require.NoError(t, err)
@@ -260,12 +264,16 @@ func saveStudioWorkerBuildFixture(t *testing.T, cp *ControlPlane, card *genhighb
 	saved := fixtureOpenBuild(t, cp, card, buildRolesBuilderAndTestWriter)
 	generatedBase := saved.CurrentBaseCommit()
 	cp.mu.Lock()
-	previous, found, err := cp.cards.loadOpenBuild()
+	state, err := cp.cards.loadProjectBuilds()
 	if err == nil {
-		if found {
-			saved.Number = previous.Number + 1
+		if n := len(state.Finished); n > 0 {
+			saved.Number = state.Finished[n-1].Number + 1
 		}
-		err = cp.cards.saveOpenBuild(saved)
+		if state.Current != nil {
+			saved.Number = state.Current.Number + 1
+		}
+		state.Current = &saved
+		err = cp.cards.saveProjectBuilds(state)
 	}
 	cp.mu.Unlock()
 	require.NoError(t, err)
@@ -645,4 +653,18 @@ func materializeFixtureTree(dst string, entries []cachedFixtureTreeEntry) error 
 		}
 	}
 	return nil
+}
+
+// fixtureDependencyChanges computes the manifest comparison a fixture saves
+// before the normal proposal reader verifies it.
+func fixtureDependencyChanges(
+	cp *ControlPlane, ctx context.Context, workspace, designCommit string, basis *madeFromSnapshot,
+) (*savedDependencyReview, error) {
+	manifests, err := readDependencyManifests(
+		ctx, filepath.Join(cp.cards.dir, designRepoName), "", designCommit, dependencyFiles[:],
+	)
+	if err != nil {
+		return nil, err
+	}
+	return compareProposalDependencies(ctx, workspace, basis, manifests)
 }

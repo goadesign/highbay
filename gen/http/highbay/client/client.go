@@ -164,10 +164,6 @@ type Client struct {
 	// dismiss_person_question endpoint.
 	DismissPersonQuestionDoer goahttp.Doer
 
-	// StartTeamAgents Doer is the HTTP client used to make requests to the
-	// start_team_agents endpoint.
-	StartTeamAgentsDoer goahttp.Doer
-
 	// StartTeamRole Doer is the HTTP client used to make requests to the
 	// start_team_role endpoint.
 	StartTeamRoleDoer goahttp.Doer
@@ -199,10 +195,6 @@ type Client struct {
 	// ListTeamAgentOptions Doer is the HTTP client used to make requests to the
 	// list_team_agent_options endpoint.
 	ListTeamAgentOptionsDoer goahttp.Doer
-
-	// DismissTeamNotice Doer is the HTTP client used to make requests to the
-	// dismiss_team_notice endpoint.
-	DismissTeamNoticeDoer goahttp.Doer
 
 	// ReportProgress Doer is the HTTP client used to make requests to the
 	// report_progress endpoint.
@@ -467,10 +459,6 @@ type Client struct {
 	// CheckTestRepair Doer is the HTTP client used to make requests to the
 	// check_test_repair endpoint.
 	CheckTestRepairDoer goahttp.Doer
-
-	// DropBuild Doer is the HTTP client used to make requests to the drop_build
-	// endpoint.
-	DropBuildDoer goahttp.Doer
 
 	// GetBuild Doer is the HTTP client used to make requests to the get_build
 	// endpoint.
@@ -790,7 +778,6 @@ func NewClient(
 		GetTeamConversationDoer:             doer,
 		SendTeamMessageDoer:                 doer,
 		DismissPersonQuestionDoer:           doer,
-		StartTeamAgentsDoer:                 doer,
 		StartTeamRoleDoer:                   doer,
 		SetParallelBuilderLimitDoer:         doer,
 		SetTeamAgentChoiceDoer:              doer,
@@ -799,7 +786,6 @@ func NewClient(
 		AttachRoleTerminalDoer:              doer,
 		ListTeamInstalledAgentsDoer:         doer,
 		ListTeamAgentOptionsDoer:            doer,
-		DismissTeamNoticeDoer:               doer,
 		ReportProgressDoer:                  doer,
 		AskPersonDoer:                       doer,
 		WithdrawQuestionDoer:                doer,
@@ -866,7 +852,6 @@ func NewClient(
 		GetTestRepairFileSourceDoer:         doer,
 		GetTestRepairAssignmentDoer:         doer,
 		CheckTestRepairDoer:                 doer,
-		DropBuildDoer:                       doer,
 		GetBuildDoer:                        doer,
 		GetTestFindingsDoer:                 doer,
 		GetBuilderAssignmentDoer:            doer,
@@ -1744,30 +1729,6 @@ func (c *Client) DismissPersonQuestion() goa.Endpoint {
 	}
 }
 
-// StartTeamAgents returns an endpoint that makes HTTP requests to the highbay
-// service start_team_agents server.
-func (c *Client) StartTeamAgents() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeStartTeamAgentsRequest(c.encoder)
-		decodeResponse = decodeStartTeamAgentsResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildStartTeamAgentsRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.StartTeamAgentsDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "start_team_agents", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
 // StartTeamRole returns an endpoint that makes HTTP requests to the highbay
 // service start_team_role server.
 func (c *Client) StartTeamRole() goa.Endpoint {
@@ -1952,30 +1913,6 @@ func (c *Client) ListTeamAgentOptions() goa.Endpoint {
 		resp, err := c.ListTeamAgentOptionsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "list_team_agent_options", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// DismissTeamNotice returns an endpoint that makes HTTP requests to the
-// highbay service dismiss_team_notice server.
-func (c *Client) DismissTeamNotice() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeDismissTeamNoticeRequest(c.encoder)
-		decodeResponse = decodeDismissTeamNoticeResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildDismissTeamNoticeRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.DismissTeamNoticeDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "dismiss_team_notice", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -3460,30 +3397,6 @@ func (c *Client) CheckTestRepair() goa.Endpoint {
 		resp, err := c.CheckTestRepairDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "check_test_repair", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// DropBuild returns an endpoint that makes HTTP requests to the highbay
-// service drop_build server.
-func (c *Client) DropBuild() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeDropBuildRequest(c.encoder)
-		decodeResponse = decodeDropBuildResponse(c.decoder, c.RestoreResponseBody, c.ResponseErrorDecoder)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildDropBuildRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.DropBuildDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "drop_build", err)
 		}
 		return decodeResponse(resp)
 	}

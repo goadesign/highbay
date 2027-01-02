@@ -639,12 +639,7 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 	if err != nil || !found || saved.ChangeID != changeID || saved.TestWriterOnly {
 		return err
 	}
-	// Never mutate build.json for an already-dropped or unusable build.
-	active, activeErr := c.activeBuildFound(saved, found)
-	if activeErr != nil {
-		return activeErr
-	}
-	if !active || !c.usableBuild(saved) {
+	if !found || !c.usableBuild(saved) {
 		return nil
 	}
 	// Confirm the open build did not move, reopen, or change generation while

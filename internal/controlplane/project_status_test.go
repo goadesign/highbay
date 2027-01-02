@@ -242,14 +242,8 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	require.NoError(t, os.WriteFile(headFile, head, 0o644))
 	check("build", "", adopted)
 
-	require.NoError(t, cp.cards.saveMadeFrom(madeFromRecord{
-		Write: 2,
-		Start: madeFromStart{Write: 2, Dropped: &droppedBuild{
-			ChangeID: confirmed.ChangeID, StartedAt: startedAt, Number: build.Number,
-		}},
-	}))
-	// Once its build is dropped the status follows the adopted agreement,
-	// which is set aside and asks nothing.
+	require.NoError(t, closeFixtureBuild(cp, user, build.ChangeID, verdictTime(startedAt)))
+	// With the build closed, the status follows the set-aside agreement.
 	check("build", "", adopted)
 	assert.Len(t, team.calls, 25)
 	for _, call := range team.calls {

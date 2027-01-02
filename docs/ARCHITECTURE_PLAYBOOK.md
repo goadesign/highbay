@@ -1389,8 +1389,8 @@ Build progress and file review. A new service without a branch starts on the
 new base.
 If Git's outcome is uncertain, startup or the next dependency update replays
 the saved transition and validates any retained result before using it.
-Dropping a build preserves its branches and retained checked commits. Git
-ownership checks also use those references to identify another build's work.
+Setting an agreement aside can end the build without moving its branches.
+Git ownership checks read build branches to identify another build's work.
 
 **Repair.** When a verification run of the assembled commit fails, the
 control plane decides which slices to reopen from the report's failed
@@ -1399,12 +1399,6 @@ calls and Pulse jobs or through the service folder its failed check names, only
 those slices reopen and only their Builders wake. The trace uses the design
 saved with the build's own revision, so a newer agreement doesn't change who
 repairs it. Any other failure reopens every slice and wakes every Builder.
-
-The control plane derives `ChangeBuild.drafted_before_drop` from the agreed
-revision's saved design provenance and the current actual drop. One predicate
-serves build admission before preparation and before save, `get_build`,
-`drop_build` and the build rendering included in change-list versions. The
-fact describes only this refusal, not overall start eligibility.
 
 The project owner can prepare a comparison for any still-eligible passed
 run. The control plane reads the run and checked-out branch and integrates the

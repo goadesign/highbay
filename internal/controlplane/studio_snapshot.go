@@ -541,7 +541,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		return nil, err
 	}
 
-	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
+	// Capture the comparison baseline under c.mu before draft provenance changes.
 	var baseline studioBaseline
 	if selected.waiver != nil && selected.waiver.Evidence != nil {
 		baseline, err = c.cards.waivedReviewBaseline(selected.waiver.Evidence)

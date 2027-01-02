@@ -26545,11 +26545,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 		Description: "Change Card identifier.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("drafted_before_drop")},
-		JSONType:    "boolean",
-		Description: "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.",
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build")},
 		JSONType:    "object",
 		Description: "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.",
@@ -36480,7 +36475,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
 		JSONType:    "object",
-		Description: "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
+		Description: "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run. The project can start a new build after the open build is merged or the owner sets its agreements aside.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -36502,7 +36497,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 			"verification_unreadable",
 			"passed",
 			"merged",
-			"dropped",
 		},
 	},
 	{
@@ -36707,7 +36701,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("base_in_branch")},
 		JSONType:    "boolean",
-		Description: "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and dropping the build and building again starts from the branch as it is.",
+		Description: "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and setting the build’s agreements aside lets the owner start a build from the branch as it is.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -36761,51 +36755,6 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
 				Value:         "merged",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking")},
-		JSONType:    "object",
-		Description: "The user dropped this build with drop_build: Highbay builds nothing on it, no role has work for it, and it no longer blocks starting another build. An agreement drafted before the drop still cannot be built: get_build's drafted_before_drop reports it for each change, and add_to_build refuses it with drafted_before_drop until the guide refreshes the draft and revises the change and the user adopts the revision.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("kept_branches")},
-		JSONType:    "array",
-		Description: "The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("kept_branches"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
-				Value:         "started",
-			},
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("taking"), tools.FixedField("state")},
-				Value:         "dropped",
 			},
 		},
 	},
@@ -38194,7 +38143,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Change Card of the dropped build.",
+		Description: "Change Card of the closed build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38205,7 +38154,7 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("request_revision")},
 		JSONType:    "string",
-		Description: "Agreed revision of the dropped build.",
+		Description: "Agreed revision of the closed build.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -44400,7 +44349,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action.",
 	},
 }
 var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
@@ -44815,7 +44764,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
+		Description: "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -44827,7 +44776,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			"findings",
 			"accepted",
 			"could_not_run",
-			"dropped",
 			"replaced",
 			"waiting",
 			"no_work",
@@ -47764,50 +47712,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
 				Value:         "could_not_run",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
-		JSONType:    "object",
-		Description: "The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, and next_actions is empty.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Change Card the dropped build was for.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Change Card revision the dropped build was for.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("report")},
-		JSONType:    "integer",
-		Description: "Number of the test writer's latest report of the dropped build: 0 when it never reported.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
 			},
 		},
 	},
@@ -67529,7 +67433,7 @@ var refreshDesignUpdateResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action.",
 	},
 }
 var refreshDrawingReviewPayloadFields = []tools.FieldMetadata{
@@ -68535,7 +68439,7 @@ var refreshDrawingReviewResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action.",
 	},
 }
 var refreshStoryPayloadFields = []tools.FieldMetadata{
@@ -69536,7 +69440,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action.",
 	},
 }
 var reportDesignUpdateAttentionPayloadFields = []tools.FieldMetadata{
@@ -69826,7 +69730,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
+		Description: "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -69838,7 +69742,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			"findings",
 			"accepted",
 			"could_not_run",
-			"dropped",
 			"replaced",
 			"waiting",
 			"no_work",
@@ -72775,50 +72678,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
 				Value:         "could_not_run",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
-		JSONType:    "object",
-		Description: "The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, and next_actions is empty.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Change Card the dropped build was for.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Change Card revision the dropped build was for.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("report")},
-		JSONType:    "integer",
-		Description: "Number of the test writer's latest report of the dropped build: 0 when it never reported.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
 			},
 		},
 	},
@@ -98567,8 +98426,7 @@ func MarshalGetBuildResult(v *GetBuildResult) ([]byte, error) {
 	_ = in
 	var out *toolhttp.GetBuildResultTransport
 	out = &toolhttp.GetBuildResultTransport{
-		ChangeID:          &in.ChangeID,
-		DraftedBeforeDrop: &in.DraftedBeforeDrop,
+		ChangeID: &in.ChangeID,
 	}
 	var buildValue toolhttp.ChangeBuildState
 	switch string(in.Build.Kind()) {
@@ -98625,8 +98483,7 @@ func UnmarshalGetBuildResult(data []byte) (*GetBuildResult, error) {
 	_ = in
 	var out *GetBuildResult
 	out = &GetBuildResult{
-		ChangeID:          *in.ChangeID,
-		DraftedBeforeDrop: *in.DraftedBeforeDrop,
+		ChangeID: *in.ChangeID,
 	}
 	switch string(in.Build.Kind()) {
 	case "not_started":
@@ -99938,15 +99795,6 @@ func MarshalGetTestWriterAssignmentResult(v *GetTestWriterAssignmentResult) ([]b
 		u := workValue
 		u.SetCouldNotRun((*toolhttp.TestWriterCouldNotRunTransport)(obj))
 		workValue = u
-	case "dropped":
-		actual, _ := in.Work.AsDropped()
-		var obj *toolhttp.TestWriterDroppedTransport
-		if actual != nil {
-			obj = encodeTestWriterDroppedToTestWriterDroppedTransport(actual)
-		}
-		u := workValue
-		u.SetDropped((*toolhttp.TestWriterDroppedTransport)(obj))
-		workValue = u
 	case "replaced":
 		actual, _ := in.Work.AsReplaced()
 		var obj *toolhttp.TestWriterReplacedTransport
@@ -100068,15 +99916,6 @@ func UnmarshalGetTestWriterAssignmentResult(data []byte) (*GetTestWriterAssignme
 		}
 		u := out.Work
 		u.SetCouldNotRun((*TestWriterCouldNotRun)(obj))
-		out.Work = u
-	case "dropped":
-		actual, _ := in.Work.AsDropped()
-		var obj *TestWriterDropped
-		if actual != nil {
-			obj = decodeTestWriterDroppedTransportToTestWriterDropped(actual)
-		}
-		u := out.Work
-		u.SetDropped((*TestWriterDropped)(obj))
 		out.Work = u
 	case "replaced":
 		actual, _ := in.Work.AsReplaced()
@@ -102821,15 +102660,6 @@ func MarshalReportTestsFinishedResult(v *ReportTestsFinishedResult) ([]byte, err
 		u := workValue
 		u.SetCouldNotRun((*toolhttp.TestWriterCouldNotRunTransport)(obj))
 		workValue = u
-	case "dropped":
-		actual, _ := in.Work.AsDropped()
-		var obj *toolhttp.TestWriterDroppedTransport
-		if actual != nil {
-			obj = encodeTestWriterDroppedToTestWriterDroppedTransport(actual)
-		}
-		u := workValue
-		u.SetDropped((*toolhttp.TestWriterDroppedTransport)(obj))
-		workValue = u
 	case "replaced":
 		actual, _ := in.Work.AsReplaced()
 		var obj *toolhttp.TestWriterReplacedTransport
@@ -102951,15 +102781,6 @@ func UnmarshalReportTestsFinishedResult(data []byte) (*ReportTestsFinishedResult
 		}
 		u := out.Work
 		u.SetCouldNotRun((*TestWriterCouldNotRun)(obj))
-		out.Work = u
-	case "dropped":
-		actual, _ := in.Work.AsDropped()
-		var obj *TestWriterDropped
-		if actual != nil {
-			obj = decodeTestWriterDroppedTransportToTestWriterDropped(actual)
-		}
-		u := out.Work
-		u.SetDropped((*TestWriterDropped)(obj))
 		out.Work = u
 	case "replaced":
 		actual, _ := in.Work.AsReplaced()
@@ -114696,7 +114517,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
+				typed[key], "Summary of the current Story refresh state and next action.",
 			); err != nil {
 				return err
 			}
@@ -121314,18 +121135,10 @@ func validateGetBuildResultJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
-		case "drafted_before_drop":
-			if err := validateBooleanJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"build",
 				"change_id",
-				"drafted_before_drop",
 			})
 		}
 	}
@@ -121482,7 +121295,7 @@ func validateGetBuildResultStartedBuildTransportJSONValue(path string, value any
 		case "taking":
 			if err := validateGetBuildResultStartedBuildTransportTakingJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
+				typed[key], "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run. The project can start a new build after the open build is merged or the owner sets its agreements aside.",
 			); err != nil {
 				return err
 			}
@@ -122024,7 +121837,7 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"building", "verification_unreadable", "passed", "merged", "dropped"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"building", "verification_unreadable", "passed", "merged"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -122041,10 +121854,8 @@ func validateGetBuildResultStartedBuildTransportTakingJSONValue(path string, val
 		return validateGetBuildResultBuildPassedTransportJSONValue(path, branch, "")
 	case "merged":
 		return validateGetBuildResultBuildMergedTransportJSONValue(path, branch, "")
-	case "dropped":
-		return validateGetBuildResultBuildDroppedTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"building", "verification_unreadable", "passed", "merged", "dropped"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"building", "verification_unreadable", "passed", "merged"})
 	}
 }
 
@@ -122071,7 +121882,7 @@ func validateGetBuildResultBuildPassedTransportJSONValue(path string, value any,
 		case "base_in_branch":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and dropping the build and building again starts from the branch as it is.",
+				typed[key], "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and setting the build’s agreements aside lets the owner start a build from the branch as it is.",
 			); err != nil {
 				return err
 			}
@@ -122232,42 +122043,6 @@ func validateGetBuildResultBuildMergedTransportJSONValue(path string, value any,
 			return unknownJSONFieldError(path, key, []string{
 				"run_id",
 				"target_id",
-			})
-		}
-	}
-	return nil
-}
-
-// validateGetBuildResultBuildDroppedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuildResultBuildDroppedTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "kept_branches":
-			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"kept_branches",
 			})
 		}
 	}
@@ -125615,14 +125390,14 @@ func validateGetBuilderAssignmentResultBuilderDroppedTransportJSONValue(path str
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card of the dropped build.",
+				typed[key], "Change Card of the closed build.",
 			); err != nil {
 				return err
 			}
 		case "request_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Agreed revision of the dropped build.",
+				typed[key], "Agreed revision of the closed build.",
 			); err != nil {
 				return err
 			}
@@ -125733,7 +125508,7 @@ func validateGetTestWriterAssignmentResultJSONValue(path string, value any, desc
 		case "work":
 			if err := validateGetTestWriterAssignmentResultRootWorkJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
+				typed[key], "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 			); err != nil {
 				return err
 			}
@@ -125764,7 +125539,7 @@ func validateGetTestWriterAssignmentResultRootWorkJSONValue(path string, value a
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"startup", "assigned", "reported", "findings", "accepted", "could_not_run", "dropped", "replaced", "waiting", "no_work"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"startup", "assigned", "reported", "findings", "accepted", "could_not_run", "replaced", "waiting", "no_work"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -125785,8 +125560,6 @@ func validateGetTestWriterAssignmentResultRootWorkJSONValue(path string, value a
 		return validateGetTestWriterAssignmentResultTestWriterAcceptedTransportJSONValue(path, branch, "")
 	case "could_not_run":
 		return validateGetTestWriterAssignmentResultTestWriterCouldNotRunTransportJSONValue(path, branch, "")
-	case "dropped":
-		return validateGetTestWriterAssignmentResultTestWriterDroppedTransportJSONValue(path, branch, "")
 	case "replaced":
 		return validateGetTestWriterAssignmentResultTestWriterReplacedTransportJSONValue(path, branch, "")
 	case "waiting":
@@ -125794,7 +125567,7 @@ func validateGetTestWriterAssignmentResultRootWorkJSONValue(path string, value a
 	case "no_work":
 		return validateGetTestWriterAssignmentResultTestWriterNoWorkTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"startup", "assigned", "reported", "findings", "accepted", "could_not_run", "dropped", "replaced", "waiting", "no_work"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"startup", "assigned", "reported", "findings", "accepted", "could_not_run", "replaced", "waiting", "no_work"})
 	}
 }
 
@@ -126260,58 +126033,6 @@ func validateGetTestWriterAssignmentResultTestWriterCouldNotRunTransportJSONValu
 				"report",
 				"request_revision",
 				"step",
-			})
-		}
-	}
-	return nil
-}
-
-// validateGetTestWriterAssignmentResultTestWriterDroppedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetTestWriterAssignmentResultTestWriterDroppedTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card the dropped build was for.",
-			); err != nil {
-				return err
-			}
-		case "report":
-			if err := validateIntJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of the test writer's latest report of the dropped build: 0 when it never reported.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card revision the dropped build was for.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"report",
-				"request_revision",
 			})
 		}
 	}
@@ -134002,15 +133723,6 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 		u := res.Taking
 		u.SetMerged((*BuildMerged)(obj))
 		res.Taking = u
-	case "dropped":
-		actual, _ := v.Taking.AsDropped()
-		var obj *BuildDropped
-		if actual != nil {
-			obj = decodeBuildDroppedTransportToBuildDropped(actual)
-		}
-		u := res.Taking
-		u.SetDropped((*BuildDropped)(obj))
-		res.Taking = u
 	}
 
 	return res
@@ -135081,15 +134793,6 @@ func decodeBuildMergedTransportToBuildMerged(v *toolhttp.BuildMergedTransport) *
 
 	return res
 }
-func decodeBuildDroppedTransportToBuildDropped(v *toolhttp.BuildDroppedTransport) *BuildDropped {
-	res := &BuildDropped{}
-	res.KeptBranches = make([]string, len(v.KeptBranches))
-	for i, val := range v.KeptBranches {
-		res.KeptBranches[i] = val
-	}
-
-	return res
-}
 func encodeBuildNotStartedToBuildNotStartedTransport(v *BuildNotStarted) *toolhttp.BuildNotStartedTransport {
 	res := &toolhttp.BuildNotStartedTransport{}
 
@@ -135191,15 +134894,6 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 		}
 		u := takingValue
 		u.SetMerged((*toolhttp.BuildMergedTransport)(obj))
-		takingValue = u
-	case "dropped":
-		actual, _ := v.Taking.AsDropped()
-		var obj *toolhttp.BuildDroppedTransport
-		if actual != nil {
-			obj = encodeBuildDroppedToBuildDroppedTransport(actual)
-		}
-		u := takingValue
-		u.SetDropped((*toolhttp.BuildDroppedTransport)(obj))
 		takingValue = u
 	}
 	res.Taking = &takingValue
@@ -136318,15 +136012,6 @@ func encodeBuildMergedToBuildMergedTransport(v *BuildMerged) *toolhttp.BuildMerg
 	}
 	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
 	res.TargetID = &targetID
-
-	return res
-}
-func encodeBuildDroppedToBuildDroppedTransport(v *BuildDropped) *toolhttp.BuildDroppedTransport {
-	res := &toolhttp.BuildDroppedTransport{}
-	res.KeptBranches = make([]string, len(v.KeptBranches))
-	for i, val := range v.KeptBranches {
-		res.KeptBranches[i] = val
-	}
 
 	return res
 }
@@ -137976,15 +137661,6 @@ func decodeTestWriterCouldNotRunTransportToTestWriterCouldNotRun(v *toolhttp.Tes
 
 	return res
 }
-func decodeTestWriterDroppedTransportToTestWriterDropped(v *toolhttp.TestWriterDroppedTransport) *TestWriterDropped {
-	res := &TestWriterDropped{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		Report:          *v.Report,
-	}
-
-	return res
-}
 func decodeTestWriterReplacedTransportToTestWriterReplaced(v *toolhttp.TestWriterReplacedTransport) *TestWriterReplaced {
 	res := &TestWriterReplaced{
 		ChangeID:                   *v.ChangeID,
@@ -138127,15 +137803,6 @@ func encodeTestWriterCouldNotRunToTestWriterCouldNotRunTransport(v *TestWriterCo
 		Reason:          &v.Reason,
 		Step:            &v.Step,
 		CheckedAt:       &v.CheckedAt,
-	}
-
-	return res
-}
-func encodeTestWriterDroppedToTestWriterDroppedTransport(v *TestWriterDropped) *toolhttp.TestWriterDroppedTransport {
-	res := &toolhttp.TestWriterDroppedTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		Report:          &v.Report,
 	}
 
 	return res

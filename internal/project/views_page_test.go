@@ -779,8 +779,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 				LaunchAction: genhighbay.NewAgentLaunchActionRestart(&genhighbay.AgentRestart{}),
 			},
 		},
-		SavedChoices:     map[string]*genhighbay.SavedAgentChoice{},
-		DismissedNotices: []string{},
+		SavedChoices: map[string]*genhighbay.SavedAgentChoice{},
 	}
 	overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 		Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{

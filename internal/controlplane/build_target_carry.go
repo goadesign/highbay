@@ -31,9 +31,6 @@ func (c *ControlPlane) prepareAcceptedTargets(ctx context.Context, finish func()
 	}
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err == nil {
-		found, err = c.activeBuildFound(saved, found)
-	}
 	c.mu.RUnlock()
 	if err == nil && found && !saved.Paused && saved.targetSetupAcceptsWork() {
 		target := saved.newestAcceptedTarget()
@@ -86,9 +83,6 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	defer c.baseGenMu.Unlock()
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err == nil {
-		found, err = c.activeBuildFound(saved, found)
-	}
 	if err != nil {
 		c.mu.RUnlock()
 		return err
@@ -418,11 +412,7 @@ func (c *ControlPlane) pendingTargetBuild(id string) (buildFile, error) {
 	if err != nil {
 		return buildFile{}, err
 	}
-	active, err := c.activeBuildFound(saved, found)
-	if err != nil {
-		return buildFile{}, err
-	}
-	if !active || len(saved.PendingTargets) == 0 || saved.PendingTargets[0].ID != id {
+	if !found || len(saved.PendingTargets) == 0 || saved.PendingTargets[0].ID != id {
 		return buildFile{}, errors.New("the accepted build changed during target preparation")
 	}
 	return saved, nil

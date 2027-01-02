@@ -131,7 +131,7 @@ export function admissionNotice(
   if (failure.body === undefined || failure.body.name === "unavailable") {
     return { request, message: "Highbay couldn’t confirm whether the build accepted your agreement.", retry: true, receivedOnOtherVisit };
   }
-  const retry = failure.body.name !== "target_changed" && failure.body.name !== "drafted_before_drop" &&
+  const retry = failure.body.name !== "target_changed" &&
     failure.body.name !== "design_changed_outside" && failure.body.name !== "not_found";
   const externalBranchRecovery = failure.body.name === "tests_branch_in_use" ? true : undefined;
   return { request, message: failure.message, retry, externalBranchRecovery, receivedOnOtherVisit };

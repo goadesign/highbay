@@ -125,7 +125,6 @@ type (
 		StartRole(context.Context, *genhighbay.StartTeamRolePayload) error
 		// SaveParallelBuilderLimit sets the cap future build plans read.
 		SaveParallelBuilderLimit(context.Context, int) error
-		StartAgents(context.Context, map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error)
 		// StartBuildWorkers starts missing workers only for the specified ready target.
 		StartBuildWorkers(context.Context, genhighbay.BuildTargetID) error
 		// AssignmentNotified reports whether Chorus accepted a notice for this generation.
@@ -153,7 +152,6 @@ type (
 
 		// ListInstalledAgentClients reads families for independence checks.
 		ListInstalledAgentClients(context.Context) ([]string, error)
-		DismissNotice(context.Context, string) error
 		StopWorkers(context.Context, BuildIdentity) error
 		Close() error
 		RegisterBuildRoles(context.Context, BuildFolders) error
@@ -208,7 +206,7 @@ type (
 	// admission cannot name the guide, duplicate a folder, or supply credentials
 	// or first messages. Registration saves these exact worker roles and folders,
 	// revoking unused worker credentials from earlier builds. It starts no
-	// terminal; StartAgents owns that phase.
+	// terminal. Assigned workers start after build setup makes their work available.
 	BuildFolders interface {
 		buildFolders()
 	}
@@ -245,7 +243,7 @@ type (
 	// TeamAssignments reports which workers have work and the exact work or
 	// outcomes that can be announced to them.
 	TeamAssignments struct {
-		// BuildIdentity selects the currently observed saved build, including a dropped one.
+		// BuildIdentity selects the currently observed saved build, including the last finished build.
 		BuildIdentity *BuildIdentity
 		// Target is the latest accepted build target, with its saved setup and pause.
 		Target *genhighbay.BuildTarget
@@ -632,30 +630,6 @@ func (c *ControlPlane) AttachRoleTerminal(ctx context.Context, p *genhighbay.Att
 	// However the relay ends, the viewer's connection is closed with it.
 	err = team.AttachTerminal(ctx, p, &boundedTerminalStream{AttachRoleTerminalServerStream: stream, conn: conn})
 	return errors.Join(err, conn.close())
-}
-
-// StartTeamAgents uses the project owner's existing repeatable team preparation
-// and maps its typed client-policy refusal to an actionable user error.
-func (c *ControlPlane) StartTeamAgents(ctx context.Context, p *genhighbay.StartTeamAgentsPayload) (*genhighbay.ProjectTeam, error) {
-	team, err := c.ownedTeam(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result, err := team.StartAgents(ctx, p.Choices)
-	var policy *TeamPolicyRefusal
-	if errors.As(err, &policy) {
-		return nil, genhighbay.MakeUnprocessable(errors.New(policy.Step("then retry starting the agents.")))
-	}
-	return result, err
-}
-
-// DismissTeamNotice persists a project notice preference through its team owner.
-func (c *ControlPlane) DismissTeamNotice(ctx context.Context, p *genhighbay.DismissTeamNoticePayload) error {
-	team, err := c.ownedTeam(ctx)
-	if err != nil {
-		return err
-	}
-	return team.DismissNotice(ctx, p.Notice)
 }
 
 // postTeamMessage posts p through team with the answers of its revise_answers

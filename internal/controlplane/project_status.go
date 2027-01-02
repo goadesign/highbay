@@ -21,7 +21,7 @@ import (
 // the work roles owe at the same read of project state. While build is set,
 // record is its card; otherwise record is newest, the owner's most recently
 // saved card. owned are the owner's saved cards, the ones Start build checks
-// readiness against, and provenance is the made-from record of the same read.
+// for readiness.
 // readable are the owned cards whose original brief can be read, the cards
 // GetWorkspace shows; shown reports whether the selected card is among them.
 // Card steps require a readable brief. Worker recovery uses the saved build,
@@ -33,7 +33,6 @@ type projectStatusSelection struct {
 	record            storedChangeCard
 	newest            storedChangeCard
 	owned             []storedChangeCard
-	provenance        madeFromRecord
 	readable          []storedChangeCard
 	shown             bool
 	builds            projectBuilds
@@ -205,27 +204,18 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 		return projectStatusSelection{}, err
 	}
 	selected.owned = ownedRecords
-	if selected.provenance, _, err = c.cards.loadMadeFrom(); err != nil {
-		return projectStatusSelection{}, err
-	}
 	selected.record = selected.newest
 	if build := state.Current; build != nil {
-		active, err := c.activeBuildFound(*build, true)
+		record, found, err := c.cards.loadWorkflow(build.ChangeID)
 		if err != nil {
 			return projectStatusSelection{}, err
 		}
-		if active {
-			record, found, err := c.cards.loadWorkflow(build.ChangeID)
-			if err != nil {
-				return projectStatusSelection{}, err
-			}
-			if !found {
-				return projectStatusSelection{}, fmt.Errorf("open build names missing change %q", build.ChangeID)
-			}
-			if record.owner == c.team.Owner && c.usableBuild(*build) {
-				selected.record = record
-				selected.build = build
-			}
+		if !found {
+			return projectStatusSelection{}, fmt.Errorf("open build names missing change %q", build.ChangeID)
+		}
+		if record.owner == c.team.Owner && c.usableBuild(*build) {
+			selected.record = record
+			selected.build = build
 		}
 	}
 	// The cards GetWorkspace shows are those whose original brief can be read.
@@ -443,7 +433,7 @@ func (c *ControlPlane) projectStatusBuildStep(
 			return "", nil
 		}
 	}
-	placed, err := c.projectAgreements(ctx, selected.owned, selected.builds, selected.provenance)
+	placed, err := c.projectAgreements(ctx, selected.owned, selected.builds)
 	if err != nil {
 		return "", err
 	}

@@ -29,11 +29,7 @@ func (c *ControlPlane) approvalTarget(
 		!build.StartedAt.Equal(req.StoryContext.BuildStartedAt) || req.AcceptedAt.Before(build.StartedAt) {
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("This run's build is closed. Its evidence remains available."))
 	}
-	active, err := c.activeBuildFound(*build, true)
-	if err != nil {
-		return publishedBuildTarget{}, err
-	}
-	if !active || !c.usableBuild(*build) {
+	if !c.usableBuild(*build) {
 		return publishedBuildTarget{}, genhighbay.MakeConflict(errors.New("This run's build no longer accepts approval."))
 	}
 	at := slices.IndexFunc(build.Targets, func(target publishedBuildTarget) bool {

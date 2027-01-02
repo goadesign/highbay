@@ -292,18 +292,14 @@ func (queue skepticReviewQueue) snapshot(observed skepticBuildObservation) skept
 	return snapshot
 }
 
-// loadSkepticOpenBuild reads the saved build and drop decision together.
+// loadSkepticOpenBuild reads the saved open build.
 // The caller holds c.mu or is recovering work before the server starts.
 func (c *ControlPlane) loadSkepticOpenBuild() (*buildFile, error) {
 	builds, err := c.cards.loadProjectBuilds()
 	if err != nil || builds.Current == nil {
 		return nil, err
 	}
-	provenance, _, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return nil, err
-	}
-	return builds.savedOpenBuild(provenance), nil
+	return builds.Current, nil
 }
 
 // skepticWorkUnavailable records why an assignment read failed and tells the

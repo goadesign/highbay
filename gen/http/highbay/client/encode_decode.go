@@ -250,7 +250,6 @@ func EncodeProposeChangeRequest(encoder func(*http.Request) goahttp.Encoder) fun
 // body should be restored after having been read.
 // DecodeProposeChangeResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
-//   - "drafted_before_drop" (type *goa.ServiceError): http.StatusConflict
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
@@ -314,50 +313,19 @@ func decodeProposeChangeResponse(decoder func(*http.Response) goahttp.Decoder, r
 			}
 			return nil, NewProposeChangeNotFound(&body)
 		case http.StatusConflict:
-			en := resp.Header.Get("goa-error")
-			switch en {
-			case "drafted_before_drop":
-				var (
-					body ProposeChangeDraftedBeforeDropResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "propose_change", err)
-				}
-				err = ValidateProposeChangeDraftedBeforeDropResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "propose_change", err)
-				}
-				return nil, NewProposeChangeDraftedBeforeDrop(&body)
-			case "conflict":
-				var (
-					body ProposeChangeConflictResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "propose_change", err)
-				}
-				err = ValidateProposeChangeConflictResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "propose_change", err)
-				}
-				return nil, NewProposeChangeConflict(&body)
-			default:
-				body, err := io.ReadAll(resp.Body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "propose_change", err)
-				}
-				if responseErrorDecoder != nil {
-					errResp := *resp
-					errResp.Body = io.NopCloser(bytes.NewReader(body))
-					if err := responseErrorDecoder(&errResp); err != nil {
-						return nil, err
-					}
-				}
-				return nil, goahttp.ErrInvalidResponse("highbay", "propose_change", resp.StatusCode, string(body))
+			var (
+				body ProposeChangeConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "propose_change", err)
 			}
+			err = ValidateProposeChangeConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "propose_change", err)
+			}
+			return nil, NewProposeChangeConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body ProposeChangeUnprocessableResponseBody
@@ -441,9 +409,8 @@ func EncodeReviseChangeRequest(encoder func(*http.Request) goahttp.Encoder) func
 // highbay revise_change endpoint. restoreBody controls whether the response
 // body should be restored after having been read.
 // DecodeReviseChangeResponse may return the following errors:
-//   - "drafted_before_drop" (type *goa.ServiceError): http.StatusConflict
-//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -491,51 +458,6 @@ func decodeReviseChangeResponse(decoder func(*http.Response) goahttp.Decoder, re
 			}
 			res := NewReviseChangeSavedDesignOK(&body)
 			return res, nil
-		case http.StatusConflict:
-			en := resp.Header.Get("goa-error")
-			switch en {
-			case "drafted_before_drop":
-				var (
-					body ReviseChangeDraftedBeforeDropResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "revise_change", err)
-				}
-				err = ValidateReviseChangeDraftedBeforeDropResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "revise_change", err)
-				}
-				return nil, NewReviseChangeDraftedBeforeDrop(&body)
-			case "conflict":
-				var (
-					body ReviseChangeConflictResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "revise_change", err)
-				}
-				err = ValidateReviseChangeConflictResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "revise_change", err)
-				}
-				return nil, NewReviseChangeConflict(&body)
-			default:
-				body, err := io.ReadAll(resp.Body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "revise_change", err)
-				}
-				if responseErrorDecoder != nil {
-					errResp := *resp
-					errResp.Body = io.NopCloser(bytes.NewReader(body))
-					if err := responseErrorDecoder(&errResp); err != nil {
-						return nil, err
-					}
-				}
-				return nil, goahttp.ErrInvalidResponse("highbay", "revise_change", resp.StatusCode, string(body))
-			}
 		case http.StatusNotFound:
 			var (
 				body ReviseChangeNotFoundResponseBody
@@ -550,6 +472,20 @@ func decodeReviseChangeResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrValidationError("highbay", "revise_change", err)
 			}
 			return nil, NewReviseChangeNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body ReviseChangeConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "revise_change", err)
+			}
+			err = ValidateReviseChangeConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "revise_change", err)
+			}
+			return nil, NewReviseChangeConflict(&body)
 		case http.StatusUnprocessableEntity:
 			var (
 				body ReviseChangeUnprocessableResponseBody
@@ -6211,151 +6147,6 @@ func decodeDismissPersonQuestionResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
-// BuildStartTeamAgentsRequest instantiates a HTTP request object with method
-// and path set to call the "highbay" service "start_team_agents" endpoint
-func (c *Client) BuildStartTeamAgentsRequest(ctx context.Context, v any) (*http.Request, error) {
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartTeamAgentsHighbayPath()}
-	if prefix := path.Join("/", c.BasePath); prefix != "/" {
-		u.Path = prefix + u.Path
-	}
-	req, err := http.NewRequest("POST", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "start_team_agents", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// EncodeStartTeamAgentsRequest returns an encoder for requests sent to the
-// highbay start_team_agents server.
-func EncodeStartTeamAgentsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.StartTeamAgentsPayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "start_team_agents", "*highbay.StartTeamAgentsPayload", v)
-		}
-		body := NewStartTeamAgentsRequestBody(p)
-		if err := encoder(req).Encode(&body); err != nil {
-			return goahttp.ErrEncodingError("highbay", "start_team_agents", err)
-		}
-		return nil
-	}
-}
-
-// DecodeStartTeamAgentsResponse returns a decoder for responses returned by
-// the highbay start_team_agents endpoint. restoreBody controls whether the
-// response body should be restored after having been read.
-// DecodeStartTeamAgentsResponse may return the following errors:
-//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
-//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeStartTeamAgentsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return decodeStartTeamAgentsResponse(decoder, restoreBody, nil)
-}
-
-// decodeStartTeamAgentsResponse decodes a response like
-// DecodeStartTeamAgentsResponse and calls responseErrorDecoder for a response
-// no generated case recognizes. A nil responseErrorDecoder, or one that
-// returns a nil error, keeps the invalid response fallback.
-func decodeStartTeamAgentsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_team_agents", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "start_team_agents", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body StartTeamAgentsResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_team_agents", err)
-			}
-			err = ValidateStartTeamAgentsResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "start_team_agents", err)
-			}
-			res := NewStartTeamAgentsProjectTeamOK(&body)
-			return res, nil
-		case http.StatusServiceUnavailable:
-			var (
-				body StartTeamAgentsTeamUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_team_agents", err)
-			}
-			err = ValidateStartTeamAgentsTeamUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "start_team_agents", err)
-			}
-			return nil, NewStartTeamAgentsTeamUnavailable(&body)
-		case http.StatusUnprocessableEntity:
-			var (
-				body StartTeamAgentsUnprocessableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_team_agents", err)
-			}
-			err = ValidateStartTeamAgentsUnprocessableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "start_team_agents", err)
-			}
-			return nil, NewStartTeamAgentsUnprocessable(&body)
-		case http.StatusForbidden:
-			var (
-				body StartTeamAgentsForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_team_agents", err)
-			}
-			err = ValidateStartTeamAgentsForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "start_team_agents", err)
-			}
-			return nil, NewStartTeamAgentsForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "start_team_agents", err)
-			}
-			if responseErrorDecoder != nil {
-				errResp := *resp
-				errResp.Body = io.NopCloser(bytes.NewReader(body))
-				if err := responseErrorDecoder(&errResp); err != nil {
-					return nil, err
-				}
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "start_team_agents", resp.StatusCode, string(body))
-		}
-	}
-}
-
 // BuildStartTeamRoleRequest instantiates a HTTP request object with method and
 // path set to call the "highbay" service "start_team_role" endpoint
 func (c *Client) BuildStartTeamRoleRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -7617,123 +7408,6 @@ func decodeListTeamAgentOptionsResponse(decoder func(*http.Response) goahttp.Dec
 				}
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "list_team_agent_options", resp.StatusCode, string(body))
-		}
-	}
-}
-
-// BuildDismissTeamNoticeRequest instantiates a HTTP request object with method
-// and path set to call the "highbay" service "dismiss_team_notice" endpoint
-func (c *Client) BuildDismissTeamNoticeRequest(ctx context.Context, v any) (*http.Request, error) {
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DismissTeamNoticeHighbayPath()}
-	if prefix := path.Join("/", c.BasePath); prefix != "/" {
-		u.Path = prefix + u.Path
-	}
-	req, err := http.NewRequest("POST", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "dismiss_team_notice", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// EncodeDismissTeamNoticeRequest returns an encoder for requests sent to the
-// highbay dismiss_team_notice server.
-func EncodeDismissTeamNoticeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.DismissTeamNoticePayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "dismiss_team_notice", "*highbay.DismissTeamNoticePayload", v)
-		}
-		body := NewDismissTeamNoticeRequestBody(p)
-		if err := encoder(req).Encode(&body); err != nil {
-			return goahttp.ErrEncodingError("highbay", "dismiss_team_notice", err)
-		}
-		return nil
-	}
-}
-
-// DecodeDismissTeamNoticeResponse returns a decoder for responses returned by
-// the highbay dismiss_team_notice endpoint. restoreBody controls whether the
-// response body should be restored after having been read.
-// DecodeDismissTeamNoticeResponse may return the following errors:
-//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeDismissTeamNoticeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return decodeDismissTeamNoticeResponse(decoder, restoreBody, nil)
-}
-
-// decodeDismissTeamNoticeResponse decodes a response like
-// DecodeDismissTeamNoticeResponse and calls responseErrorDecoder for a
-// response no generated case recognizes. A nil responseErrorDecoder, or one
-// that returns a nil error, keeps the invalid response fallback.
-func decodeDismissTeamNoticeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_notice", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "dismiss_team_notice", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusNoContent:
-			return nil, nil
-		case http.StatusServiceUnavailable:
-			var (
-				body DismissTeamNoticeTeamUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_notice", err)
-			}
-			err = ValidateDismissTeamNoticeTeamUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_notice", err)
-			}
-			return nil, NewDismissTeamNoticeTeamUnavailable(&body)
-		case http.StatusForbidden:
-			var (
-				body DismissTeamNoticeForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_notice", err)
-			}
-			err = ValidateDismissTeamNoticeForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_notice", err)
-			}
-			return nil, NewDismissTeamNoticeForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_notice", err)
-			}
-			if responseErrorDecoder != nil {
-				errResp := *resp
-				errResp.Body = io.NopCloser(bytes.NewReader(body))
-				if err := responseErrorDecoder(&errResp); err != nil {
-					return nil, err
-				}
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "dismiss_team_notice", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -18710,196 +18384,6 @@ func decodeCheckTestRepairResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
-// BuildDropBuildRequest instantiates a HTTP request object with method and
-// path set to call the "highbay" service "drop_build" endpoint
-func (c *Client) BuildDropBuildRequest(ctx context.Context, v any) (*http.Request, error) {
-	var (
-		changeID string
-	)
-	{
-		p, ok := v.(*highbay.DropBuildPayload)
-		if !ok {
-			return nil, goahttp.ErrInvalidType("highbay", "drop_build", "*highbay.DropBuildPayload", v)
-		}
-		changeID = p.ChangeID
-	}
-
-	rawPath := fmt.Sprintf("/changes/%v/build/drop", url.PathEscape(fmt.Sprint(changeID)))
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DropBuildHighbayPath(changeID), RawPath: rawPath}
-	if prefix := path.Join("/", c.BasePath); prefix != "/" {
-		u.Path = prefix + u.Path
-		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
-	}
-	req, err := http.NewRequest("POST", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "drop_build", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// EncodeDropBuildRequest returns an encoder for requests sent to the highbay
-// drop_build server.
-func EncodeDropBuildRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.DropBuildPayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "drop_build", "*highbay.DropBuildPayload", v)
-		}
-		body := NewDropBuildRequestBody(p)
-		if err := encoder(req).Encode(&body); err != nil {
-			return goahttp.ErrEncodingError("highbay", "drop_build", err)
-		}
-		return nil
-	}
-}
-
-// DecodeDropBuildResponse returns a decoder for responses returned by the
-// highbay drop_build endpoint. restoreBody controls whether the response body
-// should be restored after having been read.
-// DecodeDropBuildResponse may return the following errors:
-//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
-//   - "conflict" (type *goa.ServiceError): http.StatusConflict
-//   - "build_changed" (type *highbay.OpenBuildRefusal): http.StatusConflict
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeDropBuildResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return decodeDropBuildResponse(decoder, restoreBody, nil)
-}
-
-// decodeDropBuildResponse decodes a response like DecodeDropBuildResponse and
-// calls responseErrorDecoder for a response no generated case recognizes. A
-// nil responseErrorDecoder, or one that returns a nil error, keeps the invalid
-// response fallback.
-func decodeDropBuildResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool, responseErrorDecoder func(*http.Response) error) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "drop_build", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body DropBuildResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-			}
-			err = ValidateDropBuildResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "drop_build", err)
-			}
-			res := NewDropBuildChangeBuildOK(&body)
-			return res, nil
-		case http.StatusNotFound:
-			var (
-				body DropBuildNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-			}
-			err = ValidateDropBuildNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "drop_build", err)
-			}
-			return nil, NewDropBuildNotFound(&body)
-		case http.StatusConflict:
-			en := resp.Header.Get("goa-error")
-			switch en {
-			case "conflict":
-				var (
-					body DropBuildConflictResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-				}
-				err = ValidateDropBuildConflictResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "drop_build", err)
-				}
-				return nil, NewDropBuildConflict(&body)
-			case "build_changed":
-				var (
-					body DropBuildBuildChangedResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-				}
-				err = ValidateDropBuildBuildChangedResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "drop_build", err)
-				}
-				return nil, NewDropBuildBuildChanged(&body)
-			default:
-				body, err := io.ReadAll(resp.Body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-				}
-				if responseErrorDecoder != nil {
-					errResp := *resp
-					errResp.Body = io.NopCloser(bytes.NewReader(body))
-					if err := responseErrorDecoder(&errResp); err != nil {
-						return nil, err
-					}
-				}
-				return nil, goahttp.ErrInvalidResponse("highbay", "drop_build", resp.StatusCode, string(body))
-			}
-		case http.StatusForbidden:
-			var (
-				body DropBuildForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-			}
-			err = ValidateDropBuildForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "drop_build", err)
-			}
-			return nil, NewDropBuildForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "drop_build", err)
-			}
-			if responseErrorDecoder != nil {
-				errResp := *resp
-				errResp.Body = io.NopCloser(bytes.NewReader(body))
-				if err := responseErrorDecoder(&errResp); err != nil {
-					return nil, err
-				}
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "drop_build", resp.StatusCode, string(body))
-		}
-	}
-}
-
 // BuildGetBuildRequest instantiates a HTTP request object with method and path
 // set to call the "highbay" service "get_build" endpoint
 func (c *Client) BuildGetBuildRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -19546,7 +19030,6 @@ func EncodeReportTestsFinishedRequest(encoder func(*http.Request) goahttp.Encode
 // the response body should be restored after having been read.
 // DecodeReportTestsFinishedResponse may return the following errors:
 //   - "invalid_coverage" (type *goa.ServiceError): http.StatusBadRequest
-//   - "no_build" (type *goa.ServiceError): http.StatusConflict
 //   - "working_folder_missing" (type *goa.ServiceError): http.StatusConflict
 //   - "assignment_unread" (type *goa.ServiceError): http.StatusConflict
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
@@ -19615,20 +19098,6 @@ func decodeReportTestsFinishedResponse(decoder func(*http.Response) goahttp.Deco
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
 			switch en {
-			case "no_build":
-				var (
-					body ReportTestsFinishedNoBuildResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "report_tests_finished", err)
-				}
-				err = ValidateReportTestsFinishedNoBuildResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "report_tests_finished", err)
-				}
-				return nil, NewReportTestsFinishedNoBuild(&body)
 			case "working_folder_missing":
 				var (
 					body ReportTestsFinishedWorkingFolderMissingResponseBody
@@ -19936,7 +19405,6 @@ func EncodeAddToBuildRequest(encoder func(*http.Request) goahttp.Encoder) func(*
 //   - "copy_folder_in_use" (type *goa.ServiceError): http.StatusConflict
 //   - "tests_branch_in_use" (type *goa.ServiceError): http.StatusConflict
 //   - "working_copy_busy" (type *goa.ServiceError): http.StatusConflict
-//   - "drafted_before_drop" (type *goa.ServiceError): http.StatusConflict
 //   - "design_changed_outside" (type *goa.ServiceError): http.StatusConflict
 //   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
@@ -20117,20 +19585,6 @@ func decodeAddToBuildResponse(decoder func(*http.Response) goahttp.Decoder, rest
 					return nil, goahttp.ErrValidationError("highbay", "add_to_build", err)
 				}
 				return nil, NewAddToBuildWorkingCopyBusy(&body)
-			case "drafted_before_drop":
-				var (
-					body AddToBuildDraftedBeforeDropResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "add_to_build", err)
-				}
-				err = ValidateAddToBuildDraftedBeforeDropResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "add_to_build", err)
-				}
-				return nil, NewAddToBuildDraftedBeforeDrop(&body)
 			case "design_changed_outside":
 				var (
 					body AddToBuildDesignChangedOutsideResponseBody
@@ -33853,21 +33307,6 @@ func marshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBuild
 	return res
 }
 
-// unmarshalProjectTeamRoleResponseBodyToHighbayProjectTeamRole builds a value
-// of type *highbay.ProjectTeamRole from a value of type
-// *ProjectTeamRoleResponseBody.
-func unmarshalProjectTeamRoleResponseBodyToHighbayProjectTeamRole(v *ProjectTeamRoleResponseBody) *highbay.ProjectTeamRole {
-	res := &highbay.ProjectTeamRole{
-		Role:        *v.Role,
-		ServiceKey:  v.ServiceKey,
-		Handle:      *v.Handle,
-		HasTerminal: *v.HasTerminal,
-		Running:     *v.Running,
-	}
-
-	return res
-}
-
 // marshalHighbayRoleAgentModelToRoleAgentModelRequestBody builds a value of
 // type *RoleAgentModelRequestBody from a value of type *highbay.RoleAgentModel.
 func marshalHighbayRoleAgentModelToRoleAgentModelRequestBody(v *highbay.RoleAgentModel) *RoleAgentModelRequestBody {
@@ -34521,10 +33960,6 @@ func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotRespo
 			continue
 		}
 		res.SavedChoices[tk] = unmarshalSavedAgentChoiceResponseBodyToHighbaySavedAgentChoice(val)
-	}
-	res.DismissedNotices = make([]string, len(v.DismissedNotices))
-	for i, val := range v.DismissedNotices {
-		res.DismissedNotices[i] = val
 	}
 
 	return res
@@ -38872,15 +38307,6 @@ func unmarshalStartedBuildResponseBodyToHighbayStartedBuild(v *StartedBuildRespo
 		u := res.Taking
 		u.SetMerged((*highbay.BuildMerged)(obj))
 		res.Taking = u
-	case "dropped":
-		actual, _ := v.Taking.AsDropped()
-		var obj *highbay.BuildDropped
-		if actual != nil {
-			obj = unmarshalBuildDroppedResponseBodyToHighbayBuildDropped(actual)
-		}
-		u := res.Taking
-		u.SetDropped((*highbay.BuildDropped)(obj))
-		res.Taking = u
 	}
 
 	return res
@@ -39332,18 +38758,6 @@ func unmarshalBuildMergedResponseBodyToHighbayBuildMerged(v *BuildMergedResponse
 	return res
 }
 
-// unmarshalBuildDroppedResponseBodyToHighbayBuildDropped builds a value of
-// type *highbay.BuildDropped from a value of type *BuildDroppedResponseBody.
-func unmarshalBuildDroppedResponseBodyToHighbayBuildDropped(v *BuildDroppedResponseBody) *highbay.BuildDropped {
-	res := &highbay.BuildDropped{}
-	res.KeptBranches = make([]string, len(v.KeptBranches))
-	for i, val := range v.KeptBranches {
-		res.KeptBranches[i] = val
-	}
-
-	return res
-}
-
 // unmarshalBuilderAssignedResponseBodyToHighbayBuilderAssigned builds a value
 // of type *highbay.BuilderAssigned from a value of type
 // *BuilderAssignedResponseBody.
@@ -39689,19 +39103,6 @@ func unmarshalTestWriterCouldNotRunResponseBodyToHighbayTestWriterCouldNotRun(v 
 		Reason:          *v.Reason,
 		Step:            *v.Step,
 		CheckedAt:       *v.CheckedAt,
-	}
-
-	return res
-}
-
-// unmarshalTestWriterDroppedResponseBodyToHighbayTestWriterDropped builds a
-// value of type *highbay.TestWriterDropped from a value of type
-// *TestWriterDroppedResponseBody.
-func unmarshalTestWriterDroppedResponseBodyToHighbayTestWriterDropped(v *TestWriterDroppedResponseBody) *highbay.TestWriterDropped {
-	res := &highbay.TestWriterDropped{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		Report:          *v.Report,
 	}
 
 	return res

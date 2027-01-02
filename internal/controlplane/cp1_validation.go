@@ -540,7 +540,7 @@ func (c *ControlPlane) readAgreementChecks(
 	}
 	checks := agreementChecks{programs: programs}
 	if revision.reviewsDependencies() {
-		checks.dependencies = c.checkAgreementDependencies(ctx, workspace, revision, record.designCommit)
+		checks.dependencies = c.checkAgreementDependencies(ctx, workspace, revision)
 	}
 	return checks, nil
 }
@@ -705,12 +705,11 @@ func (c *ControlPlane) confirm(
 		))
 	}
 	if existing.Status == StatusNeedsConfirmation && base.reviewsDependencies() {
-		review, keepsPrior, err := checked.dependencies.admit(base, record.designCommit, baseline.recoversDroppedAgreement)
+		review, err := checked.dependencies.admit(base)
 		if err != nil {
 			return storedChangeCard{}, false, err
 		}
 		base.dependencyReview = review
-		baseline.recoversDroppedAgreement = keepsPrior
 	}
 	// A proposal can still have this revision after another tab records an
 	// answer. Agree may supply an answer only where none was recorded.
@@ -780,7 +779,7 @@ func (c *ControlPlane) confirm(
 	rev := existing.RequestRevision
 	if workflow == nil || existing.Status != StatusConfirmed {
 		rev, err = record.confirmedRevisionIdentity(
-			confirmed, &base, confirmedChoices, decisionChanges, baseline.recoversDroppedAgreement,
+			confirmed, &base, confirmedChoices, decisionChanges,
 		)
 		if err != nil {
 			return storedChangeCard{}, false, err

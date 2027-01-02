@@ -62,9 +62,9 @@ var BuilderWaiting = Type("BuilderWaiting", func() {
 
 // BuilderDropped identifies work withdrawn before it finished.
 var BuilderDropped = Type("BuilderDropped", func() {
-	Description("The user dropped a build assigned to this Builder. Stop editing its working copy and leave the existing work in place.")
-	Attribute("change_id", String, "Change Card of the dropped build.")
-	Attribute("request_revision", String, "Agreed revision of the dropped build.")
+	Description("The owner set aside the work assigned to this Builder. Stop editing its working copy and leave the existing work in place.")
+	Attribute("change_id", String, "Change Card of the closed build.")
+	Attribute("request_revision", String, "Agreed revision of the closed build.")
 	Required("change_id", "request_revision")
 })
 

@@ -350,7 +350,7 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		StartRepositoryBriefEndpoint:    transport.StartRepositoryBrief(),
 		GetBuildEndpoint:                transport.GetBuild(),
 		GetVerificationEndpoint:         transport.GetVerification(),
-		DropBuildEndpoint:               transport.DropBuild(),
+		SetAsideChangeEndpoint:          transport.SetAsideChange(),
 		GetTestFindingsEndpoint:         transport.GetTestFindings(),
 		ListChangesEndpoint:             transport.ListChanges(),
 		GetChangeEndpoint:               transport.GetChange(),

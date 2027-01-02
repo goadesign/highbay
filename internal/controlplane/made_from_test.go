@@ -100,9 +100,6 @@ func TestMadeFromRecordDecode(t *testing.T) {
 		{name: "pending deletion", valid: true, edit: func(r *madeFromRecord) {
 			r.Pending = &pendingDraftWrite{File: "design/types.go", OutsideVersion: absentDesignVersion, Before: strings.Repeat("b", 64), Result: absentDesignVersion, ProjectCommit: strings.Repeat("a", 40)}
 		}},
-		{name: "dropped before branches", valid: true, edit: func(r *madeFromRecord) {
-			r.Start.Dropped = &droppedBuild{ChangeID: "refund", StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Number: 2}
-		}},
 		{name: "zero start", edit: func(r *madeFromRecord) { r.Start.Write = 0 }},
 		{name: "start after write", edit: func(r *madeFromRecord) { r.Write = 0 }},
 		{name: "entry after write", edit: func(r *madeFromRecord) { r.Write = 2 }},
@@ -128,12 +125,6 @@ func TestMadeFromRecordDecode(t *testing.T) {
 		}},
 		{name: "invalid pending before", edit: func(r *madeFromRecord) {
 			r.Pending = &pendingDraftWrite{File: "design/x.go", OutsideVersion: absentDesignVersion, Before: "", Result: absentDesignVersion, ProjectCommit: strings.Repeat("a", 40)}
-		}},
-		{name: "drop lacks number", edit: func(r *madeFromRecord) {
-			r.Start.Dropped = &droppedBuild{ChangeID: "refund", StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
-		}},
-		{name: "drop foreign branch", edit: func(r *madeFromRecord) {
-			r.Start.Dropped = &droppedBuild{ChangeID: "refund", StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Number: 2, BranchTips: map[string]string{"highbay/build-1": strings.Repeat("a", 40)}}
 		}},
 	}
 	for _, tc := range cases {
@@ -176,11 +167,7 @@ func TestMadeFromRecordReloadAndFailedSave(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, found)
 	saved := codecMadeFrom()
-	saved.Start.Dropped = &droppedBuild{ChangeID: "refund", Number: 2,
-		StartedAt:  time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("offset", 2*60*60)),
-		BranchTips: map[string]string{"highbay/build-2": strings.Repeat("a", 40)}}
 	require.NoError(t, store.saveMadeFrom(saved))
-	assert.NotEqual(t, time.UTC, saved.Start.Dropped.StartedAt.Location(), "saving must not mutate its caller's snapshot")
 	guard := filepath.Join(t.TempDir(), "guard")
 	require.NoError(t, os.WriteFile(guard, []byte("untouched"), 0o600))
 	require.NoError(t, os.Symlink(guard, filepath.Join(store.dir, madeFromStagingFile)))
@@ -198,8 +185,7 @@ func TestMadeFromRecordReloadAndFailedSave(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, found)
 	assert.Equal(t, saved.Write, actual.Write)
-	assert.True(t, saved.Start.Dropped.StartedAt.Equal(actual.Start.Dropped.StartedAt))
-	assert.Equal(t, time.UTC, actual.Start.Dropped.StartedAt.Location())
+	assert.Equal(t, saved.Start, actual.Start)
 	assert.Equal(t, saved.Entries, actual.Entries)
 	assert.Equal(t, saved.Taken, actual.Taken)
 }

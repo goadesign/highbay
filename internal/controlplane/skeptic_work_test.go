@@ -152,25 +152,21 @@ func TestDeriveSupersededSkepticWork(t *testing.T) {
 	}
 	newer := published
 	newer.PendingTargets = []buildTargetTransition{{buildTarget: newTarget}}
-	dropped := madeFromRecord{Start: madeFromStart{Dropped: &droppedBuild{ChangeID: changeID, StartedAt: started}}}
 	finished := finishedBuild{Targets: []buildTarget{oldTarget}, Merge: &buildMerge{TargetID: oldTarget.ID}, ChecksOnly: true}
 	checksAgain := buildFile{TestWriterOnly: true, Targets: published.Targets}
 	setAside := []buildAgreement{agreement}
 	unreadable := errors.New("build record unreadable")
 	for _, tc := range []struct {
-		name       string
-		builds     projectBuilds
-		provenance madeFromRecord
-		loadErr    error
-		repeated   bool
-		owed       bool
+		name     string
+		builds   projectBuilds
+		loadErr  error
+		repeated bool
+		owed     bool
 	}{
 		{name: "no placement"},
 		{name: "published target", builds: projectBuilds{Current: &published}, owed: true},
 		{name: "stopped setup", builds: projectBuilds{Current: &interrupted}, owed: true},
 		{name: "target replaced", builds: projectBuilds{Current: &newer}},
-		{name: "dropped build", builds: projectBuilds{Current: &published}, provenance: dropped},
-		{name: "set aside after drop", builds: projectBuilds{Current: &published, SetAside: setAside}, provenance: dropped},
 		{name: "set aside without a build", builds: projectBuilds{SetAside: setAside}},
 		{name: "closed checks", builds: projectBuilds{Finished: []finishedBuild{finished}}},
 		{name: "accepted checks again", builds: projectBuilds{Current: &checksAgain, Finished: []finishedBuild{finished}}, owed: true},
@@ -199,7 +195,7 @@ func TestDeriveSupersededSkepticWork(t *testing.T) {
 			reads := 0
 			queue, err := deriveSkepticOwed([]storedChangeCard{record}, func() (*buildFile, error) {
 				reads++
-				return tc.builds.savedOpenBuild(tc.provenance), tc.loadErr
+				return tc.builds.Current, tc.loadErr
 			})
 			if tc.loadErr != nil {
 				assert.ErrorIs(t, err, tc.loadErr)

@@ -43,13 +43,12 @@ type Service interface {
 	// succeeded draft operation evaluated: the draft's design, Stories,
 	// architecture, go.mod and made-from list; it reads no file. A project with a
 	// go.mod requires story_refresh_op_id for a new card; with neither a go.mod
-	// nor an op_id, the card records no design. An op_id whose refresh read the
-	// draft before the user dropped a build is refused with drafted_before_drop.
-	// Every card waits for user confirmation, including a card without
-	// ambiguities. Highbay returns the Change Card and the saved revision's design
-	// overview. If a read fails after saving, it returns the arguments to open the
-	// missing result. Highbay runs no model for this step and cannot judge whether
-	// the analysis is complete or correct.
+	// nor an op_id, the card records no design. Every card waits for user
+	// confirmation, including a card without ambiguities. Highbay returns the
+	// Change Card and the saved revision's design overview. If a read fails after
+	// saving, it returns the arguments to open the missing result. Highbay runs no
+	// model for this step and cannot judge whether the analysis is complete or
+	// correct.
 	ProposeChange(context.Context, *ProposeChangePayload) (res *SavedDesign, err error)
 	// Save the next revision of an existing Checkpoint 1 Change Card from the
 	// change's complete feature request as it now stands, a note saying what this
@@ -91,8 +90,7 @@ type Service interface {
 	// returns the arguments to open the missing result. Highbay runs no model for
 	// this step and cannot judge whether the analysis is complete or correct. A
 	// project with a go.mod refuses an omitted op_id when the revision being
-	// revised has no design. A refresh from before the user dropped a build is
-	// refused with drafted_before_drop.
+	// revised has no design.
 	ReviseChange(context.Context, *ReviseChangePayload) (res *SavedDesign, err error)
 	// Confirm or refine a Checkpoint 1 Change Card with the complete ambiguity
 	// answers and example table, or adopt the revision the guide proposed beside a
@@ -211,26 +209,26 @@ type Service interface {
 	// Start Checkpoint 4 verification of a candidate commit for the change's open
 	// build and return its run_id at once. The run is for the request_revision
 	// that build was started from, also after the user agrees to a newer one. The
-	// change's build must be the project's open build, not dropped, and the
-	// builder's working copy must have joined it. Every service slice must be
-	// checked at the current base_generation and candidate_commit must equal
-	// assembled_commit on highbay/build-<n>. Before any run Highbay checks, with
-	// git in the project's repository: the candidate is on highbay/build-<n>,
-	// descends from the build's base and is not that base (except Tester-only
-	// Flow/Example builds), and holds no commit of another build's branch that the
-	// base lacks; its authored design files across design/, services/*/design/,
-	// diagram/, and docs/design/ match the build's agreed design source version
-	// for version; and every design version at its merge base with the project's
-	// commit is one the revision was made from. With verification settings stored
-	// with highbay verification set, the run uses the operator's evaluator.
-	// Otherwise Highbay must have accepted the build's tests: the run builds the
-	// candidate's service binaries from the candidate commit and runs the
-	// generated entry point of the tests at the accepted commit. The server builds
-	// the commit and runs the tests in a separate process that keeps running when
-	// the caller disconnects or the server restarts; the builds, the tests and the
-	// programs they start run as ordinary processes with the user's file and
-	// network access. get_verification reads its state, its result and where its
-	// tests came from. A candidate the user already merged still verifies.
+	// change's build must be the project's open build, and the Builder's working
+	// copy must have joined it. Every service slice must be checked at the current
+	// base_generation and candidate_commit must equal assembled_commit on
+	// highbay/build-<n>. Before any run Highbay checks, with git in the project's
+	// repository: the candidate is on highbay/build-<n>, descends from the build's
+	// base and is not that base (except Tester-only Flow/Example builds), and
+	// holds no commit of another build's branch that the base lacks; its authored
+	// design files across design/, services/*/design/, diagram/, and docs/design/
+	// match the build's agreed design source version for version; and every design
+	// version at its merge base with the project's commit is one the revision was
+	// made from. With verification settings stored with highbay verification set,
+	// the run uses the operator's evaluator. Otherwise Highbay must have accepted
+	// the build's tests: the run builds the candidate's service binaries from the
+	// candidate commit and runs the generated entry point of the tests at the
+	// accepted commit. The server builds the commit and runs the tests in a
+	// separate process that keeps running when the caller disconnects or the
+	// server restarts; the builds, the tests and the programs they start run as
+	// ordinary processes with the user's file and network access. get_verification
+	// reads its state, its result and where its tests came from. A candidate the
+	// user already merged still verifies.
 	VerifyChange(context.Context, *VerifyChangePayload) (res *VerificationRun, err error)
 	// Return the current state of a verification run to the owner who started it:
 	// running, completed with its verdict and every scenario, or not completed
@@ -365,12 +363,10 @@ type Service interface {
 	// see what to correct. When the draft is missing, Highbay makes it first, from
 	// the newest design a Change Card holds whose versions are all on the draft's
 	// made-from list, with the project's go.mod and go.sum, or else from the
-	// project folder; after the user dropped a build, it makes the draft again
-	// from the project folder and says so in message until a revision is saved.
-	// Compute the canonical snapshot_digest and start or reuse the project owner's
-	// in-memory Story refresh operation, which every caller acting for the owner
-	// reads; it is reused only while the draft and its made-from list are
-	// unchanged. Return promptly with op_id, state, snapshot_digest and
+	// project folder. Compute the canonical snapshot_digest and start or reuse the
+	// project owner's in-memory Story refresh operation, which every caller acting
+	// for the owner reads; it is reused only while the draft and its made-from
+	// list are unchanged. Return promptly with op_id, state, snapshot_digest and
 	// draft_folder while evaluation continues on a server-owned context that
 	// survives client disconnects. A succeeded operation keeps the evaluated
 	// system design, Stories, architecture, diagnostics, the draft's go.mod and
@@ -469,10 +465,6 @@ type Service interface {
 	// readable; the asking agent can still withdraw it. Only the user's browser
 	// session may call it.
 	DismissPersonQuestion(context.Context, *DismissPersonQuestionPayload) (err error)
-	// Start missing project agents in herdr-core using explicit choices, otherwise
-	// saved choices and installed cross-family defaults. Never replaces a running
-	// guide. Only the user's browser session may call it.
-	StartTeamAgents(context.Context, *StartTeamAgentsPayload) (res *ProjectTeam, err error)
 	// Start one eligible project role in a managed terminal. A Builder must name
 	// the service it is currently assigned. A running or attached role keeps its
 	// terminal and a stale request returns conflict.
@@ -503,9 +495,6 @@ type Service interface {
 	// the user opens or refreshes the picker. A failed option check is reported
 	// beside the executable.
 	ListTeamAgentOptions(context.Context) (res *ListTeamAgentOptionsResult, err error)
-	// Save the user's dismissal of one project notice without changing agent
-	// capability or startup behavior.
-	DismissTeamNotice(context.Context, *DismissTeamNoticePayload) (err error)
 	// Publish the calling agent's work headline and ordered checklist for the
 	// browser workspace. Highbay derives the role and handle from authentication,
 	// binds a Builder or Tester checklist to the current assignment, and saves the
@@ -866,30 +855,13 @@ type Service interface {
 	// tests that candidate and, when it passes, tests it again with the starting
 	// commit's unmodified tests and fixtures.
 	CheckTestRepair(context.Context) (res *TestRepairProgress, err error)
-	// The user drops the project's open build on the views page because the change
-	// will not be taken: Highbay builds nothing on it, and it no longer blocks
-	// starting another build. A change whose agreed revision was drafted before
-	// the drop is still refused with drafted_before_drop, which get_build's
-	// drafted_before_drop reports, until the guide refreshes the draft and revises
-	// the change and the user adopts the revision. The request names the build the
-	// page showed; a different open build (a second tab built or dropped
-	// meanwhile) is refused with its facts, and a build already dropped is
-	// refused. Drop writes one record, the start of the guide's made-from list
-	// naming the dropped build, by one rename: its only write. It changes no
-	// working copy, branch, draft or file of the user's: the build's commits stay
-	// on its branches, and the guide's next refresh_story makes the draft again
-	// from the project folder. From then on no role has work for the build, and
-	// the builder's and the test writer's tools tell them it was dropped. A merged
-	// build may be dropped too. The result is the dropped build as get_build
-	// reports it.
-	DropBuild(context.Context, *DropBuildPayload) (res *ChangeBuild, err error)
 	// Return the usable open build of the owner's change, with its exact revision,
-	// assignments and whether its result is building, passed, merged or dropped.
-	// This can report a merge observed in Git before Highbay records it. When no
-	// usable open build serves the change, return merged if Highbay recorded a
-	// landing for the current agreed revision, with its revision, target, passed
-	// run, and branch and commit when available. Otherwise return not_started.
-	// Reading changes nothing. Live build status may read the project repository.
+	// assignments and whether its result is building, passed, or merged. This can
+	// report a merge observed in Git before Highbay records it. When no usable
+	// open build serves the change, return merged if Highbay recorded a landing
+	// for the current agreed revision, with its revision, target, passed run, and
+	// branch and commit when available. Otherwise return not_started. Reading
+	// changes nothing. Live build status may read the project repository.
 	GetBuild(context.Context, *GetBuildPayload) (res *ChangeBuild, err error)
 	// Return the text of Highbay's findings on the tests of a change's build,
 	// which get_build only counts, with the build's revision and start time, the
@@ -923,8 +895,8 @@ type Service interface {
 	// earlier tests build branch first gets that work committed there; a clean
 	// copy joins from any branch. Other uncommitted work or a Git operation is
 	// refused with copy_off_branch; nothing is marked read then. Serving
-	// assignment material, a verdict, a drop, or a replacement records the read
-	// for that cycle.
+	// assignment material, a verdict or a replacement records the read for that
+	// cycle.
 	GetTestWriterAssignment(context.Context) (res *TestWriterAssignmentOutcome, err error)
 	// The test writer reports that its tests for a change at the build's revision
 	// are finished. An accepted report raises the report number by one, clears the
@@ -1209,7 +1181,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [177]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "start_result", "stop_live_target", "stop_result", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "trash_discarded_repair", "remove_discarded_repair_from_list", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [174]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "start_result", "stop_live_target", "stop_result", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "refresh_design_update", "refresh_drawing_review", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_installed_agents", "list_team_agent_options", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "prepare_merge_review", "list_merge_review_files", "get_merge_review_file", "run_baseline_check", "rerun_baseline_check", "retry_check_cleanup", "confirm_check_stopped", "stop_repository_check", "retry_repository_check", "get_baseline_test_failures", "get_baseline_test_source", "list_repository_finding_files", "get_repository_finding_file", "list_service_import_files", "get_service_import_file", "reopen_discarded_repair", "trash_discarded_repair", "remove_discarded_repair_from_list", "get_workspace", "get_working_copy_update", "get_working_copy_update_file", "restore_missing_working_copy", "resolve_working_copy_update", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "continue_repository_design", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "record_brief_source_reads", "address_brief_correction", "submit_brief_correction", "withdraw_brief_correction", "start_repository_migration", "stop_repository_migration", "resume_repository_migration", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_file_source", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "recover_repository_diff", "discard_test_repair", "get_test_repair_diff", "get_test_repair_file", "get_test_repair_file_source", "get_test_repair_assignment", "check_test_repair", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "list_build_ignored_collision_paths", "list_build_working_copy_files", "get_build_working_copy_file", "list_service_commit_files", "get_service_commit_file", "set_aside_change", "restore_set_aside_change", "verify_build_target", "list_target_verifications", "run_checks_again", "prepare_tests_again", "propose_service_startup", "approve_service_startup", "review_verification", "get_repository_document", "get_revision_repository_document", "list_proposal_command_files", "get_proposal_command_file", "get_proposal_dependency_file", "start_architecture_repair", "abandon_architecture_repair", "continue_after_architecture_repair", "list_proposal_import_files", "get_proposal_import_file", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "retry_design_review", "submit_design_review", "record_dissent_response", "save_diagram_layout", "save_current_design_layout", "get_design_overview", "get_architecture_overview", "read_design_detail", "get_design_update_conflict_file", "get_design_update_conflict_text", "read_assigned_overlap_input", "submit_design_change_request", "request_proposal_refresh", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2261,19 +2233,6 @@ type BuildAgreement struct {
 // the builder finishes it, or the user drops it.
 type BuildBuilding struct{}
 
-// The user dropped this build with drop_build: Highbay builds nothing on it,
-// no role has work for it, and it no longer blocks starting another build. An
-// agreement drafted before the drop still cannot be built: get_build's
-// drafted_before_drop reports it for each change, and add_to_build refuses it
-// with drafted_before_drop until the guide refreshes the draft and revises the
-// change and the user adopts the revision.
-type BuildDropped struct {
-	// The build's own branches that exist and hold a commit made after the build's
-	// base, where its work stays (git log <branch> shows it); empty when nothing
-	// was committed for it.
-	KeptBranches []string
-}
-
 // The branch checked out in the project folder holds the commits of one passed
 // run of this build: the builder's and, for written tests, the tests'. Each is
 // held by merge or by a squash commit that holds every file it changed as that
@@ -2308,8 +2267,8 @@ type BuildPassed struct {
 	Tests MergeableTestSuite
 	// False when the branch checked out in the project folder no longer holds the
 	// commit this build started from, because its history was rewritten: merging
-	// these commits brings that history back, and dropping the build and building
-	// again starts from the branch as it is.
+	// these commits brings that history back, and setting the build’s agreements
+	// aside lets the owner start a build from the branch as it is.
 	BaseInBranch bool
 }
 
@@ -2615,12 +2574,12 @@ type BuilderCopyAssignment struct {
 	ServiceKey string
 }
 
-// The user dropped a build assigned to this Builder. Stop editing its working
-// copy and leave the existing work in place.
+// The owner set aside the work assigned to this Builder. Stop editing its
+// working copy and leave the existing work in place.
 type BuilderDropped struct {
-	// Change Card of the dropped build.
+	// Change Card of the closed build.
 	ChangeID string
-	// Agreed revision of the dropped build.
+	// Agreed revision of the closed build.
 	RequestRevision string
 }
 
@@ -2886,21 +2845,10 @@ type CancelDesignUpdatePayload struct {
 	UpdateID string
 }
 
-// ChangeBuild is the result type of the highbay service drop_build method.
+// ChangeBuild is the result type of the highbay service get_build method.
 type ChangeBuild struct {
 	// Change Card identifier.
 	ChangeID string
-	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: add_to_build would refuse it
-	// with drafted_before_drop. It becomes true after that drop and false once the
-	// user adopts a revision drafted after the drop, even if its request_revision
-	// is unchanged. A waiting proposal does not change this fact; ask the guide to
-	// refresh_story and revise_change from that refresh, then adopt the revision
-	// before building. False says only that this refusal does not apply, not that
-	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. add_to_build rechecks concurrent
-	// changes.
-	DraftedBeforeDrop bool
 	// started carries the usable open build, including a merge already observed in
 	// Git. merged names the recorded landing for the current agreed revision.
 	// not_started means neither applies.
@@ -4297,13 +4245,6 @@ type DismissPersonQuestionPayload struct {
 	QuestionID string
 }
 
-// DismissTeamNoticePayload is the payload type of the highbay service
-// dismiss_team_notice method.
-type DismissTeamNoticePayload struct {
-	// Notice to dismiss.
-	Notice string
-}
-
 // The answers the user currently chooses for the latest revision of a Change
 // Card, sent when at least one of them needs the guide (the user's own text,
 // or an option other than the question's draft_option) or takes such a request
@@ -4445,16 +4386,6 @@ type DrawingReviewStartingCommit struct {
 
 // Keep the question out of the proposal.
 type DropAnsweredQuestion struct{}
-
-// DropBuildPayload is the payload type of the highbay service drop_build
-// method.
-type DropBuildPayload struct {
-	// change_id of the open build the page showed.
-	ChangeID string
-	// started_at of the open build the page showed, exactly as get_build reported
-	// it.
-	StartedAt string
-}
 
 // An earlier choice that no longer stands once the person agrees to a
 // proposal, because they accepted its removal.
@@ -5902,20 +5833,6 @@ type ObservedRepositoryCheck struct {
 	Observation *RepositoryCheckObservation
 }
 
-// A stale drop_build request that returns the build currently shown by the
-// project. Nothing changed.
-type OpenBuildRefusal struct {
-	// Error name.
-	Name string
-	// What was refused, why, and the user's step, worded for the page.
-	Message string
-	// Change the open build is for; drop_build takes it.
-	ChangeID string
-	// The open build as get_build reports it, with the commits to merge once a
-	// verification of it passed; drop_build takes its started_at.
-	Build *StartedBuild
-}
-
 // The open build and the revision that supplies its currently published design.
 type OpenBuildSummary struct {
 	// Change whose evaluated design provides the build's source.
@@ -6196,32 +6113,6 @@ type ProjectDefaultPermission struct{}
 // The whole project, used as the subject of a person question that is not
 // about one saved change.
 type ProjectSubject struct{}
-
-// ProjectTeam is the result type of the highbay service start_team_agents
-// method.
-type ProjectTeam struct {
-	// Stable Chorus team name.
-	Team string
-	// Observed state of each registered project role.
-	Roles []*ProjectTeamRole
-	// What the user does next for the prepared team.
-	Step string
-}
-
-// Observed identity and terminal liveness of one registered project role.
-type ProjectTeamRole struct {
-	// Trusted role.
-	Role string
-	// Scoped service key when this role is a service-slice builder.
-	ServiceKey *string
-	// Stable Chorus handle and Highbay actor identity.
-	Handle string
-	// True when this role is backed by a live or owned herdr-core (hc) terminal.
-	HasTerminal bool
-	// True when the role has a live hc agent terminal or active external Chorus
-	// presence.
-	Running bool
-}
 
 // Checkpoint 5 approval recorded by approve_merge after the verification
 // report passed and matched the change being promoted: the exact candidate
@@ -8576,14 +8467,6 @@ type StartSavedRepositoryBriefPayload struct {
 	Service AdoptionService
 }
 
-// StartTeamAgentsPayload is the payload type of the highbay service
-// start_team_agents method.
-type StartTeamAgentsPayload struct {
-	// Choices for missing roles; guide is accepted only when not running. Omitted
-	// and empty choices both use saved choices and installed defaults.
-	Choices map[string]*RoleAgentChoice
-}
-
 // StartTeamRolePayload is the payload type of the highbay service
 // start_team_role method.
 type StartTeamRolePayload struct {
@@ -8658,8 +8541,8 @@ type StartedBuild struct {
 	// Whether the user has taken this build: building until a verification passes,
 	// verification_unreadable when the latest result cannot be read, passed with
 	// the commits to merge, merged once the project's checked-out branch holds the
-	// commits of one passed run, or dropped after the user drops it. The project
-	// can start a new build after the open build is merged or dropped.
+	// commits of one passed run. The project can start a new build after the open
+	// build is merged or the owner sets its agreements aside.
 	Taking BuildDisposition
 }
 
@@ -8876,9 +8759,7 @@ type StoryRefresh struct {
 	Decisions []*DraftDecision
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*DecisionRemoval
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message string
 }
 
@@ -10119,8 +10000,6 @@ type TeamSnapshot struct {
 	SavedChoices map[string]*SavedAgentChoice
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders int
-	// Dismissed project notices.
-	DismissedNotices []string
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus string
 }
@@ -10459,8 +10338,8 @@ type TestWriterAssignmentOutcome struct {
 	// Where the test writer's work stands: startup with the commands to prepare,
 	// assigned with its test-writing assignment in full, reported while Highbay's
 	// check runs, findings with its assignment in full, accepted, could_not_run,
-	// dropped, replaced by a newer build, waiting while the build cannot serve
-	// material, or no_work while waiting for a build.
+	// replaced by a newer build, waiting while the build cannot serve material, or
+	// no_work while waiting for a build.
 	Work TestWriterWork
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -10492,21 +10371,6 @@ type TestWriterCouldNotRun struct {
 	Step string
 	// When Highbay's check stopped.
 	CheckedAt string
-}
-
-// The user dropped this build: Highbay builds nothing on it, the test writer
-// makes no more edits or commits for it, and the user starts builds on the
-// views page. The build's branches keep whatever was committed. Once this
-// outcome has been read, further reads wait server-side for the next news (a
-// new build) and repeat it, and next_actions is empty.
-type TestWriterDropped struct {
-	// Change Card the dropped build was for.
-	ChangeID string
-	// Change Card revision the dropped build was for.
-	RequestRevision string
-	// Number of the test writer's latest report of the dropped build: 0 when it
-	// never reported.
-	Report int
 }
 
 // Highbay checked the reported tests and found problems the test writer must
@@ -12144,23 +12008,6 @@ func (e *CopyOffBranch) GoaErrorName() string {
 }
 
 // Error returns an error description.
-func (e *OpenBuildRefusal) Error() string {
-	return "A stale drop_build request that returns the build currently shown by the project. Nothing changed."
-}
-
-// ErrorName returns the error name.
-//
-// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
-func (e *OpenBuildRefusal) ErrorName() string {
-	return e.GoaErrorName()
-}
-
-// GoaErrorName returns the error name.
-func (e *OpenBuildRefusal) GoaErrorName() string {
-	return e.Name
-}
-
-// Error returns an error description.
 func (e *UnreadableSavedState) Error() string {
 	return "Highbay could not read a saved file that this read needs. Nothing was changed."
 }
@@ -12212,11 +12059,6 @@ func MakeConflict(err error) *goa.ServiceError {
 // MakeUnprocessable builds a goa.ServiceError from an error.
 func MakeUnprocessable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "unprocessable", false, false, false)
-}
-
-// MakeDraftedBeforeDrop builds a goa.ServiceError from an error.
-func MakeDraftedBeforeDrop(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "drafted_before_drop", false, false, false)
 }
 
 // MakeUnavailable builds a goa.ServiceError from an error.
@@ -15985,25 +15827,6 @@ func validatejsonBuildBuildingTransport(value *jsonBuildBuildingTransport) (err 
 	return err
 }
 
-// jsonBuildDroppedTransport stores JSON fields until they have been validated.
-type jsonBuildDroppedTransport struct {
-	// The build's own branches that exist and hold a commit made after the build's
-	// base, where its work stays (git log <branch> shows it); empty when nothing
-	// was committed for it.
-	KeptBranches []string `json:"kept_branches"`
-}
-
-// validatejsonBuildDroppedTransport checks decoded JSON before it becomes a service value.
-func validatejsonBuildDroppedTransport(value *jsonBuildDroppedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.KeptBranches == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kept_branches", "body"))
-	}
-	return err
-}
-
 // jsonBuildMergedTransport stores JSON fields until they have been validated.
 type jsonBuildMergedTransport struct {
 	// Exact accepted target whose candidate and tests reached the project branch.
@@ -16087,8 +15910,8 @@ type jsonBuildPassedTransport struct {
 	Tests *jsonMergeableTestSuiteTransport `json:"tests"`
 	// False when the branch checked out in the project folder no longer holds the
 	// commit this build started from, because its history was rewritten: merging
-	// these commits brings that history back, and dropping the build and building
-	// again starts from the branch as it is.
+	// these commits brings that history back, and setting the build’s agreements
+	// aside lets the owner start a build from the branch as it is.
 	BaseInBranch *bool `json:"base_in_branch"`
 }
 
@@ -17147,9 +16970,9 @@ func validatejsonBuilderCopyAssignmentTransport(value *jsonBuilderCopyAssignment
 
 // jsonBuilderDroppedTransport stores JSON fields until they have been validated.
 type jsonBuilderDroppedTransport struct {
-	// Change Card of the dropped build.
+	// Change Card of the closed build.
 	ChangeID *string `json:"change_id"`
-	// Agreed revision of the dropped build.
+	// Agreed revision of the closed build.
 	RequestRevision *string `json:"request_revision"`
 }
 
@@ -17818,17 +17641,6 @@ func validatejsonCP1RevisionAnalysisTransport(value *jsonCP1RevisionAnalysisTran
 type jsonChangeBuildTransport struct {
 	// Change Card identifier.
 	ChangeID *string `json:"change_id"`
-	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: add_to_build would refuse it
-	// with drafted_before_drop. It becomes true after that drop and false once the
-	// user adopts a revision drafted after the drop, even if its request_revision
-	// is unchanged. A waiting proposal does not change this fact; ask the guide to
-	// refresh_story and revise_change from that refresh, then adopt the revision
-	// before building. False says only that this refusal does not apply, not that
-	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. add_to_build rechecks concurrent
-	// changes.
-	DraftedBeforeDrop *bool `json:"drafted_before_drop"`
 	// started carries the usable open build, including a merge already observed in
 	// Git. merged names the recorded landing for the current agreed revision.
 	// not_started means neither applies.
@@ -17842,9 +17654,6 @@ func validatejsonChangeBuildTransport(value *jsonChangeBuildTransport) (err erro
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.DraftedBeforeDrop == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("drafted_before_drop", "body"))
 	}
 	if value.Build == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
@@ -25559,44 +25368,6 @@ func validatejsonObservedRepositoryCheckTransport(value *jsonObservedRepositoryC
 	return err
 }
 
-// jsonOpenBuildRefusalTransport stores JSON fields until they have been validated.
-type jsonOpenBuildRefusalTransport struct {
-	// Error name.
-	Name *string `json:"name"`
-	// What was refused, why, and the user's step, worded for the page.
-	Message *string `json:"message"`
-	// Change the open build is for; drop_build takes it.
-	ChangeID *string `json:"change_id"`
-	// The open build as get_build reports it, with the commits to merge once a
-	// verification of it passed; drop_build takes its started_at.
-	Build *jsonStartedBuildTransport `json:"build"`
-}
-
-// validatejsonOpenBuildRefusalTransport checks decoded JSON before it becomes a service value.
-func validatejsonOpenBuildRefusalTransport(value *jsonOpenBuildRefusalTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if value.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.Build == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
-	}
-	if value.Build != nil {
-		if err2 := validatejsonStartedBuildTransport(value.Build); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
 // jsonOpenBuildSummaryTransport stores JSON fields until they have been validated.
 type jsonOpenBuildSummaryTransport struct {
 	// Change whose evaluated design provides the build's source.
@@ -26383,91 +26154,6 @@ func validatejsonProjectSubjectTransport(value *jsonProjectSubjectTransport) (er
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
-	return err
-}
-
-// jsonProjectTeamRoleTransport stores JSON fields until they have been validated.
-type jsonProjectTeamRoleTransport struct {
-	// Trusted role.
-	Role *string `json:"role"`
-	// Scoped service key when this role is a service-slice builder.
-	ServiceKey *string `json:"service_key,omitempty"`
-	// Stable Chorus handle and Highbay actor identity.
-	Handle *string `json:"handle"`
-	// True when this role is backed by a live or owned herdr-core (hc) terminal.
-	HasTerminal *bool `json:"has_terminal"`
-	// True when the role has a live hc agent terminal or active external Chorus
-	// presence.
-	Running *bool `json:"running"`
-}
-
-// validatejsonProjectTeamRoleTransport checks decoded JSON before it becomes a service value.
-func validatejsonProjectTeamRoleTransport(value *jsonProjectTeamRoleTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Role == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
-	}
-	if value.Handle == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
-	}
-	if value.HasTerminal == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("has_terminal", "body"))
-	}
-	if value.Running == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("running", "body"))
-	}
-	if value.Role != nil {
-		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair" || *value.Role == "legacy_cleanup") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
-		}
-	}
-	return err
-}
-
-// jsonProjectTeamTransport stores JSON fields until they have been validated.
-type jsonProjectTeamTransport struct {
-	// Stable Chorus team name.
-	Team *string `json:"team"`
-	// Observed state of each registered project role.
-	Roles []*jsonProjectTeamRoleTransport `json:"roles"`
-	// What the user does next for the prepared team.
-	Step *string `json:"step"`
-}
-
-// validatejsonProjectTeamTransport checks decoded JSON before it becomes a service value.
-func validatejsonProjectTeamTransport(value *jsonProjectTeamTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Team == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("team", "body"))
-	}
-	if value.Roles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("roles", "body"))
-	}
-	if value.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
-	}
-	if value.Team != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.team", *value.Team, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	}
-	for _, e := range value.Roles {
-		if e != nil {
-			if err2 := validatejsonProjectTeamRoleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if value.Step != nil {
-		if utf8.RuneCountInString(*value.Step) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Step) > 512 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 512, false))
-		}
-	}
 	return err
 }
 
@@ -32595,8 +32281,8 @@ type jsonStartedBuildTransport struct {
 	// Whether the user has taken this build: building until a verification passes,
 	// verification_unreadable when the latest result cannot be read, passed with
 	// the commits to merge, merged once the project's checked-out branch holds the
-	// commits of one passed run, or dropped after the user drops it. The project
-	// can start a new build after the open build is merged or dropped.
+	// commits of one passed run. The project can start a new build after the open
+	// build is merged or the owner sets its agreements aside.
 	Taking *jsonBuildDispositionTransport `json:"taking"`
 }
 
@@ -32740,13 +32426,6 @@ func validatejsonStartedBuildTransport(value *jsonStartedBuildTransport) (err er
 				actual, _ := value.Taking.AsMerged()
 				if actual != nil {
 					if err2 := validatejsonBuildMergedTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "dropped":
-				actual, _ := value.Taking.AsDropped()
-				if actual != nil {
-					if err2 := validatejsonBuildDroppedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -33294,9 +32973,7 @@ type jsonStoryRefreshTransport struct {
 	Decisions []*jsonDraftDecisionTransport `json:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*jsonDecisionRemovalTransport `json:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message *string `json:"message"`
 }
 
@@ -37151,8 +36828,6 @@ type jsonTeamSnapshotTransport struct {
 	SavedChoices map[string]*jsonSavedAgentChoiceTransport `json:"saved_choices"`
 	// Maximum number of Builder terminals a new build may use.
 	MaxParallelBuilders *teamSnapshotIntTransport `json:"max_parallel_builders"`
-	// Dismissed project notices.
-	DismissedNotices []string `json:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus *string `json:"chorus_status"`
 }
@@ -37179,9 +36854,6 @@ func validatejsonTeamSnapshotTransport(value *jsonTeamSnapshotTransport) (err er
 	}
 	if value.MaxParallelBuilders == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("max_parallel_builders", "body"))
-	}
-	if value.DismissedNotices == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed_notices", "body"))
 	}
 	if value.ChorusStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("chorus_status", "body"))
@@ -37224,11 +36896,6 @@ func validatejsonTeamSnapshotTransport(value *jsonTeamSnapshotTransport) (err er
 		}
 		if int(*value.MaxParallelBuilders) > 4 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_parallel_builders", int(*value.MaxParallelBuilders), 4, false))
-		}
-	}
-	for _, e := range value.DismissedNotices {
-		if !(e == "single_agent_family") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dismissed_notices[*]", e, []any{"single_agent_family"}))
 		}
 	}
 	if value.ChorusStatus != nil {
@@ -38206,8 +37873,8 @@ type jsonTestWriterAssignmentOutcomeTransport struct {
 	// Where the test writer's work stands: startup with the commands to prepare,
 	// assigned with its test-writing assignment in full, reported while Highbay's
 	// check runs, findings with its assignment in full, accepted, could_not_run,
-	// dropped, replaced by a newer build, waiting while the build cannot serve
-	// material, or no_work while waiting for a build.
+	// replaced by a newer build, waiting while the build cannot serve material, or
+	// no_work while waiting for a build.
 	Work *jsonTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -38278,13 +37945,6 @@ func validatejsonTestWriterAssignmentOutcomeTransport(value *jsonTestWriterAssig
 				actual, _ := value.Work.AsCouldNotRun()
 				if actual != nil {
 					if err2 := validatejsonTestWriterCouldNotRunTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "dropped":
-				actual, _ := value.Work.AsDropped()
-				if actual != nil {
-					if err2 := validatejsonTestWriterDroppedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -38543,39 +38203,6 @@ func validatejsonTestWriterCouldNotRunTransport(value *jsonTestWriterCouldNotRun
 	}
 	if value.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	return err
-}
-
-// jsonTestWriterDroppedTransport stores JSON fields until they have been validated.
-type jsonTestWriterDroppedTransport struct {
-	// Change Card the dropped build was for.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision the dropped build was for.
-	RequestRevision *string `json:"request_revision"`
-	// Number of the test writer's latest report of the dropped build: 0 when it
-	// never reported.
-	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
-}
-
-// validatejsonTestWriterDroppedTransport checks decoded JSON before it becomes a service value.
-func validatejsonTestWriterDroppedTransport(value *jsonTestWriterDroppedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.Report == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
-	}
-	if value.Report != nil {
-		if int(*value.Report) < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
-		}
 	}
 	return err
 }
@@ -46582,14 +46209,6 @@ func validateBuildAgreementOriginal(value *BuildAgreement) (err error) {
 	return err
 }
 
-// validateBuildDroppedOriginal checks the original typed value before JSON conversion.
-func validateBuildDroppedOriginal(value *BuildDropped) (err error) {
-	if value.KeptBranches == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kept_branches", "value"))
-	}
-	return err
-}
-
 // validateBuildMergedOriginal checks the original typed value before JSON conversion.
 func validateBuildMergedOriginal(value *BuildMerged) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
@@ -48235,13 +47854,6 @@ func validateStartedBuildOriginal(value *StartedBuild) (err error) {
 			actual, _ := value.Taking.AsMerged()
 			if actual != nil {
 				if err2 := validateBuildMergedOriginal(actual); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
-		case "dropped":
-			actual, _ := value.Taking.AsDropped()
-			if actual != nil {
-				if err2 := validateBuildDroppedOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -51818,19 +51430,6 @@ func validateRepositoryCheckObservationOriginal(value *RepositoryCheckObservatio
 	return err
 }
 
-// validateOpenBuildRefusalOriginal checks the original typed value before JSON conversion.
-func validateOpenBuildRefusalOriginal(value *OpenBuildRefusal) (err error) {
-	if value.Build == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("build", "value"))
-	}
-	if value.Build != nil {
-		if err2 := validateStartedBuildOriginal(value.Build); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
 // validateOpenDrawingReviewOriginal checks the original typed value before JSON conversion.
 func validateOpenDrawingReviewOriginal(value *OpenDrawingReview) (err error) {
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
@@ -51944,36 +51543,6 @@ func validateProgressMilestoneOriginal(value *ProgressMilestone) (err error) {
 		if utf8.RuneCountInString(*value.Detail) > 160 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
 		}
-	}
-	return err
-}
-
-// validateProjectTeamOriginal checks the original typed value before JSON conversion.
-func validateProjectTeamOriginal(value *ProjectTeam) (err error) {
-	if value.Roles == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("roles", "value"))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.team", value.Team, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	for _, e := range value.Roles {
-		if e != nil {
-			if err2 := validateProjectTeamRoleOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if utf8.RuneCountInString(value.Step) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 1, true))
-	}
-	if utf8.RuneCountInString(value.Step) > 512 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 512, false))
-	}
-	return err
-}
-
-// validateProjectTeamRoleOriginal checks the original typed value before JSON conversion.
-func validateProjectTeamRoleOriginal(value *ProjectTeamRole) (err error) {
-	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
 	return err
 }
@@ -55495,9 +55064,6 @@ func validateTeamSnapshotOriginal(value *TeamSnapshot) (err error) {
 	if value.SavedChoices == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_choices", "value"))
 	}
-	if value.DismissedNotices == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed_notices", "value"))
-	}
 	for _, e := range value.Roles {
 		if e != nil {
 			if err2 := validateTeamRoleStateOriginal(e); err2 != nil {
@@ -55535,11 +55101,6 @@ func validateTeamSnapshotOriginal(value *TeamSnapshot) (err error) {
 	}
 	if value.MaxParallelBuilders > 4 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.max_parallel_builders", value.MaxParallelBuilders, 4, false))
-	}
-	for _, e := range value.DismissedNotices {
-		if !(e == "single_agent_family") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.dismissed_notices[*]", e, []any{"single_agent_family"}))
-		}
 	}
 	if !(value.ChorusStatus == "connected" || value.ChorusStatus == "unavailable") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.chorus_status", value.ChorusStatus, []any{"connected", "unavailable"}))
@@ -55999,13 +55560,6 @@ func validateTestWriterAssignmentOutcomeOriginal(value *TestWriterAssignmentOutc
 					err = goa.MergeErrors(err, err2)
 				}
 			}
-		case "dropped":
-			actual, _ := value.Work.AsDropped()
-			if actual != nil {
-				if err2 := validateTestWriterDroppedOriginal(actual); err2 != nil {
-					err = goa.MergeErrors(err, err2)
-				}
-			}
 		case "replaced":
 			actual, _ := value.Work.AsReplaced()
 			if actual != nil {
@@ -56087,14 +55641,6 @@ func validateTestWriterCouldNotRunOriginal(value *TestWriterCouldNotRun) (err er
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 512, false))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.checked_at", value.CheckedAt, goa.FormatDateTime))
-	return err
-}
-
-// validateTestWriterDroppedOriginal checks the original typed value before JSON conversion.
-func validateTestWriterDroppedOriginal(value *TestWriterDropped) (err error) {
-	if value.Report < 0 {
-		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 0, true))
-	}
 	return err
 }
 
@@ -60483,7 +60029,6 @@ type jsonBuildDispositionTransport struct {
 	VerificationUnreadable *jsonBuildVerificationUnreadableTransport
 	Passed                 *jsonBuildPassedTransport
 	Merged                 *jsonBuildMergedTransport
-	Dropped                *jsonBuildDroppedTransport
 }
 
 // jsonBuildDispositionTransportKind identifies the selected branch of jsonBuildDispositionTransport.
@@ -60494,7 +60039,6 @@ const (
 	jsonBuildDispositionTransportKindVerificationUnreadable jsonBuildDispositionTransportKind = "verification_unreadable"
 	jsonBuildDispositionTransportKindPassed                 jsonBuildDispositionTransportKind = "passed"
 	jsonBuildDispositionTransportKindMerged                 jsonBuildDispositionTransportKind = "merged"
-	jsonBuildDispositionTransportKindDropped                jsonBuildDispositionTransportKind = "dropped"
 )
 
 // Kind returns the selected branch.
@@ -60578,25 +60122,6 @@ func (u *jsonBuildDispositionTransport) SetMerged(value *jsonBuildMergedTranspor
 	u.Merged = value
 }
 
-// newjsonBuildDispositionTransportDropped creates jsonBuildDispositionTransport with its dropped branch selected.
-func newjsonBuildDispositionTransportDropped(value *jsonBuildDroppedTransport) jsonBuildDispositionTransport {
-	return jsonBuildDispositionTransport{kind: jsonBuildDispositionTransportKindDropped, Dropped: value}
-}
-
-// AsDropped returns the dropped branch when it is selected.
-func (u jsonBuildDispositionTransport) AsDropped() (_ *jsonBuildDroppedTransport, ok bool) {
-	if u.kind != jsonBuildDispositionTransportKindDropped {
-		return
-	}
-	return u.Dropped, true
-}
-
-// SetDropped selects the dropped branch.
-func (u *jsonBuildDispositionTransport) SetDropped(value *jsonBuildDroppedTransport) {
-	u.kind = jsonBuildDispositionTransportKindDropped
-	u.Dropped = value
-}
-
 // Validate checks that one complete branch is selected.
 func (u jsonBuildDispositionTransport) Validate() error {
 	switch u.kind {
@@ -60620,15 +60145,10 @@ func (u jsonBuildDispositionTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonBuildDispositionTransport")
 		}
 		return nil
-	case jsonBuildDispositionTransportKindDropped:
-		if u.Dropped == nil {
-			return goa.MissingFieldError("value", "jsonBuildDispositionTransport")
-		}
-		return nil
 	case "":
 		return goa.MissingFieldError("state", "jsonBuildDispositionTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindVerificationUnreadable), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged), string(jsonBuildDispositionTransportKindDropped)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindVerificationUnreadable), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged)})
 	}
 }
 
@@ -60647,8 +60167,6 @@ func (u jsonBuildDispositionTransport) MarshalJSON() ([]byte, error) {
 		value = u.Passed
 	case jsonBuildDispositionTransportKindMerged:
 		value = u.Merged
-	case jsonBuildDispositionTransportKindDropped:
-		value = u.Dropped
 	default:
 		return nil, fmt.Errorf("unexpected jsonBuildDispositionTransport branch %q", u.kind)
 	}
@@ -60737,17 +60255,8 @@ func (u *jsonBuildDispositionTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonBuildDispositionTransportKindMerged
 		u.Merged = value
-	case string(jsonBuildDispositionTransportKindDropped):
-		var value *jsonBuildDroppedTransport
-		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
-		u.kind = jsonBuildDispositionTransportKindDropped
-		u.Dropped = value
 	default:
-		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindVerificationUnreadable), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged), string(jsonBuildDispositionTransportKindDropped)})
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonBuildDispositionTransportKindBuilding), string(jsonBuildDispositionTransportKindVerificationUnreadable), string(jsonBuildDispositionTransportKindPassed), string(jsonBuildDispositionTransportKindMerged)})
 	}
 	return u.Validate()
 }
@@ -74919,7 +74428,6 @@ type jsonTestWriterWorkTransport struct {
 	Findings    *jsonTestWriterFindingsTransport
 	Accepted    *jsonTestWriterAcceptedTransport
 	CouldNotRun *jsonTestWriterCouldNotRunTransport
-	Dropped     *jsonTestWriterDroppedTransport
 	Replaced    *jsonTestWriterReplacedTransport
 	Waiting     *jsonTestWriterWaitingTransport
 	NoWork      *jsonTestWriterNoWorkTransport
@@ -74935,7 +74443,6 @@ const (
 	jsonTestWriterWorkTransportKindFindings    jsonTestWriterWorkTransportKind = "findings"
 	jsonTestWriterWorkTransportKindAccepted    jsonTestWriterWorkTransportKind = "accepted"
 	jsonTestWriterWorkTransportKindCouldNotRun jsonTestWriterWorkTransportKind = "could_not_run"
-	jsonTestWriterWorkTransportKindDropped     jsonTestWriterWorkTransportKind = "dropped"
 	jsonTestWriterWorkTransportKindReplaced    jsonTestWriterWorkTransportKind = "replaced"
 	jsonTestWriterWorkTransportKindWaiting     jsonTestWriterWorkTransportKind = "waiting"
 	jsonTestWriterWorkTransportKindNoWork      jsonTestWriterWorkTransportKind = "no_work"
@@ -75060,25 +74567,6 @@ func (u *jsonTestWriterWorkTransport) SetCouldNotRun(value *jsonTestWriterCouldN
 	u.CouldNotRun = value
 }
 
-// newjsonTestWriterWorkTransportDropped creates jsonTestWriterWorkTransport with its dropped branch selected.
-func newjsonTestWriterWorkTransportDropped(value *jsonTestWriterDroppedTransport) jsonTestWriterWorkTransport {
-	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindDropped, Dropped: value}
-}
-
-// AsDropped returns the dropped branch when it is selected.
-func (u jsonTestWriterWorkTransport) AsDropped() (_ *jsonTestWriterDroppedTransport, ok bool) {
-	if u.kind != jsonTestWriterWorkTransportKindDropped {
-		return
-	}
-	return u.Dropped, true
-}
-
-// SetDropped selects the dropped branch.
-func (u *jsonTestWriterWorkTransport) SetDropped(value *jsonTestWriterDroppedTransport) {
-	u.kind = jsonTestWriterWorkTransportKindDropped
-	u.Dropped = value
-}
-
 // newjsonTestWriterWorkTransportReplaced creates jsonTestWriterWorkTransport with its replaced branch selected.
 func newjsonTestWriterWorkTransportReplaced(value *jsonTestWriterReplacedTransport) jsonTestWriterWorkTransport {
 	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindReplaced, Replaced: value}
@@ -75169,11 +74657,6 @@ func (u jsonTestWriterWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
 		}
 		return nil
-	case jsonTestWriterWorkTransportKindDropped:
-		if u.Dropped == nil {
-			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
-		}
-		return nil
 	case jsonTestWriterWorkTransportKindReplaced:
 		if u.Replaced == nil {
 			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
@@ -75192,7 +74675,7 @@ func (u jsonTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "jsonTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonTestWriterWorkTransportKindStartup), string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindWaiting), string(jsonTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonTestWriterWorkTransportKindStartup), string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindWaiting), string(jsonTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -75215,8 +74698,6 @@ func (u jsonTestWriterWorkTransport) MarshalJSON() ([]byte, error) {
 		value = u.Accepted
 	case jsonTestWriterWorkTransportKindCouldNotRun:
 		value = u.CouldNotRun
-	case jsonTestWriterWorkTransportKindDropped:
-		value = u.Dropped
 	case jsonTestWriterWorkTransportKindReplaced:
 		value = u.Replaced
 	case jsonTestWriterWorkTransportKindWaiting:
@@ -75329,15 +74810,6 @@ func (u *jsonTestWriterWorkTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonTestWriterWorkTransportKindCouldNotRun
 		u.CouldNotRun = value
-	case string(jsonTestWriterWorkTransportKindDropped):
-		var value *jsonTestWriterDroppedTransport
-		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
-		u.kind = jsonTestWriterWorkTransportKindDropped
-		u.Dropped = value
 	case string(jsonTestWriterWorkTransportKindReplaced):
 		var value *jsonTestWriterReplacedTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -75366,7 +74838,7 @@ func (u *jsonTestWriterWorkTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonTestWriterWorkTransportKindNoWork
 		u.NoWork = value
 	default:
-		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonTestWriterWorkTransportKindStartup), string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindWaiting), string(jsonTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonTestWriterWorkTransportKindStartup), string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindWaiting), string(jsonTestWriterWorkTransportKindNoWork)})
 	}
 	return u.Validate()
 }
@@ -86365,95 +85837,6 @@ func DecodeBuildBuilding(data []byte) (out *BuildBuilding, err error) {
 	return out, nil
 }
 
-// EncodeBuildDropped turns a service value into JSON using the field names in the Goa design.
-func EncodeBuildDropped(in *BuildDropped) ([]byte, error) {
-	if err := checkBuildDroppedValue(in); err != nil {
-		return nil, fmt.Errorf("encode BuildDropped JSON: %w", err)
-	}
-	if err := validateBuildDroppedOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate BuildDropped value: %w", err)
-	}
-	var body *jsonBuildDroppedTransport
-	{
-		body = &jsonBuildDroppedTransport{}
-		body.KeptBranches = make([]string, len(in.KeptBranches))
-		for i, val := range in.KeptBranches {
-			body.KeptBranches[i] = val
-		}
-	}
-	if err := validatejsonBuildDroppedTransport(body); err != nil {
-		return nil, fmt.Errorf("validate BuildDropped JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode BuildDropped JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateBuildDroppedValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateBuildDroppedValue(in *BuildDropped) error {
-	if err := checkBuildDroppedValue(in); err != nil {
-		return fmt.Errorf("validate BuildDropped value: %w", err)
-	}
-	if err := validateBuildDroppedOriginal(in); err != nil {
-		return fmt.Errorf("validate BuildDropped value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "BuildDropped")
-	}
-
-	var body *jsonBuildDroppedTransport
-	{
-		body = &jsonBuildDroppedTransport{}
-		body.KeptBranches = make([]string, len(in.KeptBranches))
-		for i, val := range in.KeptBranches {
-			body.KeptBranches[i] = val
-		}
-	}
-	if err := validatejsonBuildDroppedTransport(body); err != nil {
-		return fmt.Errorf("validate BuildDropped value: %w", err)
-	}
-	return nil
-}
-
-// DecodeBuildDropped checks JSON field names from the Goa design and returns a service value.
-func DecodeBuildDropped(data []byte) (out *BuildDropped, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode BuildDropped JSON: %w", err)
-	}
-	if err := validateBuildDroppedJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode BuildDropped JSON: %w", err)
-	}
-	var body *jsonBuildDroppedTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode BuildDropped JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode BuildDropped JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode BuildDropped JSON after first value: %w", err)
-	}
-	if err := validatejsonBuildDroppedTransport(body); err != nil {
-		return out, fmt.Errorf("validate BuildDropped JSON: %w", err)
-	}
-	{
-		out = &BuildDropped{}
-		out.KeptBranches = make([]string, len(body.KeptBranches))
-		for i, val := range body.KeptBranches {
-			out.KeptBranches[i] = val
-		}
-	}
-	return out, nil
-}
-
 // EncodeBuildMerged turns a service value into JSON using the field names in the Goa design.
 func EncodeBuildMerged(in *BuildMerged) ([]byte, error) {
 	if err := checkBuildMergedValue(in); err != nil {
@@ -90870,8 +90253,7 @@ func EncodeChangeBuild(in *ChangeBuild) ([]byte, error) {
 	var body *jsonChangeBuildTransport
 	{
 		body = &jsonChangeBuildTransport{
-			ChangeID:          &in.ChangeID,
-			DraftedBeforeDrop: &in.DraftedBeforeDrop,
+			ChangeID: &in.ChangeID,
 		}
 		var buildValue jsonChangeBuildStateTransport
 		switch string(in.Build.Kind()) {
@@ -90933,8 +90315,7 @@ func ValidateChangeBuildValue(in *ChangeBuild) error {
 	var body *jsonChangeBuildTransport
 	{
 		body = &jsonChangeBuildTransport{
-			ChangeID:          &in.ChangeID,
-			DraftedBeforeDrop: &in.DraftedBeforeDrop,
+			ChangeID: &in.ChangeID,
 		}
 		var buildValue jsonChangeBuildStateTransport
 		switch string(in.Build.Kind()) {
@@ -91000,8 +90381,7 @@ func DecodeChangeBuild(data []byte) (out *ChangeBuild, err error) {
 	}
 	{
 		out = &ChangeBuild{
-			ChangeID:          *body.ChangeID,
-			DraftedBeforeDrop: *body.DraftedBeforeDrop,
+			ChangeID: *body.ChangeID,
 		}
 		switch string(body.Build.Kind()) {
 		case "not_started":
@@ -111065,98 +110445,6 @@ func DecodeObservedRepositoryCheck(data []byte) (out *ObservedRepositoryCheck, e
 	return out, nil
 }
 
-// EncodeOpenBuildRefusal turns a service value into JSON using the field names in the Goa design.
-func EncodeOpenBuildRefusal(in *OpenBuildRefusal) ([]byte, error) {
-	if err := checkOpenBuildRefusalValue(in); err != nil {
-		return nil, fmt.Errorf("encode OpenBuildRefusal JSON: %w", err)
-	}
-	if err := validateOpenBuildRefusalOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate OpenBuildRefusal value: %w", err)
-	}
-	var body *jsonOpenBuildRefusalTransport
-	{
-		body = &jsonOpenBuildRefusalTransport{
-			Name:     &in.Name,
-			Message:  &in.Message,
-			ChangeID: &in.ChangeID,
-		}
-		body.Build = encodeStartedBuildToStartedBuildTransport2(in.Build)
-	}
-	if err := validatejsonOpenBuildRefusalTransport(body); err != nil {
-		return nil, fmt.Errorf("validate OpenBuildRefusal JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode OpenBuildRefusal JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateOpenBuildRefusalValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateOpenBuildRefusalValue(in *OpenBuildRefusal) error {
-	if err := checkOpenBuildRefusalValue(in); err != nil {
-		return fmt.Errorf("validate OpenBuildRefusal value: %w", err)
-	}
-	if err := validateOpenBuildRefusalOriginal(in); err != nil {
-		return fmt.Errorf("validate OpenBuildRefusal value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "OpenBuildRefusal")
-	}
-
-	var body *jsonOpenBuildRefusalTransport
-	{
-		body = &jsonOpenBuildRefusalTransport{
-			Name:     &in.Name,
-			Message:  &in.Message,
-			ChangeID: &in.ChangeID,
-		}
-		body.Build = encodeStartedBuildToStartedBuildTransport2(in.Build)
-	}
-	if err := validatejsonOpenBuildRefusalTransport(body); err != nil {
-		return fmt.Errorf("validate OpenBuildRefusal value: %w", err)
-	}
-	return nil
-}
-
-// DecodeOpenBuildRefusal checks JSON field names from the Goa design and returns a service value.
-func DecodeOpenBuildRefusal(data []byte) (out *OpenBuildRefusal, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode OpenBuildRefusal JSON: %w", err)
-	}
-	if err := validateOpenBuildRefusalJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode OpenBuildRefusal JSON: %w", err)
-	}
-	var body *jsonOpenBuildRefusalTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode OpenBuildRefusal JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode OpenBuildRefusal JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode OpenBuildRefusal JSON after first value: %w", err)
-	}
-	if err := validatejsonOpenBuildRefusalTransport(body); err != nil {
-		return out, fmt.Errorf("validate OpenBuildRefusal JSON: %w", err)
-	}
-	{
-		out = &OpenBuildRefusal{
-			Name:     *body.Name,
-			Message:  *body.Message,
-			ChangeID: *body.ChangeID,
-		}
-		out.Build = decodeStartedBuildTransportToStartedBuild(body.Build)
-	}
-	return out, nil
-}
-
 // EncodeOpenBuildSummary turns a service value into JSON using the field names in the Goa design.
 func EncodeOpenBuildSummary(in *OpenBuildSummary) ([]byte, error) {
 	if err := checkOpenBuildSummaryValue(in); err != nil {
@@ -113605,211 +112893,6 @@ func DecodeProjectSubject(data []byte) (out *ProjectSubject, err error) {
 	}
 	{
 		out = &ProjectSubject{}
-	}
-	return out, nil
-}
-
-// EncodeProjectTeam turns a service value into JSON using the field names in the Goa design.
-func EncodeProjectTeam(in *ProjectTeam) ([]byte, error) {
-	if err := checkProjectTeamValue(in); err != nil {
-		return nil, fmt.Errorf("encode ProjectTeam JSON: %w", err)
-	}
-	if err := validateProjectTeamOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate ProjectTeam value: %w", err)
-	}
-	var body *jsonProjectTeamTransport
-	{
-		body = &jsonProjectTeamTransport{
-			Team: &in.Team,
-			Step: &in.Step,
-		}
-		body.Roles = make([]*jsonProjectTeamRoleTransport, len(in.Roles))
-		for i, val := range in.Roles {
-			if val == nil {
-				body.Roles[i] = nil
-				continue
-			}
-			body.Roles[i] = encodeProjectTeamRoleToProjectTeamRoleTransport(val)
-		}
-	}
-	if err := validatejsonProjectTeamTransport(body); err != nil {
-		return nil, fmt.Errorf("validate ProjectTeam JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode ProjectTeam JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateProjectTeamValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateProjectTeamValue(in *ProjectTeam) error {
-	if err := checkProjectTeamValue(in); err != nil {
-		return fmt.Errorf("validate ProjectTeam value: %w", err)
-	}
-	if err := validateProjectTeamOriginal(in); err != nil {
-		return fmt.Errorf("validate ProjectTeam value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "ProjectTeam")
-	}
-
-	var body *jsonProjectTeamTransport
-	{
-		body = &jsonProjectTeamTransport{
-			Team: &in.Team,
-			Step: &in.Step,
-		}
-		body.Roles = make([]*jsonProjectTeamRoleTransport, len(in.Roles))
-		for i, val := range in.Roles {
-			if val == nil {
-				body.Roles[i] = nil
-				continue
-			}
-			body.Roles[i] = encodeProjectTeamRoleToProjectTeamRoleTransport(val)
-		}
-	}
-	if err := validatejsonProjectTeamTransport(body); err != nil {
-		return fmt.Errorf("validate ProjectTeam value: %w", err)
-	}
-	return nil
-}
-
-// DecodeProjectTeam checks JSON field names from the Goa design and returns a service value.
-func DecodeProjectTeam(data []byte) (out *ProjectTeam, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode ProjectTeam JSON: %w", err)
-	}
-	if err := validateProjectTeamJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode ProjectTeam JSON: %w", err)
-	}
-	var body *jsonProjectTeamTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode ProjectTeam JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode ProjectTeam JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode ProjectTeam JSON after first value: %w", err)
-	}
-	if err := validatejsonProjectTeamTransport(body); err != nil {
-		return out, fmt.Errorf("validate ProjectTeam JSON: %w", err)
-	}
-	{
-		out = &ProjectTeam{
-			Team: *body.Team,
-			Step: *body.Step,
-		}
-		out.Roles = make([]*ProjectTeamRole, len(body.Roles))
-		for i, val := range body.Roles {
-			if val == nil {
-				out.Roles[i] = nil
-				continue
-			}
-			out.Roles[i] = decodeProjectTeamRoleTransportToProjectTeamRole(val)
-		}
-	}
-	return out, nil
-}
-
-// EncodeProjectTeamRole turns a service value into JSON using the field names in the Goa design.
-func EncodeProjectTeamRole(in *ProjectTeamRole) ([]byte, error) {
-	if err := checkProjectTeamRoleValue(in); err != nil {
-		return nil, fmt.Errorf("encode ProjectTeamRole JSON: %w", err)
-	}
-	if err := validateProjectTeamRoleOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate ProjectTeamRole value: %w", err)
-	}
-	var body *jsonProjectTeamRoleTransport
-	{
-		body = &jsonProjectTeamRoleTransport{
-			Role:        &in.Role,
-			ServiceKey:  in.ServiceKey,
-			Handle:      &in.Handle,
-			HasTerminal: &in.HasTerminal,
-			Running:     &in.Running,
-		}
-	}
-	if err := validatejsonProjectTeamRoleTransport(body); err != nil {
-		return nil, fmt.Errorf("validate ProjectTeamRole JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode ProjectTeamRole JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateProjectTeamRoleValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateProjectTeamRoleValue(in *ProjectTeamRole) error {
-	if err := checkProjectTeamRoleValue(in); err != nil {
-		return fmt.Errorf("validate ProjectTeamRole value: %w", err)
-	}
-	if err := validateProjectTeamRoleOriginal(in); err != nil {
-		return fmt.Errorf("validate ProjectTeamRole value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "ProjectTeamRole")
-	}
-
-	var body *jsonProjectTeamRoleTransport
-	{
-		body = &jsonProjectTeamRoleTransport{
-			Role:        &in.Role,
-			ServiceKey:  in.ServiceKey,
-			Handle:      &in.Handle,
-			HasTerminal: &in.HasTerminal,
-			Running:     &in.Running,
-		}
-	}
-	if err := validatejsonProjectTeamRoleTransport(body); err != nil {
-		return fmt.Errorf("validate ProjectTeamRole value: %w", err)
-	}
-	return nil
-}
-
-// DecodeProjectTeamRole checks JSON field names from the Goa design and returns a service value.
-func DecodeProjectTeamRole(data []byte) (out *ProjectTeamRole, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode ProjectTeamRole JSON: %w", err)
-	}
-	if err := validateProjectTeamJSONValue3("", root, ""); err != nil {
-		return out, fmt.Errorf("decode ProjectTeamRole JSON: %w", err)
-	}
-	var body *jsonProjectTeamRoleTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode ProjectTeamRole JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode ProjectTeamRole JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode ProjectTeamRole JSON after first value: %w", err)
-	}
-	if err := validatejsonProjectTeamRoleTransport(body); err != nil {
-		return out, fmt.Errorf("validate ProjectTeamRole JSON: %w", err)
-	}
-	{
-		out = &ProjectTeamRole{
-			Role:        *body.Role,
-			ServiceKey:  body.ServiceKey,
-			Handle:      *body.Handle,
-			HasTerminal: *body.HasTerminal,
-			Running:     *body.Running,
-		}
 	}
 	return out, nil
 }
@@ -130301,15 +129384,6 @@ func EncodeStartedBuild(in *StartedBuild) ([]byte, error) {
 			u := takingValue
 			u.SetMerged((*jsonBuildMergedTransport)(obj))
 			takingValue = u
-		case "dropped":
-			actual, _ := in.Taking.AsDropped()
-			var obj *jsonBuildDroppedTransport
-			if actual != nil {
-				obj = encodeBuildDroppedToBuildDroppedTransport(actual)
-			}
-			u := takingValue
-			u.SetDropped((*jsonBuildDroppedTransport)(obj))
-			takingValue = u
 		}
 		body.Taking = &takingValue
 	}
@@ -130439,15 +129513,6 @@ func ValidateStartedBuildValue(in *StartedBuild) error {
 			}
 			u := takingValue
 			u.SetMerged((*jsonBuildMergedTransport)(obj))
-			takingValue = u
-		case "dropped":
-			actual, _ := in.Taking.AsDropped()
-			var obj *jsonBuildDroppedTransport
-			if actual != nil {
-				obj = encodeBuildDroppedToBuildDroppedTransport(actual)
-			}
-			u := takingValue
-			u.SetDropped((*jsonBuildDroppedTransport)(obj))
 			takingValue = u
 		}
 		body.Taking = &takingValue
@@ -130580,15 +129645,6 @@ func DecodeStartedBuild(data []byte) (out *StartedBuild, err error) {
 			}
 			u := out.Taking
 			u.SetMerged((*BuildMerged)(obj))
-			out.Taking = u
-		case "dropped":
-			actual, _ := body.Taking.AsDropped()
-			var obj *BuildDropped
-			if actual != nil {
-				obj = decodeBuildDroppedTransportToBuildDropped(actual)
-			}
-			u := out.Taking
-			u.SetDropped((*BuildDropped)(obj))
 			out.Taking = u
 		}
 	}
@@ -140686,10 +139742,6 @@ func EncodeTeamSnapshot(in *TeamSnapshot) ([]byte, error) {
 			}
 			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 		}
-		body.DismissedNotices = make([]string, len(in.DismissedNotices))
-		for i, val := range in.DismissedNotices {
-			body.DismissedNotices[i] = val
-		}
 	}
 	if err := validatejsonTeamSnapshotTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TeamSnapshot JSON: %w", err)
@@ -140750,10 +139802,6 @@ func ValidateTeamSnapshotValue(in *TeamSnapshot) error {
 				continue
 			}
 			body.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
-		}
-		body.DismissedNotices = make([]string, len(in.DismissedNotices))
-		for i, val := range in.DismissedNotices {
-			body.DismissedNotices[i] = val
 		}
 	}
 	if err := validatejsonTeamSnapshotTransport(body); err != nil {
@@ -140818,10 +139866,6 @@ func DecodeTeamSnapshot(data []byte) (out *TeamSnapshot, err error) {
 				continue
 			}
 			out.SavedChoices[tk] = decodeSavedAgentChoiceTransportToSavedAgentChoice(val)
-		}
-		out.DismissedNotices = make([]string, len(body.DismissedNotices))
-		for i, val := range body.DismissedNotices {
-			out.DismissedNotices[i] = val
 		}
 	}
 	return out, nil
@@ -143869,15 +142913,6 @@ func EncodeTestWriterAssignmentOutcome(in *TestWriterAssignmentOutcome) ([]byte,
 			u := workValue
 			u.SetCouldNotRun((*jsonTestWriterCouldNotRunTransport)(obj))
 			workValue = u
-		case "dropped":
-			actual, _ := in.Work.AsDropped()
-			var obj *jsonTestWriterDroppedTransport
-			if actual != nil {
-				obj = encodeTestWriterDroppedToTestWriterDroppedTransport(actual)
-			}
-			u := workValue
-			u.SetDropped((*jsonTestWriterDroppedTransport)(obj))
-			workValue = u
 		case "replaced":
 			actual, _ := in.Work.AsReplaced()
 			var obj *jsonTestWriterReplacedTransport
@@ -144005,15 +143040,6 @@ func ValidateTestWriterAssignmentOutcomeValue(in *TestWriterAssignmentOutcome) e
 			}
 			u := workValue
 			u.SetCouldNotRun((*jsonTestWriterCouldNotRunTransport)(obj))
-			workValue = u
-		case "dropped":
-			actual, _ := in.Work.AsDropped()
-			var obj *jsonTestWriterDroppedTransport
-			if actual != nil {
-				obj = encodeTestWriterDroppedToTestWriterDroppedTransport(actual)
-			}
-			u := workValue
-			u.SetDropped((*jsonTestWriterDroppedTransport)(obj))
 			workValue = u
 		case "replaced":
 			actual, _ := in.Work.AsReplaced()
@@ -144146,15 +143172,6 @@ func DecodeTestWriterAssignmentOutcome(data []byte) (out *TestWriterAssignmentOu
 			u := out.Work
 			u.SetCouldNotRun((*TestWriterCouldNotRun)(obj))
 			out.Work = u
-		case "dropped":
-			actual, _ := body.Work.AsDropped()
-			var obj *TestWriterDropped
-			if actual != nil {
-				obj = decodeTestWriterDroppedTransportToTestWriterDropped(actual)
-			}
-			u := out.Work
-			u.SetDropped((*TestWriterDropped)(obj))
-			out.Work = u
 		case "replaced":
 			actual, _ := body.Work.AsReplaced()
 			var obj *TestWriterReplaced
@@ -144268,7 +143285,7 @@ func DecodeTestWriterCouldNotRun(data []byte) (out *TestWriterCouldNotRun, err e
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue8("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue7("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: %w", err)
 	}
 	var body *jsonTestWriterCouldNotRunTransport
@@ -144294,97 +143311,6 @@ func DecodeTestWriterCouldNotRun(data []byte) (out *TestWriterCouldNotRun, err e
 			Reason:          *body.Reason,
 			Step:            *body.Step,
 			CheckedAt:       *body.CheckedAt,
-		}
-	}
-	return out, nil
-}
-
-// EncodeTestWriterDropped turns a service value into JSON using the field names in the Goa design.
-func EncodeTestWriterDropped(in *TestWriterDropped) ([]byte, error) {
-	if err := checkTestWriterDroppedValue(in); err != nil {
-		return nil, fmt.Errorf("encode TestWriterDropped JSON: %w", err)
-	}
-	if err := validateTestWriterDroppedOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate TestWriterDropped value: %w", err)
-	}
-	var body *jsonTestWriterDroppedTransport
-	{
-		body = &jsonTestWriterDroppedTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-		}
-		report := testWriterAssignmentOutcomeIntTransport(in.Report)
-		body.Report = &report
-	}
-	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
-		return nil, fmt.Errorf("validate TestWriterDropped JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode TestWriterDropped JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateTestWriterDroppedValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateTestWriterDroppedValue(in *TestWriterDropped) error {
-	if err := checkTestWriterDroppedValue(in); err != nil {
-		return fmt.Errorf("validate TestWriterDropped value: %w", err)
-	}
-	if err := validateTestWriterDroppedOriginal(in); err != nil {
-		return fmt.Errorf("validate TestWriterDropped value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "TestWriterDropped")
-	}
-
-	var body *jsonTestWriterDroppedTransport
-	{
-		body = &jsonTestWriterDroppedTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-		}
-		report := testWriterAssignmentOutcomeIntTransport(in.Report)
-		body.Report = &report
-	}
-	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
-		return fmt.Errorf("validate TestWriterDropped value: %w", err)
-	}
-	return nil
-}
-
-// DecodeTestWriterDropped checks JSON field names from the Goa design and returns a service value.
-func DecodeTestWriterDropped(data []byte) (out *TestWriterDropped, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
-	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue9("", root, ""); err != nil {
-		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
-	}
-	var body *jsonTestWriterDroppedTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode TestWriterDropped JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode TestWriterDropped JSON after first value: %w", err)
-	}
-	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
-		return out, fmt.Errorf("validate TestWriterDropped JSON: %w", err)
-	}
-	{
-		out = &TestWriterDropped{
-			ChangeID:        *body.ChangeID,
-			RequestRevision: *body.RequestRevision,
-			Report:          int(*body.Report),
 		}
 	}
 	return out, nil
@@ -144445,7 +143371,7 @@ func DecodeTestWriterFindings(data []byte) (out *TestWriterFindings, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterFindings JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue7("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterFindings JSON: %w", err)
 	}
 	var body *jsonTestWriterFindingsTransport
@@ -144600,7 +143526,7 @@ func DecodeTestWriterNoWork(data []byte) (out *TestWriterNoWork, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue3("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
 	}
 	var body *jsonTestWriterNoWorkTransport
@@ -144953,7 +143879,7 @@ func DecodeTestWriterReplaced(data []byte) (out *TestWriterReplaced, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterReplaced JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue10("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterReplaced JSON: %w", err)
 	}
 	var body *jsonTestWriterReplacedTransport
@@ -145046,7 +143972,7 @@ func DecodeTestWriterReported(data []byte) (out *TestWriterReported, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterReported JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue6("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterReported JSON: %w", err)
 	}
 	var body *jsonTestWriterReportedTransport
@@ -145131,7 +144057,7 @@ func DecodeTestWriterWaiting(data []byte) (out *TestWriterWaiting, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterWaiting JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue11("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterWaiting JSON: %w", err)
 	}
 	var body *jsonTestWriterWaitingTransport
@@ -158498,16 +157424,6 @@ func decodeBuildBuildingTransportToBuildBuilding(v *jsonBuildBuildingTransport) 
 	return res
 }
 
-func decodeBuildDroppedTransportToBuildDropped(v *jsonBuildDroppedTransport) *BuildDropped {
-	res := &BuildDropped{}
-	res.KeptBranches = make([]string, len(v.KeptBranches))
-	for i, val := range v.KeptBranches {
-		res.KeptBranches[i] = val
-	}
-
-	return res
-}
-
 func decodeBuildMergedTransportToBuildMerged(v *jsonBuildMergedTransport) *BuildMerged {
 	res := &BuildMerged{
 		TargetID: BuildTargetID(*v.TargetID),
@@ -161690,18 +160606,6 @@ func decodeProjectSubjectTransportToProjectSubject(v *jsonProjectSubjectTranspor
 	return res
 }
 
-func decodeProjectTeamRoleTransportToProjectTeamRole(v *jsonProjectTeamRoleTransport) *ProjectTeamRole {
-	res := &ProjectTeamRole{
-		Role:        *v.Role,
-		ServiceKey:  v.ServiceKey,
-		Handle:      *v.Handle,
-		HasTerminal: *v.HasTerminal,
-		Running:     *v.Running,
-	}
-
-	return res
-}
-
 func decodePromotionApprovalTransportToPromotionApproval(v *jsonPromotionApprovalTransport) *PromotionApproval {
 	res := &PromotionApproval{
 		ApprovedBy:      *v.ApprovedBy,
@@ -163773,15 +162677,6 @@ func decodeStartedBuildTransportToStartedBuild(v *jsonStartedBuildTransport) *St
 		u := res.Taking
 		u.SetMerged((*BuildMerged)(obj))
 		res.Taking = u
-	case "dropped":
-		actual, _ := v.Taking.AsDropped()
-		var obj *BuildDropped
-		if actual != nil {
-			obj = decodeBuildDroppedTransportToBuildDropped(actual)
-		}
-		u := res.Taking
-		u.SetDropped((*BuildDropped)(obj))
-		res.Taking = u
 	}
 
 	return res
@@ -165272,10 +164167,6 @@ func decodeTeamSnapshotTransportToTeamSnapshot(v *jsonTeamSnapshotTransport) *Te
 		}
 		res.SavedChoices[tk] = decodeSavedAgentChoiceTransportToSavedAgentChoice(val)
 	}
-	res.DismissedNotices = make([]string, len(v.DismissedNotices))
-	for i, val := range v.DismissedNotices {
-		res.DismissedNotices[i] = val
-	}
 
 	return res
 }
@@ -165624,16 +164515,6 @@ func decodeTestWriterCouldNotRunTransportToTestWriterCouldNotRun(v *jsonTestWrit
 		Reason:          *v.Reason,
 		Step:            *v.Step,
 		CheckedAt:       *v.CheckedAt,
-	}
-
-	return res
-}
-
-func decodeTestWriterDroppedTransportToTestWriterDropped(v *jsonTestWriterDroppedTransport) *TestWriterDropped {
-	res := &TestWriterDropped{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		Report:          int(*v.Report),
 	}
 
 	return res
@@ -169070,16 +167951,6 @@ func encodeBuildAgreementToBuildAgreementTransport2(v *BuildAgreement) *jsonBuil
 
 func encodeBuildBuildingToBuildBuildingTransport(v *BuildBuilding) *jsonBuildBuildingTransport {
 	res := &jsonBuildBuildingTransport{}
-
-	return res
-}
-
-func encodeBuildDroppedToBuildDroppedTransport(v *BuildDropped) *jsonBuildDroppedTransport {
-	res := &jsonBuildDroppedTransport{}
-	res.KeptBranches = make([]string, len(v.KeptBranches))
-	for i, val := range v.KeptBranches {
-		res.KeptBranches[i] = val
-	}
 
 	return res
 }
@@ -173448,18 +172319,6 @@ func encodeProjectSubjectToProjectSubjectTransport(v *ProjectSubject) *jsonProje
 	return res
 }
 
-func encodeProjectTeamRoleToProjectTeamRoleTransport(v *ProjectTeamRole) *jsonProjectTeamRoleTransport {
-	res := &jsonProjectTeamRoleTransport{
-		Role:        &v.Role,
-		ServiceKey:  v.ServiceKey,
-		Handle:      &v.Handle,
-		HasTerminal: &v.HasTerminal,
-		Running:     &v.Running,
-	}
-
-	return res
-}
-
 func encodePromotionApprovalToPromotionApprovalTransport(v *PromotionApproval) *jsonPromotionApprovalTransport {
 	res := &jsonPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
@@ -176164,131 +175023,6 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *jsonStartedBuil
 		u := takingValue
 		u.SetMerged((*jsonBuildMergedTransport)(obj))
 		takingValue = u
-	case "dropped":
-		actual, _ := v.Taking.AsDropped()
-		var obj *jsonBuildDroppedTransport
-		if actual != nil {
-			obj = encodeBuildDroppedToBuildDroppedTransport(actual)
-		}
-		u := takingValue
-		u.SetDropped((*jsonBuildDroppedTransport)(obj))
-		takingValue = u
-	}
-	res.Taking = &takingValue
-
-	return res
-}
-
-func encodeStartedBuildToStartedBuildTransport2(v *StartedBuild) *jsonStartedBuildTransport {
-	res := &jsonStartedBuildTransport{
-		RequestRevision: &v.RequestRevision,
-		StartedAt:       &v.StartedAt,
-		InForce:         &v.InForce,
-		Approval:        &v.Approval,
-	}
-	if v.BaseGeneration != nil {
-		baseGeneration := changeBuildIntTransport(*v.BaseGeneration)
-		res.BaseGeneration = &baseGeneration
-	}
-	requiredTestCount := changeBuildIntTransport(v.RequiredTestCount)
-	res.RequiredTestCount = &requiredTestCount
-	if v.TargetProgress != nil {
-		res.TargetProgress = encodeBuildTargetProgressToBuildTargetProgressTransport(v.TargetProgress)
-	}
-	if v.Slices != nil {
-		res.Slices = make([]*jsonBuilderSliceProgressTransport, len(v.Slices))
-		for i, val := range v.Slices {
-			if val == nil {
-				res.Slices[i] = nil
-				continue
-			}
-			res.Slices[i] = encodeBuilderSliceProgressToBuilderSliceProgressTransport(val)
-		}
-	}
-	res.Builder = encodeBuilderProgressToBuilderProgressTransport(v.Builder)
-	res.TestWriter = encodeTestWriterProgressToTestWriterProgressTransport(v.TestWriter)
-	res.RequiredTests = make([]*jsonRequiredTestTransport, len(v.RequiredTests))
-	for i, val := range v.RequiredTests {
-		if val == nil {
-			res.RequiredTests[i] = nil
-			continue
-		}
-		res.RequiredTests[i] = encodeRequiredTestToRequiredTestTransport(val)
-	}
-	res.Answers = make([]*jsonConfirmedAnswerTransport, len(v.Answers))
-	for i, val := range v.Answers {
-		if val == nil {
-			res.Answers[i] = nil
-			continue
-		}
-		res.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
-	}
-	res.Examples = make([]*jsonAcceptanceExampleTransport, len(v.Examples))
-	for i, val := range v.Examples {
-		if val == nil {
-			res.Examples[i] = nil
-			continue
-		}
-		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
-	}
-	res.CoverageStatements = make([]*jsonTestCoverageStatementTransport, len(v.CoverageStatements))
-	for i, val := range v.CoverageStatements {
-		if val == nil {
-			res.CoverageStatements[i] = nil
-			continue
-		}
-		res.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
-	}
-	if v.EarlyAgreementReview != nil {
-		res.EarlyAgreementReview = encodeEarlyAgreementReviewToEarlyAgreementReviewTransport2(v.EarlyAgreementReview)
-	}
-	var takingValue jsonBuildDispositionTransport
-	switch string(v.Taking.Kind()) {
-	case "building":
-		actual, _ := v.Taking.AsBuilding()
-		var obj *jsonBuildBuildingTransport
-		if actual != nil {
-			obj = encodeBuildBuildingToBuildBuildingTransport(actual)
-		}
-		u := takingValue
-		u.SetBuilding((*jsonBuildBuildingTransport)(obj))
-		takingValue = u
-	case "verification_unreadable":
-		actual, _ := v.Taking.AsVerificationUnreadable()
-		var obj *jsonBuildVerificationUnreadableTransport
-		if actual != nil {
-			obj = encodeBuildVerificationUnreadableToBuildVerificationUnreadableTransport(actual)
-		}
-		u := takingValue
-		u.SetVerificationUnreadable((*jsonBuildVerificationUnreadableTransport)(obj))
-		takingValue = u
-	case "passed":
-		actual, _ := v.Taking.AsPassed()
-		var obj *jsonBuildPassedTransport
-		if actual != nil {
-			obj = encodeBuildPassedToBuildPassedTransport(actual)
-		}
-		u := takingValue
-		u.SetPassed((*jsonBuildPassedTransport)(obj))
-		takingValue = u
-	case "merged":
-		actual, _ := v.Taking.AsMerged()
-		var obj *jsonBuildMergedTransport
-		if actual != nil {
-			obj = encodeBuildMergedToBuildMergedTransport(actual)
-		}
-		u := takingValue
-		u.SetMerged((*jsonBuildMergedTransport)(obj))
-		takingValue = u
-	case "dropped":
-		actual, _ := v.Taking.AsDropped()
-		var obj *jsonBuildDroppedTransport
-		if actual != nil {
-			obj = encodeBuildDroppedToBuildDroppedTransport(actual)
-		}
-		u := takingValue
-		u.SetDropped((*jsonBuildDroppedTransport)(obj))
-		takingValue = u
 	}
 	res.Taking = &takingValue
 
@@ -178739,10 +177473,6 @@ func encodeTeamSnapshotToTeamSnapshotTransport(v *TeamSnapshot) *jsonTeamSnapsho
 		}
 		res.SavedChoices[tk] = encodeSavedAgentChoiceToSavedAgentChoiceTransport2(val)
 	}
-	res.DismissedNotices = make([]string, len(v.DismissedNotices))
-	for i, val := range v.DismissedNotices {
-		res.DismissedNotices[i] = val
-	}
 
 	return res
 }
@@ -179171,17 +177901,6 @@ func encodeTestWriterCouldNotRunToTestWriterCouldNotRunTransport(v *TestWriterCo
 		Reason:          &v.Reason,
 		Step:            &v.Step,
 		CheckedAt:       &v.CheckedAt,
-	}
-	report := testWriterAssignmentOutcomeIntTransport(v.Report)
-	res.Report = &report
-
-	return res
-}
-
-func encodeTestWriterDroppedToTestWriterDroppedTransport(v *TestWriterDropped) *jsonTestWriterDroppedTransport {
-	res := &jsonTestWriterDroppedTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
 	}
 	report := testWriterAssignmentOutcomeIntTransport(v.Report)
 	res.Report = &report
@@ -190533,66 +189252,6 @@ func validateBuildBuildingJSONValue(path string, value any, description string) 
 	return nil
 }
 
-// validateBuildDroppedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildDroppedJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "kept_branches":
-			if err := validateBuildDroppedJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"kept_branches",
-			})
-		}
-	}
-	return nil
-}
-
-// validateBuildDroppedJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildDroppedJSONValue2(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateBuildMergedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuildMergedJSONValue(path string, value any, description string) error {
 	field := path
@@ -190687,7 +189346,7 @@ func validateBuildPassedJSONValue(path string, value any, description string) er
 		case "base_in_branch":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and dropping the build and building again starts from the branch as it is.",
+				typed[key], "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and setting the build’s agreements aside lets the owner start a build from the branch as it is.",
 			); err != nil {
 				return err
 			}
@@ -195805,14 +194464,14 @@ func validateBuilderAssignmentOutcomeJSONValue7(path string, value any, descript
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card of the dropped build.",
+				typed[key], "Change Card of the closed build.",
 			); err != nil {
 				return err
 			}
 		case "request_revision":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Agreed revision of the dropped build.",
+				typed[key], "Agreed revision of the closed build.",
 			); err != nil {
 				return err
 			}
@@ -196623,18 +195282,10 @@ func validateChangeBuildJSONValue(path string, value any, description string) er
 			); err != nil {
 				return err
 			}
-		case "drafted_before_drop":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"build",
 				"change_id",
-				"drafted_before_drop",
 			})
 		}
 	}
@@ -196790,7 +195441,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 		case "taking":
 			if err := validateChangeBuildJSONValue8(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.",
+				typed[key], "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run. The project can start a new build after the open build is merged or the owner sets its agreements aside.",
 			); err != nil {
 				return err
 			}
@@ -197257,8 +195908,6 @@ func validateChangeBuildJSONValue8(path string, value any, description string) e
 		return validateBuildPassedJSONValue(path, branch, "")
 	case "merged":
 		return validateBuildMergedJSONValue(path, branch, "")
-	case "dropped":
-		return validateBuildDroppedJSONValue(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -211362,66 +210011,6 @@ func validateObservedRepositoryCheckJSONValue2(path string, value any, descripti
 	return nil
 }
 
-// validateOpenBuildRefusalJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateOpenBuildRefusalJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "build":
-			if err := validateChangeBuildJSONValue13(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The open build as get_build reports it, with the commits to merge once a verification of it passed; drop_build takes its started_at.",
-			); err != nil {
-				return err
-			}
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change the open build is for; drop_build takes it.",
-			); err != nil {
-				return err
-			}
-		case "message":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "What was refused, why, and the user's step, worded for the page.",
-			); err != nil {
-				return err
-			}
-		case "name":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Error name.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"build",
-				"change_id",
-				"message",
-				"name",
-			})
-		}
-	}
-	return nil
-}
-
 // validateOpenDrawingReviewJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateOpenDrawingReviewJSONValue(path string, value any, description string) error {
 	field := path
@@ -212098,153 +210687,6 @@ func validateProjectDefaultPermissionJSONValue(path string, value any, descripti
 		switch key {
 		default:
 			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
-}
-
-// validateProjectTeamJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProjectTeamJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "roles":
-			if err := validateProjectTeamJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed state of each registered project role.",
-			); err != nil {
-				return err
-			}
-		case "step":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "What the user does next for the prepared team.",
-			); err != nil {
-				return err
-			}
-		case "team":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Stable Chorus team name.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"roles",
-				"step",
-				"team",
-			})
-		}
-	}
-	return nil
-}
-
-// validateProjectTeamJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProjectTeamJSONValue2(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateProjectTeamJSONValue3(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateProjectTeamJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProjectTeamJSONValue3(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "handle":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Stable Chorus handle and Highbay actor identity.",
-			); err != nil {
-				return err
-			}
-		case "has_terminal":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when this role is backed by a live or owned herdr-core (hc) terminal.",
-			); err != nil {
-				return err
-			}
-		case "role":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Trusted role.",
-			); err != nil {
-				return err
-			}
-		case "running":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the role has a live hc agent terminal or active external Chorus presence.",
-			); err != nil {
-				return err
-			}
-		case "service_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Scoped service key when this role is a service-slice builder.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"handle",
-				"has_terminal",
-				"role",
-				"running",
-				"service_key",
-			})
 		}
 	}
 	return nil
@@ -218041,7 +216483,7 @@ func validateStoryRefreshJSONValue(path string, value any, description string) e
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
+				typed[key], "Summary of the current Story refresh state and next action.",
 			); err != nil {
 				return err
 			}
@@ -225211,13 +223653,6 @@ func validateTeamSnapshotJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
-		case "dismissed_notices":
-			if err := validateTeamSnapshotJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Dismissed project notices.",
-			); err != nil {
-				return err
-			}
 		case "max_parallel_builders":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -225226,21 +223661,21 @@ func validateTeamSnapshotJSONValue(path string, value any, description string) e
 				return err
 			}
 		case "recent_messages":
-			if err := validateTeamSnapshotJSONValue3(
+			if err := validateTeamSnapshotJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.",
 			); err != nil {
 				return err
 			}
 		case "roles":
-			if err := validateTeamSnapshotJSONValue4(
+			if err := validateTeamSnapshotJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.",
 			); err != nil {
 				return err
 			}
 		case "saved_choices":
-			if err := validateTeamSnapshotJSONValue5(
+			if err := validateTeamSnapshotJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved client choices by role.",
 			); err != nil {
@@ -225258,7 +223693,6 @@ func validateTeamSnapshotJSONValue(path string, value any, description string) e
 				"channel",
 				"chorus_status",
 				"conversation_version",
-				"dismissed_notices",
 				"max_parallel_builders",
 				"recent_messages",
 				"roles",
@@ -225284,7 +223718,10 @@ func validateTeamSnapshotJSONValue2(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateTeamConversationJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -225311,7 +223748,7 @@ func validateTeamSnapshotJSONValue3(path string, value any, description string) 
 		if item == nil {
 			continue
 		}
-		if err := validateTeamConversationJSONValue3(
+		if err := validateTeamRoleStateJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -225323,33 +223760,6 @@ func validateTeamSnapshotJSONValue3(path string, value any, description string) 
 
 // validateTeamSnapshotJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateTeamSnapshotJSONValue4(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateTeamRoleStateJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateTeamSnapshotJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTeamSnapshotJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -226684,16 +225094,16 @@ func validateTestWriterAssignmentOutcomeJSONValue(path string, value any, descri
 				return err
 			}
 		case "next_actions":
-			if err := validateTestWriterAssignmentOutcomeJSONValue4(
+			if err := validateTestWriterAssignmentOutcomeJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The calls valid from this outcome, computed by the same transition code that validates calls.",
 			); err != nil {
 				return err
 			}
 		case "work":
-			if err := validateTestWriterAssignmentOutcomeJSONValue5(
+			if err := validateTestWriterAssignmentOutcomeJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
+				typed[key], "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 			); err != nil {
 				return err
 			}
@@ -226732,8 +225142,8 @@ func validateTestWriterAssignmentOutcomeJSONValue2(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -226756,8 +225166,8 @@ func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue5(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -226785,28 +225195,26 @@ func validateTestWriterAssignmentOutcomeJSONValue5(path string, value any, descr
 	case "assigned":
 		return validateTestWriterAssignedJSONValue(path, branch, "")
 	case "reported":
-		return validateTestWriterAssignmentOutcomeJSONValue6(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue5(path, branch, "")
 	case "findings":
-		return validateTestWriterAssignmentOutcomeJSONValue7(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue6(path, branch, "")
 	case "accepted":
 		return validateTestWriterAcceptedJSONValue(path, branch, "")
 	case "could_not_run":
-		return validateTestWriterAssignmentOutcomeJSONValue8(path, branch, "")
-	case "dropped":
-		return validateTestWriterAssignmentOutcomeJSONValue9(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue7(path, branch, "")
 	case "replaced":
-		return validateTestWriterAssignmentOutcomeJSONValue10(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue8(path, branch, "")
 	case "waiting":
-		return validateTestWriterAssignmentOutcomeJSONValue11(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue9(path, branch, "")
 	case "no_work":
-		return validateTestWriterAssignmentOutcomeJSONValue3(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue10(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -226857,8 +225265,8 @@ func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -226893,8 +225301,8 @@ func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -226969,60 +225377,8 @@ func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue9(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card the dropped build was for.",
-			); err != nil {
-				return err
-			}
-		case "report":
-			if err := validateAgentPolicyJSONValue3(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Number of the test writer's latest report of the dropped build: 0 when it never reported.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card revision the dropped build was for.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"report",
-				"request_revision",
-			})
-		}
-	}
-	return nil
-}
-
-// validateTestWriterAssignmentOutcomeJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue10(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -227089,8 +225445,8 @@ func validateTestWriterAssignmentOutcomeJSONValue10(path string, value any, desc
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue11(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -227125,8 +225481,8 @@ func validateTestWriterAssignmentOutcomeJSONValue11(path string, value any, desc
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -236338,40 +234694,6 @@ func checkBuildBuildingBuildBuildingValue(in *BuildBuilding, active map[any]bool
 	return "", nil
 }
 
-// checkBuildDroppedValue checks text and cycles before conversion.
-func checkBuildDroppedValue(in *BuildDropped) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkBuildDroppedBuildDroppedValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkBuildDroppedBuildDroppedValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkBuildDroppedBuildDroppedValue(in *BuildDropped, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		for index1, item1 := range in.KeptBranches {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "kept_branches", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
-	}
-	return "", nil
-}
-
 // checkBuildMergedValue checks text and cycles before conversion.
 func checkBuildMergedValue(in *BuildMerged) error {
 	if in == nil {
@@ -239486,14 +237808,6 @@ func checkChangeBuildStartedBuildValue(in *StartedBuild, active map[any]bool) (s
 			if branch1 != nil {
 			}
 			if suffix, err := checkBuildMergedBuildMergedValue(branch1, active); err != nil {
-				return generatedJSONChildPath("", "taking", false) + suffix, err
-			}
-		}
-		if branch1, ok := in.Taking.AsDropped(); ok {
-			_ = branch1
-			if branch1 != nil {
-			}
-			if suffix, err := checkBuildDroppedBuildDroppedValue(branch1, active); err != nil {
 				return generatedJSONChildPath("", "taking", false) + suffix, err
 			}
 		}
@@ -248112,45 +246426,6 @@ func checkObservedRepositoryCheckRepositoryCheckObservationValue(in *RepositoryC
 	return "", nil
 }
 
-// checkOpenBuildRefusalValue checks text and cycles before conversion.
-func checkOpenBuildRefusalValue(in *OpenBuildRefusal) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkOpenBuildRefusalOpenBuildRefusalValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkOpenBuildRefusalOpenBuildRefusalValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkOpenBuildRefusalOpenBuildRefusalValue(in *OpenBuildRefusal, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Name)) {
-			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.Message)) {
-			return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.ChangeID)) {
-			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
-		}
-		if suffix, err := checkChangeBuildStartedBuildValue(in.Build, active); err != nil {
-			return generatedJSONChildPath("", "build", false) + suffix, err
-		}
-	}
-	return "", nil
-}
-
 // checkOpenBuildSummaryValue checks text and cycles before conversion.
 func checkOpenBuildSummaryValue(in *OpenBuildSummary) error {
 	if in == nil {
@@ -248792,84 +247067,6 @@ func checkProjectSubjectValue(in *ProjectSubject) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkAskPersonPayloadProjectSubjectValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkProjectTeamValue checks text and cycles before conversion.
-func checkProjectTeamValue(in *ProjectTeam) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkProjectTeamProjectTeamValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkProjectTeamProjectTeamValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkProjectTeamProjectTeamValue(in *ProjectTeam, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Team)) {
-			return generatedJSONChildPath("", "team", false), fmt.Errorf("invalid UTF-8")
-		}
-		for index1, item1 := range in.Roles {
-			_ = index1
-			_ = item1
-			if suffix, err := checkProjectTeamProjectTeamRoleValue(item1, active); err != nil {
-				return generatedJSONChildPath(generatedJSONChildPath("", "roles", false), strconv.Itoa(index1), true) + suffix, err
-			}
-		}
-		if !utf8.ValidString(string(in.Step)) {
-			return generatedJSONChildPath("", "step", false), fmt.Errorf("invalid UTF-8")
-		}
-	}
-	return "", nil
-}
-
-// checkProjectTeamProjectTeamRoleValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkProjectTeamProjectTeamRoleValue(in *ProjectTeamRole, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Role)) {
-			return generatedJSONChildPath("", "role", false), fmt.Errorf("invalid UTF-8")
-		}
-		if in.ServiceKey != nil {
-			if !utf8.ValidString(string(*in.ServiceKey)) {
-				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
-			}
-		}
-		if !utf8.ValidString(string(in.Handle)) {
-			return generatedJSONChildPath("", "handle", false), fmt.Errorf("invalid UTF-8")
-		}
-	}
-	return "", nil
-}
-
-// checkProjectTeamRoleValue checks text and cycles before conversion.
-func checkProjectTeamRoleValue(in *ProjectTeamRole) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkProjectTeamProjectTeamRoleValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -256512,13 +254709,6 @@ func checkTeamSnapshotTeamSnapshotValue(in *TeamSnapshot, active map[any]bool) (
 				return generatedJSONChildPath(generatedJSONChildPath("", "saved_choices", false), string(key1), true) + suffix, err
 			}
 		}
-		for index1, item1 := range in.DismissedNotices {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return generatedJSONChildPath(generatedJSONChildPath("", "dismissed_notices", false), strconv.Itoa(index1), true), fmt.Errorf("invalid UTF-8")
-			}
-		}
 		if !utf8.ValidString(string(in.ChorusStatus)) {
 			return generatedJSONChildPath("", "chorus_status", false), fmt.Errorf("invalid UTF-8")
 		}
@@ -257397,14 +255587,6 @@ func checkTestWriterAssignmentOutcomeTestWriterAssignmentOutcomeValue(in *TestWr
 				return generatedJSONChildPath("", "work", false) + suffix, err
 			}
 		}
-		if branch1, ok := in.Work.AsDropped(); ok {
-			_ = branch1
-			if branch1 != nil {
-			}
-			if suffix, err := checkTestWriterAssignmentOutcomeTestWriterDroppedValue(branch1, active); err != nil {
-				return generatedJSONChildPath("", "work", false) + suffix, err
-			}
-		}
 		if branch1, ok := in.Work.AsReplaced(); ok {
 			_ = branch1
 			if branch1 != nil {
@@ -257516,27 +255698,6 @@ func checkTestWriterAssignmentOutcomeTestWriterCouldNotRunValue(in *TestWriterCo
 	return "", nil
 }
 
-// checkTestWriterAssignmentOutcomeTestWriterDroppedValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
-func checkTestWriterAssignmentOutcomeTestWriterDroppedValue(in *TestWriterDropped, active map[any]bool) (string, error) {
-	if in == nil {
-		return "", nil
-	}
-	if active[in] {
-		return "", fmt.Errorf("cyclic Go value")
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.ChangeID)) {
-			return generatedJSONChildPath("", "change_id", false), fmt.Errorf("invalid UTF-8")
-		}
-		if !utf8.ValidString(string(in.RequestRevision)) {
-			return generatedJSONChildPath("", "request_revision", false), fmt.Errorf("invalid UTF-8")
-		}
-	}
-	return "", nil
-}
-
 // checkTestWriterAssignmentOutcomeTestWriterReplacedValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
 func checkTestWriterAssignmentOutcomeTestWriterReplacedValue(in *TestWriterReplaced, active map[any]bool) (string, error) {
 	if in == nil {
@@ -257615,18 +255776,6 @@ func checkTestWriterCouldNotRunValue(in *TestWriterCouldNotRun) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkTestWriterAssignmentOutcomeTestWriterCouldNotRunValue(in, active); err != nil {
-		return fmt.Errorf("%s%s: %w", "$", suffix, err)
-	}
-	return nil
-}
-
-// checkTestWriterDroppedValue checks text and cycles before conversion.
-func checkTestWriterDroppedValue(in *TestWriterDropped) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if suffix, err := checkTestWriterAssignmentOutcomeTestWriterDroppedValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil

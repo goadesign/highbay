@@ -870,8 +870,7 @@ func restoreMergeWorktree(ctx context.Context, repo, hooks, branch, origHEAD, ve
 }
 
 // stopFinishedBuildWorkers asks the team to clean up the exact completed build.
-// A team failure belongs to this span because the merge or drop already took
-// effect, and the project supervisor can retry the teardown.
+// A team failure belongs to this span because the build already closed, and the project supervisor can retry the teardown.
 func (c *ControlPlane) stopFinishedBuildWorkers(ctx context.Context, team Team, build BuildIdentity) {
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), workerStopTimeout)
 	defer cancel()

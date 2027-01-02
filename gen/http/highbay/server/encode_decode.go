@@ -171,21 +171,6 @@ func EncodeProposeChangeError(encoder func(context.Context, http.ResponseWriter)
 			w.Header().Set("goa-error", "not_found")
 			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
-		case "drafted_before_drop":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewProposeChangeDraftedBeforeDropResponseBody(res)
-			}
-			w.Header().Set("goa-error", "drafted_before_drop")
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
 		case "conflict":
 			var res *goa.ServiceError
 			if !errors.As(v, &res) {
@@ -288,7 +273,7 @@ func EncodeReviseChangeError(encoder func(context.Context, http.ResponseWriter) 
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
-		case "drafted_before_drop":
+		case "not_found":
 			var res *goa.ServiceError
 			if !errors.As(v, &res) {
 				break
@@ -298,10 +283,10 @@ func EncodeReviseChangeError(encoder func(context.Context, http.ResponseWriter) 
 			if formatter != nil {
 				body = formatter(ctx, res)
 			} else {
-				body = NewReviseChangeDraftedBeforeDropResponseBody(res)
+				body = NewReviseChangeNotFoundResponseBody(res)
 			}
-			w.Header().Set("goa-error", "drafted_before_drop")
-			w.WriteHeader(http.StatusConflict)
+			w.Header().Set("goa-error", "not_found")
+			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
 		case "conflict":
 			var res *goa.ServiceError
@@ -317,21 +302,6 @@ func EncodeReviseChangeError(encoder func(context.Context, http.ResponseWriter) 
 			}
 			w.Header().Set("goa-error", "conflict")
 			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "not_found":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewReviseChangeNotFoundResponseBody(res)
-			}
-			w.Header().Set("goa-error", "not_found")
-			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
 		case "unprocessable":
 			var res *goa.ServiceError
@@ -4244,108 +4214,6 @@ func EncodeDismissPersonQuestionError(encoder func(context.Context, http.Respons
 	}
 }
 
-// EncodeStartTeamAgentsResponse returns an encoder for responses returned by
-// the highbay start_team_agents endpoint.
-func EncodeStartTeamAgentsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
-	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.ProjectTeam)
-		enc := encoder(ctx, w)
-		body := NewStartTeamAgentsResponseBody(res)
-		w.WriteHeader(http.StatusOK)
-		return enc.Encode(body)
-	}
-}
-
-// DecodeStartTeamAgentsRequest returns a decoder for requests sent to the
-// highbay start_team_agents endpoint.
-func DecodeStartTeamAgentsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StartTeamAgentsPayload, error) {
-	return func(r *http.Request) (*highbay.StartTeamAgentsPayload, error) {
-		var payload *highbay.StartTeamAgentsPayload
-		var (
-			body StartTeamAgentsRequestBody
-			err  error
-		)
-		err = decoder(r).Decode(&body)
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return payload, goa.MissingPayloadError()
-			}
-			var gerr *goa.ServiceError
-			if errors.As(err, &gerr) {
-				return payload, gerr
-			}
-			return payload, goa.DecodePayloadError(err.Error())
-		}
-		err = ValidateStartTeamAgentsRequestBody(&body)
-		if err != nil {
-			return payload, err
-		}
-		payload = NewStartTeamAgentsPayload(&body)
-
-		return payload, nil
-	}
-}
-
-// EncodeStartTeamAgentsError returns an encoder for errors returned by the
-// start_team_agents highbay endpoint.
-func EncodeStartTeamAgentsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
-	encodeError := goahttp.ErrorEncoder(encoder, formatter)
-	return func(ctx context.Context, w http.ResponseWriter, v error) error {
-		var en goa.GoaErrorNamer
-		if !errors.As(v, &en) {
-			return encodeError(ctx, w, v)
-		}
-		switch en.GoaErrorName() {
-		case "team_unavailable":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartTeamAgentsTeamUnavailableResponseBody(res)
-			}
-			w.Header().Set("goa-error", "team_unavailable")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return enc.Encode(body)
-		case "unprocessable":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartTeamAgentsUnprocessableResponseBody(res)
-			}
-			w.Header().Set("goa-error", "unprocessable")
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			return enc.Encode(body)
-		case "forbidden":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewStartTeamAgentsForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", "forbidden")
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
-		}
-		return encodeError(ctx, w, v)
-	}
-}
-
 // EncodeStartTeamRoleResponse returns an encoder for responses returned by the
 // highbay start_team_role endpoint.
 func EncodeStartTeamRoleResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -5234,90 +5102,6 @@ func EncodeListTeamAgentOptionsError(encoder func(context.Context, http.Response
 				body = formatter(ctx, res)
 			} else {
 				body = NewListTeamAgentOptionsForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", "forbidden")
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
-		}
-		return encodeError(ctx, w, v)
-	}
-}
-
-// EncodeDismissTeamNoticeResponse returns an encoder for responses returned by
-// the highbay dismiss_team_notice endpoint.
-func EncodeDismissTeamNoticeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
-	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	}
-}
-
-// DecodeDismissTeamNoticeRequest returns a decoder for requests sent to the
-// highbay dismiss_team_notice endpoint.
-func DecodeDismissTeamNoticeRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.DismissTeamNoticePayload, error) {
-	return func(r *http.Request) (*highbay.DismissTeamNoticePayload, error) {
-		var payload *highbay.DismissTeamNoticePayload
-		var (
-			body DismissTeamNoticeRequestBody
-			err  error
-		)
-		err = decoder(r).Decode(&body)
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return payload, goa.MissingPayloadError()
-			}
-			var gerr *goa.ServiceError
-			if errors.As(err, &gerr) {
-				return payload, gerr
-			}
-			return payload, goa.DecodePayloadError(err.Error())
-		}
-		err = ValidateDismissTeamNoticeRequestBody(&body)
-		if err != nil {
-			return payload, err
-		}
-		payload = NewDismissTeamNoticePayload(&body)
-
-		return payload, nil
-	}
-}
-
-// EncodeDismissTeamNoticeError returns an encoder for errors returned by the
-// dismiss_team_notice highbay endpoint.
-func EncodeDismissTeamNoticeError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
-	encodeError := goahttp.ErrorEncoder(encoder, formatter)
-	return func(ctx context.Context, w http.ResponseWriter, v error) error {
-		var en goa.GoaErrorNamer
-		if !errors.As(v, &en) {
-			return encodeError(ctx, w, v)
-		}
-		switch en.GoaErrorName() {
-		case "team_unavailable":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDismissTeamNoticeTeamUnavailableResponseBody(res)
-			}
-			w.Header().Set("goa-error", "team_unavailable")
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return enc.Encode(body)
-		case "forbidden":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDismissTeamNoticeForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", "forbidden")
 			w.WriteHeader(http.StatusForbidden)
@@ -13251,136 +13035,6 @@ func EncodeCheckTestRepairError(encoder func(context.Context, http.ResponseWrite
 	}
 }
 
-// EncodeDropBuildResponse returns an encoder for responses returned by the
-// highbay drop_build endpoint.
-func EncodeDropBuildResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
-	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.ChangeBuild)
-		enc := encoder(ctx, w)
-		body := NewDropBuildResponseBody(res)
-		w.WriteHeader(http.StatusOK)
-		return enc.Encode(body)
-	}
-}
-
-// DecodeDropBuildRequest returns a decoder for requests sent to the highbay
-// drop_build endpoint.
-func DecodeDropBuildRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.DropBuildPayload, error) {
-	return func(r *http.Request) (*highbay.DropBuildPayload, error) {
-		var payload *highbay.DropBuildPayload
-		var (
-			body DropBuildRequestBody
-			err  error
-		)
-		err = decoder(r).Decode(&body)
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return payload, goa.MissingPayloadError()
-			}
-			var gerr *goa.ServiceError
-			if errors.As(err, &gerr) {
-				return payload, gerr
-			}
-			return payload, goa.DecodePayloadError(err.Error())
-		}
-		err = ValidateDropBuildRequestBody(&body)
-		if err != nil {
-			return payload, err
-		}
-
-		var (
-			changeID string
-
-			params = mux.Vars(r)
-		)
-		changeID = params["change_id"]
-		if utf8.RuneCountInString(changeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
-		}
-		if err != nil {
-			return payload, err
-		}
-		payload = NewDropBuildPayload(&body, changeID)
-
-		return payload, nil
-	}
-}
-
-// EncodeDropBuildError returns an encoder for errors returned by the
-// drop_build highbay endpoint.
-func EncodeDropBuildError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
-	encodeError := goahttp.ErrorEncoder(encoder, formatter)
-	return func(ctx context.Context, w http.ResponseWriter, v error) error {
-		var en goa.GoaErrorNamer
-		if !errors.As(v, &en) {
-			return encodeError(ctx, w, v)
-		}
-		switch en.GoaErrorName() {
-		case "not_found":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDropBuildNotFoundResponseBody(res)
-			}
-			w.Header().Set("goa-error", "not_found")
-			w.WriteHeader(http.StatusNotFound)
-			return enc.Encode(body)
-		case "conflict":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDropBuildConflictResponseBody(res)
-			}
-			w.Header().Set("goa-error", "conflict")
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "build_changed":
-			var res *highbay.OpenBuildRefusal
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDropBuildBuildChangedResponseBody(res)
-			}
-			w.Header().Set("goa-error", "build_changed")
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "forbidden":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewDropBuildForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", "forbidden")
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
-		}
-		return encodeError(ctx, w, v)
-	}
-}
-
 // EncodeGetBuildResponse returns an encoder for responses returned by the
 // highbay get_build endpoint.
 func EncodeGetBuildResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -13812,21 +13466,6 @@ func EncodeReportTestsFinishedError(encoder func(context.Context, http.ResponseW
 			w.Header().Set("goa-error", "invalid_coverage")
 			w.WriteHeader(http.StatusBadRequest)
 			return enc.Encode(body)
-		case "no_build":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewReportTestsFinishedNoBuildResponseBody(res)
-			}
-			w.Header().Set("goa-error", "no_build")
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
 		case "working_folder_missing":
 			var res *goa.ServiceError
 			if !errors.As(v, &res) {
@@ -14222,21 +13861,6 @@ func EncodeAddToBuildError(encoder func(context.Context, http.ResponseWriter) go
 				body = NewAddToBuildWorkingCopyBusyResponseBody(res)
 			}
 			w.Header().Set("goa-error", "working_copy_busy")
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
-		case "drafted_before_drop":
-			var res *goa.ServiceError
-			if !errors.As(v, &res) {
-				break
-			}
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewAddToBuildDraftedBeforeDropResponseBody(res)
-			}
-			w.Header().Set("goa-error", "drafted_before_drop")
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
 		case "design_changed_outside":
@@ -25110,21 +24734,6 @@ func unmarshalVerificationRepairBuilderRequestBodyToHighbayVerificationRepairBui
 	return res
 }
 
-// marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody builds a value of
-// type *ProjectTeamRoleResponseBody from a value of type
-// *highbay.ProjectTeamRole.
-func marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody(v *highbay.ProjectTeamRole) *ProjectTeamRoleResponseBody {
-	res := &ProjectTeamRoleResponseBody{
-		Role:        v.Role,
-		ServiceKey:  v.ServiceKey,
-		Handle:      v.Handle,
-		HasTerminal: v.HasTerminal,
-		Running:     v.Running,
-	}
-
-	return res
-}
-
 // unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel builds a value of
 // type *highbay.RoleAgentModel from a value of type *RoleAgentModelRequestBody.
 func unmarshalRoleAgentModelRequestBodyToHighbayRoleAgentModel(v *RoleAgentModelRequestBody) *highbay.RoleAgentModel {
@@ -25756,14 +25365,6 @@ func marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(v *highbay.TeamSnapsho
 			}
 			res.SavedChoices[tk] = marshalHighbaySavedAgentChoiceToSavedAgentChoiceResponseBody(val)
 		}
-	}
-	if v.DismissedNotices != nil {
-		res.DismissedNotices = make([]string, len(v.DismissedNotices))
-		for i, val := range v.DismissedNotices {
-			res.DismissedNotices[i] = val
-		}
-	} else {
-		res.DismissedNotices = []string{}
 	}
 
 	return res
@@ -30257,15 +29858,6 @@ func marshalHighbayStartedBuildToStartedBuildResponseBody(v *highbay.StartedBuil
 			u := res.Taking
 			u.SetMerged((*BuildMergedResponseBody)(obj))
 			res.Taking = u
-		case "dropped":
-			actual, _ := v.Taking.AsDropped()
-			var obj *BuildDroppedResponseBody
-			if actual != nil {
-				obj = marshalHighbayBuildDroppedToBuildDroppedResponseBody(actual)
-			}
-			u := res.Taking
-			u.SetDropped((*BuildDroppedResponseBody)(obj))
-			res.Taking = u
 		}
 	}
 
@@ -30742,22 +30334,6 @@ func marshalHighbayBuildMergedToBuildMergedResponseBody(v *highbay.BuildMerged) 
 	return res
 }
 
-// marshalHighbayBuildDroppedToBuildDroppedResponseBody builds a value of type
-// *BuildDroppedResponseBody from a value of type *highbay.BuildDropped.
-func marshalHighbayBuildDroppedToBuildDroppedResponseBody(v *highbay.BuildDropped) *BuildDroppedResponseBody {
-	res := &BuildDroppedResponseBody{}
-	if v.KeptBranches != nil {
-		res.KeptBranches = make([]string, len(v.KeptBranches))
-		for i, val := range v.KeptBranches {
-			res.KeptBranches[i] = val
-		}
-	} else {
-		res.KeptBranches = []string{}
-	}
-
-	return res
-}
-
 // marshalHighbayBuilderAssignedToBuilderAssignedResponseBody builds a value of
 // type *BuilderAssignedResponseBody from a value of type
 // *highbay.BuilderAssigned.
@@ -31173,19 +30749,6 @@ func marshalHighbayTestWriterCouldNotRunToTestWriterCouldNotRunResponseBody(v *h
 		Reason:          v.Reason,
 		Step:            v.Step,
 		CheckedAt:       v.CheckedAt,
-	}
-
-	return res
-}
-
-// marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody builds a
-// value of type *TestWriterDroppedResponseBody from a value of type
-// *highbay.TestWriterDropped.
-func marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(v *highbay.TestWriterDropped) *TestWriterDroppedResponseBody {
-	res := &TestWriterDroppedResponseBody{
-		ChangeID:        v.ChangeID,
-		RequestRevision: v.RequestRevision,
-		Report:          v.Report,
 	}
 
 	return res

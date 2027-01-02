@@ -267,12 +267,8 @@ func (c *ControlPlane) proposalRefreshBuildState(
 		return "", false, err
 	}
 	builds = builds.withObservedMerge(merge)
-	provenance, _, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return "", false, err
-	}
 	selected := projectStatusSelection{record: record, builds: builds}
-	if build := builds.savedOpenBuild(provenance); build != nil {
+	if build := builds.Current; build != nil {
 		if target := build.newestAcceptedTarget(); target != nil {
 			commit = target.ProjectCommit
 		} else {

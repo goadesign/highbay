@@ -1157,9 +1157,6 @@ func ValidateGetBuildResultTransport(body *GetBuildResultTransport) (err error) 
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
-	if body.DraftedBeforeDrop == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("drafted_before_drop", "body"))
-	}
 	if body.Build == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
 	}
@@ -1718,13 +1715,6 @@ func ValidateGetTestWriterAssignmentResultTransport(body *GetTestWriterAssignmen
 				actual, _ := body.Work.AsCouldNotRun()
 				if actual != nil {
 					if err2 := ValidateTestWriterCouldNotRunTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "dropped":
-				actual, _ := body.Work.AsDropped()
-				if actual != nil {
-					if err2 := ValidateTestWriterDroppedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -3112,13 +3102,6 @@ func ValidateReportTestsFinishedResultTransport(body *ReportTestsFinishedResultT
 				actual, _ := body.Work.AsCouldNotRun()
 				if actual != nil {
 					if err2 := ValidateTestWriterCouldNotRunTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "dropped":
-				actual, _ := body.Work.AsDropped()
-				if actual != nil {
-					if err2 := ValidateTestWriterDroppedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -4623,14 +4606,6 @@ func ValidateBuildAgreementTransport(body *BuildAgreementTransport) (err error) 
 	}
 	if body.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
-	}
-	return
-}
-
-// ValidateBuildDroppedTransport runs the validations defined on BuildDroppedTransport.
-func ValidateBuildDroppedTransport(body *BuildDroppedTransport) (err error) {
-	if body.KeptBranches == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kept_branches", "body"))
 	}
 	return
 }
@@ -10331,13 +10306,6 @@ func ValidateStartedBuildTransport(body *StartedBuildTransport) (err error) {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
-			case "dropped":
-				actual, _ := body.Taking.AsDropped()
-				if actual != nil {
-					if err2 := ValidateBuildDroppedTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
 			}
 		}
 
@@ -11104,25 +11072,6 @@ func ValidateTestWriterCouldNotRunTransport(body *TestWriterCouldNotRunTransport
 	}
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
-	}
-	return
-}
-
-// ValidateTestWriterDroppedTransport runs the validations defined on TestWriterDroppedTransport.
-func ValidateTestWriterDroppedTransport(body *TestWriterDroppedTransport) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if body.Report == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
-	}
-	if body.Report != nil {
-		if *body.Report < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
-		}
 	}
 	return
 }

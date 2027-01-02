@@ -82,8 +82,7 @@ func (c *ControlPlane) beginOperationActivity(
 		if err != nil || !found || changeID != "" && !slices.Contains(openBuildChangeIDs(saved), changeID) {
 			return nil
 		}
-		active, err := c.activeBuildFound(saved, found)
-		if err != nil || !active || !c.usableBuild(saved) {
+		if !c.usableBuild(saved) {
 			return nil
 		}
 		if changeID == "" {

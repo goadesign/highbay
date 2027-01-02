@@ -660,9 +660,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 
 	// A second editor sees the management conflict instead of receiving the
 	// credential of a running managed Architect.
-	_, err = management.StartAgents(t.Context(), map[string]*genhighbay.RoleAgentChoice{
-		"guide": {Client: "codex", Program: "/fixture/codex"},
-	})
+	err = management.StartRole(t.Context(), &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/fixture/codex"}})
 	require.NoError(t, err)
 	second, err := newStdioSessionWithLineage(runtime, workspace, stdioProcess{}, io.Discard, editorLineage)
 	require.NoError(t, err)
@@ -1362,16 +1360,14 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	legacyHandshake := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"codex","version":"1"}}}`
 
-	// Child stdio created BEFORE StartAgents finishes persisting "t1" must still
-	// relay to the running server once StartAgents completes (no eager offline latch).
+	// Child stdio created BEFORE StartRole finishes persisting "t1" must still
+	// relay to the running server once StartRole completes (no eager offline latch).
 	earlySession, err := newStdioSessionWithLineage(runtime, subdir, stdioProcess{terminal: "t1"}, io.Discard, directLineage)
 	require.NoError(t, err)
 
-	// Launch a managed guide through the real StartAgents path so project.json
+	// Launch a managed guide through the real StartRole path so project.json
 	// records its managed herdr-core terminal address ("t1").
-	_, err = management.StartAgents(t.Context(), map[string]*genhighbay.RoleAgentChoice{
-		"guide": {Client: "codex", Program: "/fixture/codex"},
-	})
+	err = management.StartRole(t.Context(), &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &genhighbay.RoleAgentChoice{Client: "codex", Program: "/fixture/codex"}})
 	require.NoError(t, err)
 	var sessions map[string]struct {
 		Program string `json:"attached_program"`

@@ -729,7 +729,6 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 	copyUpdate := strings.Repeat("d", 32)
 	revise := fmt.Sprintf(`{"change_id":"change","request_revision":%q,"prompt":"Keep refunds bounded","revision_note":"Revise the change.","analysis":{"summary":"Bound refunds","question_edits":[],"examples":[{"prior_id":"check_01","scenario":"refund","input_summary":"refund 10","expected_outcome":"refund 10","verification_kind":"deterministic"}],"removed_example_ids":[],"preserved_behaviors":[]}}`, revision)
 	return []policyHTTPRequest{
-		{"drop_build", http.MethodPost, "/changes/change/build/drop", `{"started_at":"2026-01-02T03:04:05Z"}`},
 		{"update_draft", http.MethodPost, "/workspace/draft/update", ""},
 		{"get_team", http.MethodGet, "/team", ""},
 		{"get_team_conversation", http.MethodGet, "/team/conversation", ""},
@@ -743,10 +742,8 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"set_team_agent_choice", http.MethodPut, "/team/roles/guide/choice", `{"choice":{"client":"codex","program":"/bin/codex"},"unattended":false}`},
 		{"create_terminal_ticket", http.MethodPost, "/team/roles/guide/terminal-ticket?agent_handle=guide-fixture", ""},
 		{"attach_role_terminal", http.MethodGet, "/team/roles/guide/terminal?ticket=0123456789abcdef", ""},
-		{"start_team_agents", http.MethodPost, "/team/agents", `{}`},
 		{"list_team_agent_options", http.MethodGet, "/team/agent-options", ""},
 		{"list_team_installed_agents", http.MethodGet, "/team/installed-agents", ""},
-		{"dismiss_team_notice", http.MethodPost, "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 		{"report_progress", http.MethodPost, "/team/progress", `{"stage":"building","headline":"Implementing handlers","steps":[{"title":"Write service handlers","status":"in_progress"}]}`},
 		{"open_views", http.MethodPost, "/views/open", ""},
 		{"merge_change", http.MethodPost, "/changes/change/merge", fmt.Sprintf(`{"run_id":%q,"review_id":%q}`, mergeRun, mergeReview)},

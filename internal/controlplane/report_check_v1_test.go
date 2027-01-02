@@ -54,9 +54,7 @@ func TestReportV1DropDuringCheckSavesNothing(t *testing.T) {
 			reportTests(t, cp, revision)
 			require.Equal(t, 1, receive(t, checking))
 			build := mustOpenBuildFile(t, cp)
-			_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
-				ChangeID: build.ChangeID, StartedAt: verdictTime(build.StartedAt),
-			})
+			err := closeFixtureBuild(cp, asCaller("alice@example.com", CallerUser), build.ChangeID, verdictTime(build.StartedAt))
 			require.NoError(t, err)
 			before := readBuildFile(t, cp, build.ChangeID)
 			close(release)
@@ -198,48 +196,6 @@ func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
 	}
 }
 
-// TestReportV1RetainsADeletedDroppedBranch uses actual Drop and draft/adoption
-// owners. Deleting its old ref cannot hide the retained work from build 2.
-func TestReportV1RetainsADeletedDroppedBranch(t *testing.T) {
-	t.Parallel()
-	tests := &standInCopy{check: accepting}
-	cp, _ := newReportFixture(t, Options{}, tests)
-	readBothAssignments(t, cp)
-	first := mustOpenBuildFile(t, cp)
-	workspace := cp.currentWorkspaceDir()
-	folder := filepath.Join(workspace, testwriter.TestsRole.Folder)
-	writeWorkspaceFiles(t, folder, map[string]string{"eval/retained_test.txt": "Dropped build's tests.\n"})
-	foreign := commitAllForLayoutTest(t, folder)
-	user := asCaller("alice@example.com", CallerUser)
-	_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: first.ChangeID, StartedAt: verdictTime(first.StartedAt)})
-	require.NoError(t, err)
-	readDraftForTest(t, cp)
-	writeBuilderDesignFixture(t, cp, filepath.Join(workspace, draftFolderName), first.DesignCommit)
-	op := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	card, err := proposeWithBriefFixture(t, cp, asCaller("alice@example.com", CallerGuide), "Keep refunds bounded", &genhighbay.ProposeChangePayload{
-		ChangeID: "next", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &op,
-	})
-	require.NoError(t, err)
-	makeAgreeable(t, cp, card.ChangeID, "refund")
-	card = mustConfirmNoop(t, cp, user, mustGetChange(t, cp, user, card.ChangeID))
-	saveStudioWorkerBuildFixture(t, cp, card)
-	_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
-	require.NoError(t, err)
-	productionBuildGit(t, workspace, "branch", "-D", "highbay/tests-1")
-	productionBuildGit(t, folder, "merge", "--no-edit", foreign)
-	before := productionBuildGit(t, workspace, "rev-parse", "highbay/tests-2")
-	_, err = cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
-	require.NoError(t, err)
-	waitForNamedTests(t, cp, card.ChangeID, genhighbay.WrittenTestProgressKindNeedsChanges)
-	findings, err := cp.GetTestFindings(user, &genhighbay.GetTestFindingsPayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	assert.Contains(t, strings.Join(findings.Findings, "\n"), "commit "+foreign+" on highbay/tests-1 merges work the user has not taken")
-	assert.Contains(t, strings.Join(findings.Findings, "\n"), "eval/retained_test.txt")
-	assert.Zero(t, tests.recordCalls())
-	assert.Equal(t, before, productionBuildGit(t, workspace, "rev-parse", "highbay/tests-2"))
-}
-
 // TestReportV1DropDuringRecordRetryStopsPublication proves c.mu is released
 // during the retry wait and the next attempt sees Drop before calling Record.
 func TestReportV1DropDuringRecordRetryStopsPublication(t *testing.T) {
@@ -259,9 +215,7 @@ func TestReportV1DropDuringRecordRetryStopsPublication(t *testing.T) {
 	reportTests(t, cp, revision)
 	receive(t, firstAttempt)
 	build := mustOpenBuildFile(t, cp)
-	_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
-		ChangeID: build.ChangeID, StartedAt: verdictTime(build.StartedAt),
-	})
+	err := closeFixtureBuild(cp, asCaller("alice@example.com", CallerUser), build.ChangeID, verdictTime(build.StartedAt))
 	require.NoError(t, err)
 	callsAtDrop := tests.recordCalls()
 	require.Less(t, callsAtDrop, recordLockRetries+1, "the fixture dropped while a retry was still pending")
@@ -436,96 +390,11 @@ func TestReportV1DropDuringTipReadSavesNothing(t *testing.T) {
 		t.Fatal("report did not reach its L1 tip read")
 	}
 	build := mustOpenBuildFile(t, cp)
-	_, err = cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
-		ChangeID: build.ChangeID, StartedAt: verdictTime(build.StartedAt),
-	})
+	err = closeFixtureBuild(cp, asCaller("alice@example.com", CallerUser), build.ChangeID, verdictTime(build.StartedAt))
 	require.NoError(t, err)
 	before := readBuildFile(t, cp, build.ChangeID)
 	require.NoError(t, gate.release())
 	waitForSpan(t, exporter, "highbay.controlplane.check_reported_tests")
 	assert.Zero(t, tests.recordCalls())
 	assert.Equal(t, before, readBuildFile(t, cp, build.ChangeID))
-}
-
-// TestReportV1DropCapturesTipsAtPublication places a report after Drop has
-// read its tests tip but before Drop persists. If the capture were outside
-// c.mu, the contending Record can publish C and the retained snapshot loses C.
-func TestReportV1DropCapturesTipsAtPublication(t *testing.T) {
-	checking := make(chan int, 1)
-	releaseCheck := make(chan struct{})
-	published := make(chan string, 1)
-	var cp *ControlPlane
-	tests := &standInCopy{check: func(ctx context.Context, call int) (testwriter.Verdict, error) {
-		checking <- call
-		select {
-		case <-releaseCheck:
-			return testwriter.Verdict{}, nil
-		case <-ctx.Done():
-			return testwriter.Verdict{}, ctx.Err()
-		}
-	}, record: func(_ context.Context, _ int, checkedTip string) (string, error) {
-		workspace := cp.activeWorkspaceDir
-		commit := productionBuildGit(t, workspace, "commit-tree", checkedTip+"^{tree}", "-p", checkedTip, "-m", "Concurrent accepted tests")
-		productionBuildGit(t, workspace, "update-ref", "refs/heads/highbay/tests-1", commit, checkedTip)
-		published <- commit
-		return commit, nil
-	}}
-	exporter := tracetest.NewInMemoryExporter()
-	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
-	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
-	var revision string
-	cp, revision = newReportFixture(t, Options{TracerProvider: provider}, tests)
-	readBothAssignments(t, cp)
-	build := mustOpenBuildFile(t, cp)
-	reportTests(t, cp, revision)
-	receive(t, checking)
-	realGit, err := exec.LookPath("git")
-	require.NoError(t, err)
-	gate := newHelperGate(t, checkHelperPublishGateEnv)
-	defer func() { assert.NoError(t, gate.release()) }()
-	bin := t.TempDir()
-	script := "#!/bin/sh\nfor arg do\n" +
-		"if [ \"$arg\" = 'refs/heads/highbay/tests-1^{commit}' ] && mkdir \"$HIGHBAY_DROP_GATE/claimed\" 2>/dev/null; then\n" +
-		"\"$HIGHBAY_DROP_REAL_GIT\" \"$@\" > \"$HIGHBAY_DROP_GATE/tip\" || exit $?\ncat \"$HIGHBAY_DROP_GATE/tip\"\n" +
-		"exec 3<> \"$HIGHBAY_DROP_GATE/release\"\n: > \"$HIGHBAY_DROP_GATE/in-write\"\ndd bs=1 count=1 <&3 >/dev/null 2>&1\nexec 3>&-\nexit 0\nfi\ndone\n" +
-		"exec \"$HIGHBAY_DROP_REAL_GIT\" \"$@\"\n"
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700))
-	t.Setenv("HIGHBAY_DROP_GATE", gate.dir)
-	t.Setenv("HIGHBAY_DROP_REAL_GIT", realGit)
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	dropped := make(chan error, 1)
-	go func() {
-		_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
-			ChangeID: build.ChangeID, StartedAt: verdictTime(build.StartedAt),
-		})
-		dropped <- err
-	}()
-	select {
-	case <-gate.held:
-	case <-time.After(10 * time.Second):
-		t.Fatal("Drop did not reach its tip capture")
-	}
-	// This probe selects the schedule, not the expected result: an unsafe
-	// outside-lock capture lets Record finish and reproduces the lost tip;
-	// the serialized owner lets Drop win before that Record can publish.
-	serialized := !cp.mu.TryRLock()
-	if !serialized {
-		cp.mu.RUnlock()
-	}
-	close(releaseCheck)
-	if !serialized {
-		receive(t, published)
-	}
-	require.NoError(t, gate.release())
-	require.NoError(t, receive(t, dropped))
-	waitForSpan(t, exporter, "highbay.controlplane.check_reported_tests")
-	actual := productionBuildGit(t, cp.currentWorkspaceDir(), "rev-parse", "highbay/tests-1")
-	provenance, found, err := cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	require.True(t, found)
-	require.NotNil(t, provenance.Start.Dropped)
-	assert.Equal(t, actual, provenance.Start.Dropped.BranchTips["highbay/tests-1"], "Drop must retain the last durable Record tip")
-	if serialized {
-		assert.Zero(t, tests.recordCalls(), "the report cannot publish after Drop's captured tips")
-	}
 }

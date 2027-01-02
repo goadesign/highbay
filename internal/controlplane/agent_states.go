@@ -167,7 +167,7 @@ func (c *ControlPlane) buildAgentWork(
 	work.restartAllowed = !evidence.listingFailed && build.workerWaitReason() == ""
 	if work.restartAllowed && !build.TestWriterOnly && team.hasEndedWorker("builder") {
 		c.mu.RLock()
-		outcomes, err := c.ownedBuilderOutcomes(state, &held, false)
+		outcomes, err := c.ownedBuilderOutcomes(state, &held)
 		c.mu.RUnlock()
 		if err != nil {
 			return roleAttentionContext{}, err
@@ -188,7 +188,7 @@ func (c *ControlPlane) testerRestartWorkAt(
 	if !work.restartAllowed || !team.hasEndedWorker("test_writer") {
 		return nil
 	}
-	tester, err := c.testWriterWorkAt(ctx, workspace, work.builds, madeFromRecord{}, false)
+	tester, err := c.testWriterWorkAt(ctx, workspace, work.builds)
 	if err != nil {
 		return err
 	}

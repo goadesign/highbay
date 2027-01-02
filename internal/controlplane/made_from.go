@@ -14,13 +14,11 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/goadesign/highbay/internal/controlplane/internal/records"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/repoclass"
-	"github.com/goadesign/highbay/internal/testwriter"
 	"golang.org/x/sys/unix"
 )
 
@@ -46,7 +44,7 @@ type (
 	madeFromRecord struct {
 		// Write is the last completed or pending list write's number.
 		Write uint64 `json:"write"`
-		// Start begins the current generation, including a drop when one caused it.
+		// Start identifies the starting design and project checkout.
 		Start madeFromStart `json:"start"`
 		// ProjectCommit names the latest repository commit cleanly reconciled by
 		// update_draft when newer than Start.ProjectCommit.
@@ -75,24 +73,10 @@ type (
 		// FolderVersions is the immutable original project-folder design. A
 		// missing path denotes absence; re-entry cannot change this identity.
 		FolderVersions map[string]string `json:"folder_versions"`
-		// Dropped names the build whose drop began this generation, when applicable.
-		Dropped *droppedBuild `json:"dropped,omitempty"`
 	}
 
 	// madeFromOrigin identifies how a revision's starting project was chosen.
 	madeFromOrigin string
-
-	// droppedBuild preserves the identity and retained branch tips of one drop.
-	droppedBuild struct {
-		// ChangeID names the dropped build's change.
-		ChangeID string `json:"change_id"`
-		// StartedAt distinguishes a replacement build of the same change.
-		StartedAt time.Time `json:"started_at"`
-		// Number is the dropped build's positive branch number.
-		Number int `json:"number"`
-		// BranchTips records only this build's branches that existed at the drop.
-		BranchTips map[string]string `json:"branch_tips"`
-	}
 
 	// madeFromVersion names one file version and when it last entered the list.
 	madeFromVersion struct {
@@ -165,20 +149,6 @@ func decodeMadeFrom(data []byte) (madeFromRecord, error) {
 	return saved, nil
 }
 
-// buildBranchTipNumber parses the build number from a build, base, or slice branch name.
-func buildBranchTipNumber(branch string) (int, bool) {
-	if _, number, ok := testwriter.ParseBuildBranch(branch); ok {
-		return number, true
-	}
-	if number, _, ok := testwriter.ParseBaseBranch(branch); ok {
-		return number, true
-	}
-	if number, _, ok := testwriter.ParseSliceBranch(branch); ok {
-		return number, true
-	}
-	return 0, false
-}
-
 // projectCommit returns the latest repository commit reconciled into s,
 // falling back to Start.ProjectCommit before update_draft advances past it.
 func (s madeFromSnapshot) projectCommit() string {
@@ -233,7 +203,7 @@ func validateScopedMadeFromSnapshot(saved madeFromSnapshot, entryDir string) err
 	switch saved.Start.Origin {
 	case "":
 	case projectRefreshOrigin:
-		if saved.Start.ProjectCommit == "" || saved.ProjectCommit != "" || saved.Start.Dropped != nil {
+		if saved.Start.ProjectCommit == "" || saved.ProjectCommit != "" {
 			return errors.New("proposal refresh provenance needs one selected project commit")
 		}
 	default:
@@ -247,17 +217,6 @@ func validateScopedMadeFromSnapshot(saved madeFromSnapshot, entryDir string) err
 	for file, digest := range saved.Embedded {
 		if !validScopedEmbeddedPath(file, entryDir) || !cardFileDigestPattern.MatchString(digest) {
 			return fmt.Errorf("design provenance has an invalid embedded file version for %q", file)
-		}
-	}
-	if dropped := saved.Start.Dropped; dropped != nil {
-		if dropped.ChangeID == "" || dropped.StartedAt.IsZero() || dropped.Number < 1 {
-			return errors.New("design provenance has an incomplete dropped-build identity")
-		}
-		for branch, commit := range dropped.BranchTips {
-			number, ok := buildBranchTipNumber(branch)
-			if !ok || number != dropped.Number || !commitIDPattern.MatchString(commit) {
-				return errors.New("design provenance has an invalid dropped-build branch tip")
-			}
 		}
 	}
 	for file, versions := range saved.Entries {
@@ -376,7 +335,7 @@ func (s *cardStore) loadMadeFrom() (madeFromRecord, bool, error) {
 }
 
 // saveMadeFrom publishes one complete list after callers have written any new
-// version texts. Callers hold draftMu; Drop also holds c.mu. It never rereads
+// version texts. Callers hold draftMu. It never rereads
 // all historical blobs, which their individual consumers verify when loading.
 func (s *cardStore) saveMadeFrom(saved madeFromRecord) error {
 	if s.files.Closed() {
@@ -385,7 +344,6 @@ func (s *cardStore) saveMadeFrom(saved madeFromRecord) error {
 	if err := validateMadeFromRecord(saved); err != nil {
 		return err
 	}
-	saved.Start = utcMadeFromStart(saved.Start)
 	data, err := json.Marshal(saved)
 	if err != nil {
 		return fmt.Errorf("encode design provenance: %w", err)
@@ -645,14 +603,4 @@ func validScopedEmbeddedPath(file, entryDir string) bool {
 		return false
 	}
 	return entryDir == "." || strings.HasPrefix(file, entryDir+"/")
-}
-
-// utcMadeFromStart normalizes persisted time without mutating a shared snapshot.
-func utcMadeFromStart(start madeFromStart) madeFromStart {
-	if start.Dropped != nil {
-		dropped := *start.Dropped
-		dropped.StartedAt = dropped.StartedAt.UTC()
-		start.Dropped = &dropped
-	}
-	return start
 }

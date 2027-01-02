@@ -77,7 +77,7 @@ var (
 	// does not hold.
 	errReportCopyLost = errors.New("Highbay couldn't verify the folder this report came from, so it didn't run the checks")
 	// errReportChangedBeforeCheck refuses Check again when the report its
-	// review holds was replaced, ended or dropped before the copy was checked.
+	// review holds was replaced or ended before the copy was checked.
 	errReportChangedBeforeCheck = errors.New(
 		"The Tester's report changed while Highbay waited for its working copy. Select Check again.",
 	)
@@ -149,22 +149,6 @@ func (r *reportChecker) buildsSaved(state projectBuilds) {
 	var released *testwriter.CopyPin
 	if r.copies.pin != nil && r.copies.waiting != id {
 		released, r.copies.pin = r.copies.pin, nil
-	}
-	r.copies.mu.Unlock()
-	r.closeReportCopy(released)
-}
-
-// releaseEndedReportCopy releases the waiting pin when the open build no
-// longer holds its report waiting: after a drop, which saves the project's
-// provenance record rather than a build record buildsSaved sees. A record
-// that cannot be read releases nothing. The caller holds the card lock.
-func (r *reportChecker) releaseEndedReportCopy() {
-	r.copies.mu.Lock()
-	var released *testwriter.CopyPin
-	if r.copies.pin != nil {
-		if waits, err := r.stillWaits(r.copies.waiting); err == nil && !waits {
-			released, r.copies.pin = r.copies.pin, nil
-		}
 	}
 	r.copies.mu.Unlock()
 	r.closeReportCopy(released)
@@ -287,11 +271,7 @@ func (r *reportChecker) stillWaits(id reportIdentity) (bool, error) {
 	if err != nil || !found || reportIdentityOf(saved) != id || saved.TestWriter.State != testsReported {
 		return false, err
 	}
-	provenance, hasProvenance, err := r.cp.cards.loadMadeFrom()
-	if err != nil {
-		return false, err
-	}
-	return !hasProvenance || !buildDropped(provenance, saved), nil
+	return true, nil
 }
 
 // closeReportCopy releases pin's folders, recording a failure on a span of

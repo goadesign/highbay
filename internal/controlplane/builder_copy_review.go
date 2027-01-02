@@ -242,10 +242,6 @@ func (c *ControlPlane) startTesterAdvanceReview(
 	if err != nil || !found {
 		return false, err
 	}
-	active, err := c.activeBuildFound(current, found)
-	if err != nil || !active {
-		return false, err
-	}
 	target := current.newestAcceptedTarget()
 	if target == nil || !sameBuilderTarget(current, before) || !current.targetSetupAcceptsWork() ||
 		current.ReportNumber != before.ReportNumber || current.TestWriter.State != before.TestWriter.State {
@@ -378,10 +374,6 @@ func (c *ControlPlane) startBuilderCopyReview(
 	defer c.mu.Unlock()
 	current, available, err := c.cards.loadOpenBuild()
 	if err != nil || !available {
-		return false, err
-	}
-	active, err := c.activeBuildFound(current, available)
-	if err != nil || !active {
 		return false, err
 	}
 	currentTarget := current.newestAcceptedTarget()

@@ -811,7 +811,6 @@ func seedEvaluatedStoryRefreshOp(
 				Write:          prov.Write,
 				ProjectCommit:  baseCommit,
 				FolderVersions: original,
-				Dropped:        prov.Start.Dropped,
 			}
 			prov.Entries = entries
 			prov.Taken = nil

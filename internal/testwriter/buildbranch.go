@@ -38,16 +38,6 @@ type (
 		Prefix string
 	}
 
-	// BranchTip is a build branch's commit as Highbay recorded it. Drop records
-	// the dropped build's two tips, so CheckBuildCommit still finds that
-	// build's commits after an agent moved or deleted its branches.
-	BranchTip struct {
-		// Branch is the branch's short name, such as highbay/build-1.
-		Branch string
-		// Commit is the full object name of the commit Branch pointed at.
-		Commit string
-	}
-
 	// ForeignWork is another build's work that a checked commit holds: a
 	// best common ancestor of the commit and another build's branch or retained check
 	// that the build's base does not hold, and the files of the commits it reaches
@@ -291,8 +281,7 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 //     commit: then nothing is found.
 //
 // All facts are read, whichever of them fail. Foreign lists the branches by
-// name, then the recorded tips in their order, each with its merge bases in
-// git's order. It fails when ownBranch is not one of buildBranches, when
+// name, each with its merge bases in Git's order. It fails when ownBranch is not one of buildBranches, when
 // commit or base is not a commit of the repository, and when git fails in any
 // other way than the exits named above, such as on a missing or corrupt
 // object, a canceled ctx, or a list of files longer than one git command may
@@ -300,13 +289,13 @@ func NextNumber(ctx context.Context, project string, saved int) (int, error) {
 //
 // What no check sees, so it counts as the agent's own work: files brought
 // from another build without its commits (cherry-picked, squashed, or checked
-// out from its branch); a commit only a moved or deleted branch reached,
-// unless recorded holds that branch's tip; and history a shallow file in the
+// out from its branch); a commit only a moved or deleted branch reached; and
+// history a shallow file in the
 // repository cuts short, which git then treats as having no parents, so a
 // commit of another build below the cut is not found. An info/grafts file,
 // like a replace ref, is ignored.
 func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base, attempt string,
-	buildBranches [2]string, recorded []BranchTip) (CommitCheck, error) {
+	buildBranches [2]string) (CommitCheck, error) {
 	if !slices.Contains(buildBranches[:], ownBranch) {
 		return CommitCheck{}, fmt.Errorf("branch %s is not one of the build's branches %s and %s",
 			ownBranch, buildBranches[0], buildBranches[1])
@@ -335,11 +324,7 @@ func CheckBuildCommit(ctx context.Context, project, commit, ownBranch, base, att
 			return CommitCheck{}, err
 		}
 	}
-	others, err := otherBuilds(ctx, project, attempt, refs, buildBranches, recorded)
-	if err != nil {
-		return CommitCheck{}, err
-	}
-	for _, other := range others {
+	for _, other := range otherBuilds(attempt, refs, buildBranches) {
 		found, err := foreignWork(ctx, project, x, b, other)
 		if err != nil {
 			return CommitCheck{}, err
@@ -378,19 +363,13 @@ func listBuildReferences(ctx context.Context, project string) ([]buildReference,
 	return refs, nil
 }
 
-// otherBuilds returns the tips CheckBuildCommit looks for another build's work
-// through: every listed build branch but the build's own two, then every
-// recorded tip whose commit the repository still holds and that no branch of
-// its name among those already reaches, so a branch an agent moved or deleted
-// is checked where Drop recorded it and an unmoved one only once.
-func otherBuilds(ctx context.Context, project, attempt string, refs []buildReference, own [2]string,
-	recorded []BranchTip) ([]buildReference, error) {
+// otherBuilds returns other builds' branches and retained checks.
+func otherBuilds(attempt string, refs []buildReference, own [2]string) []buildReference {
 	var ownNumber int
 	if _, n, ok := ParseBuildBranch(own[0]); ok {
 		ownNumber = n
 	}
 	var others []buildReference
-	checked := map[string]string{}
 	for _, br := range refs {
 		switch {
 		case slices.Contains(own[:], br.name):
@@ -406,28 +385,8 @@ func otherBuilds(ctx context.Context, project, attempt string, refs []buildRefer
 			continue
 		}
 		others = append(others, br)
-		checked[br.name] = br.tip
 	}
-	for _, rec := range recorded {
-		id, found, err := lookupCommit(ctx, project, rec.Commit)
-		if err != nil {
-			return nil, err
-		}
-		if !found {
-			continue
-		}
-		if tip, ok := checked[rec.Branch]; ok {
-			reached, err := isAncestor(ctx, project, id, tip)
-			if err != nil {
-				return nil, err
-			}
-			if reached {
-				continue
-			}
-		}
-		others = append(others, buildReference{name: rec.Branch, tip: id})
-	}
-	return others, nil
+	return others
 }
 
 // foreignWork returns the other build's work commit x holds through that

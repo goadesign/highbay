@@ -450,15 +450,8 @@ func (c *ControlPlane) livePlan(
 			return verify.Plan{}, livePlanKey{}, loadErr
 		}
 		if found && open.ChangeID == changeID {
-			active, actErr := c.activeBuildFound(open, found)
-			if actErr != nil {
-				c.mu.RUnlock()
-				return verify.Plan{}, livePlanKey{}, actErr
-			}
-			if active {
-				studioBuild = open
-				hasStudioBuild = true
-			}
+			studioBuild = open
+			hasStudioBuild = true
 		}
 	}
 	c.mu.RUnlock()

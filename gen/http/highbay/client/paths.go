@@ -194,11 +194,6 @@ func DismissPersonQuestionHighbayPath(questionID string) string {
 	return fmt.Sprintf("/team/questions/%v/dismiss", questionID)
 }
 
-// StartTeamAgentsHighbayPath returns the URL path to the highbay service start_team_agents HTTP endpoint.
-func StartTeamAgentsHighbayPath() string {
-	return "/team/agents"
-}
-
 // StartTeamRoleHighbayPath returns the URL path to the highbay service start_team_role HTTP endpoint.
 func StartTeamRoleHighbayPath(role string) string {
 	return fmt.Sprintf("/team/roles/%v/start", role)
@@ -237,11 +232,6 @@ func ListTeamInstalledAgentsHighbayPath() string {
 // ListTeamAgentOptionsHighbayPath returns the URL path to the highbay service list_team_agent_options HTTP endpoint.
 func ListTeamAgentOptionsHighbayPath() string {
 	return "/team/agent-options"
-}
-
-// DismissTeamNoticeHighbayPath returns the URL path to the highbay service dismiss_team_notice HTTP endpoint.
-func DismissTeamNoticeHighbayPath() string {
-	return "/team/notices/dismiss"
 }
 
 // ReportProgressHighbayPath returns the URL path to the highbay service report_progress HTTP endpoint.
@@ -572,11 +562,6 @@ func GetTestRepairAssignmentHighbayPath() string {
 // CheckTestRepairHighbayPath returns the URL path to the highbay service check_test_repair HTTP endpoint.
 func CheckTestRepairHighbayPath() string {
 	return "/workspace/adoption/repair-assignment/check"
-}
-
-// DropBuildHighbayPath returns the URL path to the highbay service drop_build HTTP endpoint.
-func DropBuildHighbayPath(changeID string) string {
-	return fmt.Sprintf("/changes/%v/build/drop", changeID)
 }
 
 // GetBuildHighbayPath returns the URL path to the highbay service get_build HTTP endpoint.

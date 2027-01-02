@@ -346,8 +346,7 @@ func verifyExactGoModDirectives(prevFile, nextFile *modfile.File) error {
 	return nil
 }
 
-// publishPendingStudioBase serializes the immutable ref write with DropBuild,
-// which records the refs that exist when the build is dropped.
+// publishPendingStudioBase serializes the immutable ref write with the current build record.
 func (c *ControlPlane) publishPendingStudioBase(
 	ctx context.Context, repo, prefix, attemptID string, nextGen int,
 ) (string, error) {
@@ -388,13 +387,6 @@ func (c *ControlPlane) currentPendingStudioBase(attemptID string, nextGen int) (
 	if !found || saved.AttemptID != attemptID || saved.PendingBaseGen == nil ||
 		saved.PendingBaseGen.Generation != nextGen {
 		return buildFile{}, genhighbay.MakeConflict(errors.New("The shared Studio base changed. Read the current assignment before retrying."))
-	}
-	active, err := c.activeBuildFound(saved, found)
-	if err != nil {
-		return buildFile{}, err
-	}
-	if !active {
-		return buildFile{}, genhighbay.MakeNoBuild(errors.New("The user dropped this Studio build. Stop work on the dropped build."))
 	}
 	return saved, nil
 }

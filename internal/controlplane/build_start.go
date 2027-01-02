@@ -102,9 +102,6 @@ func (c *ControlPlane) startNumberedBuild(
 	// Check the agreed revision before any working-copy or team effect.
 	c.mu.RLock()
 	record, err := c.buildableCard(principal, lastAgreement.ChangeID, lastAgreement.RequestRevision)
-	if err == nil {
-		err = c.checkDraftAfterDrop(record)
-	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "check change for build")
@@ -230,9 +227,8 @@ func (c *ControlPlane) startNumberedBuild(
 	)
 }
 
-// saveBuildPreparation saves the current outcome after generation. A drop, a
-// report made during generation or another attempt takes precedence over a
-// preparation failure. A failure the test writer can fix saves needs_changes;
+// saveBuildPreparation saves the current outcome after generation. The
+// result belongs to this build and its report only while both are current. A failure the test writer can fix saves needs_changes;
 // any other saves could_not_run with its reason and typed repair
 // (preparationFailure), and every read derives the step from them
 // (testerCheckReading.preparationNext). A server stop whose commands ended
@@ -275,10 +271,6 @@ func (c *ControlPlane) saveBuildPreparation(
 				"call get_test_writer_assignment again.",
 		))
 	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return heldBuild{}, testWriterWorkSnapshot{}, err
-	}
 	record, ok, err := c.cards.load(saved.ChangeID)
 	if err != nil {
 		return heldBuild{}, testWriterWorkSnapshot{}, err
@@ -293,7 +285,7 @@ func (c *ControlPlane) saveBuildPreparation(
 		changed = true
 	}
 	serverStopped := false
-	if prepareErr != nil && !buildDropped(provenance, *current) && current.ReportNumber == saved.ReportNumber &&
+	if prepareErr != nil && current.ReportNumber == saved.ReportNumber &&
 		current.TestWriter.State == testsAssigned {
 		tw := &current.TestWriter
 		var author *testwriter.AuthorError
@@ -329,7 +321,7 @@ func (c *ControlPlane) saveBuildPreparation(
 		))
 	}
 	held := heldBuild{file: *current, inForce: buildInForce(*current, record), storedEvaluator: c.storedEvaluator()}
-	return held, c.testWriterWork(ctx, state, provenance, hasProvenance), nil
+	return held, c.testWriterWork(ctx, state), nil
 }
 
 // confirmedAnswers pairs each question of the confirmed card with the answer
@@ -487,25 +479,4 @@ func (c *ControlPlane) buildStartDeadline(ctx context.Context) (context.Context,
 		withTimeout = context.WithTimeout
 	}
 	return withTimeout(ctx, defaultBuildStartTimeout)
-}
-
-// checkDraftAfterDrop refuses only revisions older than an actual drop.
-// The caller holds c.mu, which serializes Drop's provenance publication.
-func (c *ControlPlane) checkDraftAfterDrop(record storedChangeCard) error {
-	provenance, _, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return err
-	}
-	if draftedBeforeDrop(record, provenance) {
-		return genhighbay.MakeDraftedBeforeDrop(errors.New("A build was dropped after this revision was drafted. Ask your coding agent to call refresh_story and revise_change, adopt the revision, then build."))
-	}
-	return nil
-}
-
-// draftedBeforeDrop reports only the agreed design's freshness against an
-// actual drop. Missing agreement or design has its own build admission error.
-// Callers capture record and provenance under c.mu; no generation leaves the owner.
-func draftedBeforeDrop(record storedChangeCard, provenance madeFromRecord) bool {
-	return record.agreedRevision() != "" && record.madeFrom != nil &&
-		provenance.Start.Dropped != nil && record.madeFrom.Start.Write < provenance.Start.Write
 }

@@ -1110,36 +1110,6 @@ func BuildDismissPersonQuestionPayload(highbayDismissPersonQuestionQuestionID *s
 	return v, nil
 }
 
-// BuildStartTeamAgentsPayload builds the payload for the highbay
-// start_team_agents endpoint from CLI flags.
-func BuildStartTeamAgentsPayload(highbayStartTeamAgentsBody *string) (*highbay.StartTeamAgentsPayload, error) {
-	var err error
-	var body StartTeamAgentsRequestBody
-	{
-		if highbayStartTeamAgentsBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*highbayStartTeamAgentsBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"choices\": {\n         \"guide\": {\n            \"client\": \"antigravity\",\n            \"model\": \"Et voluptates occaecati consequatur eos.\",\n            \"program\": \"f\",\n            \"thinking\": \"Sapiente vero ut impedit.\",\n            \"yolo\": true\n         }\n      }\n   }'")
-		}
-	}
-	v := &highbay.StartTeamAgentsPayload{}
-	if body.Choices != nil {
-		v.Choices = make(map[string]*highbay.RoleAgentChoice, len(body.Choices))
-		for key, val := range body.Choices {
-			tk := key
-			if val == nil {
-				v.Choices[tk] = nil
-				continue
-			}
-			v.Choices[tk] = marshalRoleAgentChoiceRequestBodyToHighbayRoleAgentChoice(val)
-		}
-	}
-
-	return v, nil
-}
-
 // BuildStartTeamRolePayload builds the payload for the highbay start_team_role
 // endpoint from CLI flags.
 func BuildStartTeamRolePayload(highbayStartTeamRoleBody *string, highbayStartTeamRoleRole *string, highbayStartTeamRoleServiceKey *string) (*highbay.StartTeamRolePayload, error) {
@@ -1492,33 +1462,6 @@ func BuildAttachRoleTerminalPayload(highbayAttachRoleTerminalRole *string, highb
 	v.Cols = cols
 	v.Rows = rows
 	v.Observe = observe
-
-	return v, nil
-}
-
-// BuildDismissTeamNoticePayload builds the payload for the highbay
-// dismiss_team_notice endpoint from CLI flags.
-func BuildDismissTeamNoticePayload(highbayDismissTeamNoticeBody *string) (*highbay.DismissTeamNoticePayload, error) {
-	var err error
-	var body DismissTeamNoticeRequestBody
-	{
-		if highbayDismissTeamNoticeBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*highbayDismissTeamNoticeBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"notice\": \"single_agent_family\"\n   }'")
-		}
-		if !(body.Notice == "single_agent_family") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.notice", body.Notice, []any{"single_agent_family"}))
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.DismissTeamNoticePayload{
-		Notice: body.Notice,
-	}
 
 	return v, nil
 }
@@ -4108,45 +4051,6 @@ func BuildGetTestRepairFileSourcePayload(highbayGetTestRepairFileSourceRepairID 
 	v.RepairID = highbay.TestRepairID(repairID)
 	v.CandidateCommit = highbay.RepositoryCommit(candidateCommit)
 	v.Path = path
-
-	return v, nil
-}
-
-// BuildDropBuildPayload builds the payload for the highbay drop_build endpoint
-// from CLI flags.
-func BuildDropBuildPayload(highbayDropBuildBody *string, highbayDropBuildChangeID *string) (*highbay.DropBuildPayload, error) {
-	var err error
-	var body DropBuildRequestBody
-	{
-		if highbayDropBuildBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
-		}
-		err = json.Unmarshal([]byte(*highbayDropBuildBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"started_at\": \"2014-08-25T17:47:59Z\"\n   }'")
-		}
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", body.StartedAt, goa.FormatDateTime))
-		if err != nil {
-			return nil, err
-		}
-	}
-	var changeID string
-	{
-		if highbayDropBuildChangeID == nil {
-			return nil, fmt.Errorf("missing required flag --change-id")
-		}
-		changeID = *highbayDropBuildChangeID
-		if utf8.RuneCountInString(changeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.DropBuildPayload{
-		StartedAt: body.StartedAt,
-	}
-	v.ChangeID = changeID
 
 	return v, nil
 }

@@ -212,7 +212,7 @@ var BuildPassed = Type("BuildPassed", func() {
 		Attribute("evaluator", OperatorEvaluatorTests)
 		Attribute("written_tests", BuildPassedTests)
 	})
-	Attribute("base_in_branch", Boolean, "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and dropping the build and building again starts from the branch as it is.")
+	Attribute("base_in_branch", Boolean, "False when the branch checked out in the project folder no longer holds the commit this build started from, because its history was rewritten: merging these commits brings that history back, and setting the build’s agreements aside lets the owner start a build from the branch as it is.")
 	Required("run_id", "candidate_commit", "candidate_branch", "tests", "base_in_branch")
 })
 
@@ -222,13 +222,6 @@ var BuildMerged = Type("BuildMerged", func() {
 	Attribute("run_id", String, "Passed verification run matching the integrated result.", func() { MinLength(1) })
 	Required("target_id", "run_id")
 	Description("The branch checked out in the project folder holds the commits of one passed run of this build: the builder's and, for written tests, the tests'. Each is held by merge or by a squash commit that holds every file it changed as that commit has it. This build no longer blocks starting another build; Adding new agreements still checks the current project and design.")
-})
-
-// BuildDropped says the user dropped the open build.
-var BuildDropped = Type("BuildDropped", func() {
-	Description("The user dropped this build with drop_build: Highbay builds nothing on it, no role has work for it, and it no longer blocks starting another build. An agreement drafted before the drop still cannot be built: get_build's drafted_before_drop reports it for each change, and add_to_build refuses it with drafted_before_drop until the guide refreshes the draft and revises the change and the user adopts the revision.")
-	Attribute("kept_branches", ArrayOf(String), "The build's own branches that exist and hold a commit made after the build's base, where its work stays (git log <branch> shows it); empty when nothing was committed for it.")
-	Required("kept_branches")
 })
 
 // BuilderSliceProgress reports one per-service implementation slice in an adaptive multi-service build.
@@ -290,7 +283,7 @@ var StartedBuild = Type("StartedBuild", func() {
 	Attribute("approval", String, "The current target's recorded approval: none before approval, verified when the approved verification still supplies its recorded evidence, or evidence_unreadable when the approval stands but its verification evidence cannot be read or matched.", func() {
 		Enum("none", "verified", "evidence_unreadable")
 	})
-	OneOf("taking", "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run, or dropped after the user drops it. The project can start a new build after the open build is merged or dropped.", func() {
+	OneOf("taking", "Whether the user has taken this build: building until a verification passes, verification_unreadable when the latest result cannot be read, passed with the commits to merge, merged once the project's checked-out branch holds the commits of one passed run. The project can start a new build after the open build is merged or the owner sets its agreements aside.", func() {
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		TypeName("BuildDisposition")
@@ -298,7 +291,6 @@ var StartedBuild = Type("StartedBuild", func() {
 		Attribute("verification_unreadable", BuildVerificationUnreadable)
 		Attribute("passed", BuildPassed)
 		Attribute("merged", BuildMerged)
-		Attribute("dropped", BuildDropped)
 	})
 	Required("request_revision", "started_at", "in_force", "builder", "test_writer", "required_test_count", "required_tests", "answers", "examples", "coverage_statements", "approval", "taking")
 })
@@ -312,7 +304,6 @@ var BuildNotStarted = Type("BuildNotStarted", func() {
 var ChangeBuild = Type("ChangeBuild", func() {
 	Description("A change's build as get_build reports it.")
 	Attribute("change_id", String, "Change Card identifier.")
-	Attribute("drafted_before_drop", Boolean, "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.")
 	OneOf("build", "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.", func() {
 		TypeName("ChangeBuildState")
 		Meta("oneof:json:flatten")
@@ -321,7 +312,7 @@ var ChangeBuild = Type("ChangeBuild", func() {
 		Attribute("started", StartedBuild)
 		Attribute("merged", MergedChange)
 	})
-	Required("change_id", "drafted_before_drop", "build")
+	Required("change_id", "build")
 })
 
 // CopyOffBranch states where a worker's working copy is when Highbay will not use or move it.
@@ -488,15 +479,6 @@ var TestWriterCouldNotRun = Type("TestWriterCouldNotRun", func() {
 	Required("change_id", "request_revision", "report", "reason", "step", "checked_at")
 })
 
-// TestWriterDropped is the terminal outcome of a build the user dropped.
-var TestWriterDropped = Type("TestWriterDropped", func() {
-	Description("The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, and next_actions is empty.")
-	Attribute("change_id", String, "Change Card the dropped build was for.")
-	Attribute("request_revision", String, "Change Card revision the dropped build was for.")
-	Attribute("report", Int, "Number of the test writer's latest report of the dropped build: 0 when it never reported.", func() { Minimum(0) })
-	Required("change_id", "request_revision", "report")
-})
-
 // TestWriterReplaced is the terminal outcome of an attempt a newer build superseded.
 var TestWriterReplaced = Type("TestWriterReplaced", func() {
 	Description("An in-flight test writing attempt was replaced when the user built again: its evidence stays with the replaced build, and the replacement build's assignment is the work now. Read it with get_test_writer_assignment.")
@@ -527,7 +509,7 @@ var TestWriterNoWork = Type("TestWriterNoWork", func() {
 // TestWriterAssignmentOutcome is the test writer's current work: one outcome and the valid next calls.
 var TestWriterAssignmentOutcome = Type("TestWriterAssignmentOutcome", func() {
 	Description("The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The startup outcome supplies the committed project commands that need a proposed startup setup. The assigned and findings outcomes carry the test-writing assignment. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.")
-	OneOf("work", "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.", func() {
+	OneOf("work", "Where the test writer's work stands: startup with the commands to prepare, assigned with its test-writing assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.", func() {
 		TypeName("TestWriterWork")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
@@ -537,7 +519,6 @@ var TestWriterAssignmentOutcome = Type("TestWriterAssignmentOutcome", func() {
 		Attribute("findings", TestWriterFindings)
 		Attribute("accepted", TestWriterAccepted)
 		Attribute("could_not_run", TestWriterCouldNotRun)
-		Attribute("dropped", TestWriterDropped)
 		Attribute("replaced", TestWriterReplaced)
 		Attribute("waiting", TestWriterWaiting)
 		Attribute("no_work", TestWriterNoWork)
@@ -562,28 +543,8 @@ var TestFindings = Type("TestFindings", func() {
 // buildMethods exposes starting and reading builds and the role-limited
 // assignment operations of the builder and the test writer.
 func buildMethods() {
-	Method("drop_build", func() {
-		Description("The user drops the project's open build on the views page because the change will not be taken: Highbay builds nothing on it, and it no longer blocks starting another build. A change whose agreed revision was drafted before the drop is still refused with drafted_before_drop, which get_build's drafted_before_drop reports, until the guide refreshes the draft and revises the change and the user adopts the revision. The request names the build the page showed; a different open build (a second tab built or dropped meanwhile) is refused with its facts, and a build already dropped is refused. Drop writes one record, the start of the guide's made-from list naming the dropped build, by one rename: its only write. It changes no working copy, branch, draft or file of the user's: the build's commits stay on its branches, and the guide's next refresh_story makes the draft again from the project folder. From then on no role has work for the build, and the builder's and the test writer's tools tell them it was dropped. A merged build may be dropped too. The result is the dropped build as get_build reports it.")
-		Payload(func() {
-			Attribute("change_id", String, "change_id of the open build the page showed.", func() { MinLength(1) })
-			Attribute("started_at", String, "started_at of the open build the page showed, exactly as get_build reported it.", func() { Format(FormatDateTime) })
-			Required("change_id", "started_at")
-		})
-		Result(ChangeBuild)
-		Error("not_found", ErrorResult, "No Change Card exists with this change_id, or the project has no open build.")
-		Error("build_changed", OpenBuildRefusal, "The open build is not the one the page showed: a second tab built or dropped meanwhile. Nothing changed; the body names the open build.")
-		Error("conflict", ErrorResult, "The build was already dropped; nothing changed.")
-		HTTP(func() {
-			POST("/changes/{change_id}/build/drop")
-			Response(StatusOK)
-			Response("not_found", StatusNotFound)
-			Response("build_changed", StatusConflict)
-			Response("conflict", StatusConflict)
-		})
-	})
-
 	Method("get_build", func() {
-		Description("Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, merged or dropped. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.")
+		Description("Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, or merged. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 			Required("change_id")
@@ -632,12 +593,12 @@ func buildMethods() {
 	})
 
 	Method("get_test_writer_assignment", func() {
-		Description("Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries unread news, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. When the owner confirms a stopped check and its cleanup finishes, the same assignment becomes unread again with its stopped verdict and saved coverage. The Tester can read that assignment again until submitting a report. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.")
+		Description("Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries unread news, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. When the owner confirms a stopped check and its cleanup finishes, the same assignment becomes unread again with its stopped verdict and saved coverage. The Tester can read that assignment again until submitting a report. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict or a replacement records the read for that cycle.")
 		Result(TestWriterAssignmentOutcome)
 		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("working_copy_busy", ErrorResult, "Highbay is checking or preparing the tests in your working folder, the project owner still has to confirm that an earlier test check or preparation stopped, or a new build started while your copy moved. The message names the step; call get_test_writer_assignment again.")
-		Tool("get_test_writer_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: assigned (your assignment in full: working folder on the build's branch, design and Story as agreed, confirmed answers, examples, preserved behaviors, required tests with candidate coverage IDs), reported (Highbay is checking your latest report), findings (your assignment in full with the problems to fix), accepted, could_not_run, dropped, replaced (read again for the replacement build's assignment), waiting (the build is paused or its target is still in setup), or no_work. next_actions names the calls due from the result. It is empty for reported, could_not_run, dropped, waiting, and no_work. A recovery read waits briefly while there is no new outcome. Your tests must hold the service to every answer, example and preserved behavior in the assignment, not only to the Story's flows. Write tests only inside eval/ in working_folder. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; leave that file as it is, and after changing the module's design report again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Check with GOWORK=off go build ./... in eval/, then call report_tests_finished with the assignment's change_id, request_revision and coverage_statements choosing candidate IDs from required_tests[].question_ids and example_ids. Never build or start the application's service commands in this copy; stay on its branch and do not commit: Highbay commits what it accepts.")
+		Tool("get_test_writer_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: assigned (your assignment in full: working folder on the build's branch, design and Story as agreed, confirmed answers, examples, preserved behaviors, required tests with candidate coverage IDs), reported (Highbay is checking your latest report), findings (your assignment in full with the problems to fix), accepted, could_not_run, replaced (read again for the replacement build's assignment), waiting (the build is paused or its target is still in setup), or no_work. next_actions names the calls due from the result. It is empty for reported, could_not_run, waiting, and no_work. A recovery read waits briefly while there is no new outcome. Your tests must hold the service to every answer, example and preserved behavior in the assignment, not only to the Story's flows. Write tests only inside eval/ in working_folder. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; leave that file as it is, and after changing the module's design report again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Check with GOWORK=off go build ./... in eval/, then call report_tests_finished with the assignment's change_id, request_revision and coverage_statements choosing candidate IDs from required_tests[].question_ids and example_ids. Never build or start the application's service commands in this copy; stay on its branch and do not commit: Highbay commits what it accepts.")
 		HTTP(func() {
 			GET("/assignments/test-writer")
 			Response(StatusOK)
@@ -658,7 +619,6 @@ func buildMethods() {
 		Result(TestWriterAssignmentOutcome)
 		Error("not_found", ErrorResult, "You have no test assignment for this change_id.")
 		Error("conflict", ErrorResult, "The assignment is for another revision, the project uses stored verification settings, or the owner's confirmation or cleanup of an earlier test check is still pending. The message names the step. Nothing changed.")
-		Error("no_build", ErrorResult, "The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.")
 		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("assignment_unread", ErrorResult, "The current assignment needs a read, this report began before the assignment was reissued or before the build moved to a new target, or your tests branch does not include the build's current base. Call get_test_writer_assignment, and report again only on an assignment it returns.")
@@ -668,7 +628,6 @@ func buildMethods() {
 			POST("/assignments/test-writer/{change_id}/finished")
 			Response(StatusOK)
 			Response("invalid_coverage", StatusBadRequest)
-			Response("no_build", StatusConflict)
 			Response("copy_off_branch", StatusConflict)
 			Response("working_folder_missing", StatusConflict)
 			Response("assignment_unread", StatusConflict)

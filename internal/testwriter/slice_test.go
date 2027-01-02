@@ -1151,7 +1151,7 @@ func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
 	// CheckBuildCommit accepts assembled commit on build 2 (own slice/base branches ignored)
 	// and flags foreignCommit if merged into build 2.
 	ownBranches := [2]string{BuilderRole.Branch(2), TestsRole.Branch(2)}
-	checkOK, err := CheckBuildCommit(t.Context(), repo, assembled, BuilderRole.Branch(2), base0, "", ownBranches, nil)
+	checkOK, err := CheckBuildCommit(t.Context(), repo, assembled, BuilderRole.Branch(2), base0, "", ownBranches)
 	require.NoError(t, err)
 	assert.True(t, checkOK.OnBranch)
 	assert.True(t, checkOK.FromBase)
@@ -1165,7 +1165,7 @@ func TestJoinSliceRebaseAndAssembleCandidate(t *testing.T) {
 	require.NoError(t, err)
 	runGit(t, repo, "update-ref", "refs/heads/"+BuilderRole.Branch(2), badCandidate)
 
-	checkBad, err := CheckBuildCommit(t.Context(), repo, badCandidate, BuilderRole.Branch(2), base0, "", ownBranches, nil)
+	checkBad, err := CheckBuildCommit(t.Context(), repo, badCandidate, BuilderRole.Branch(2), base0, "", ownBranches)
 	require.NoError(t, err)
 	require.NotEmpty(t, checkBad.Foreign)
 	assert.Equal(t, SliceBranch(1, "s1"), checkBad.Foreign[0].Branch)

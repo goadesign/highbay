@@ -1086,7 +1086,7 @@ func TestRestoredAgreementKeepsEarlierChoiceRemovals(t *testing.T) {
 				damaged.decisionChanges[0].AuthorizationRevision = original.RequestRevision
 				card, base := *record.card, record.revisionInForce()
 				card.RequestRevision, err = record.confirmedRevisionIdentity(
-					&card, &base, record.decisionAnswers, damaged.decisionChanges, false,
+					&card, &base, record.decisionAnswers, damaged.decisionChanges,
 				)
 				require.NoError(t, err)
 				damaged.card = &card

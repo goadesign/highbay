@@ -132,7 +132,7 @@ func (c *ControlPlane) builderWorkForOwner(
 	}
 	saved := state.Current
 	if saved == nil {
-		return c.builderWorkFromSaved(principal.CallerID, nil, false, closed), nil
+		return c.builderWorkFromSaved(principal.CallerID, nil, closed), nil
 	}
 	record, found, err := c.cards.load(saved.ChangeID)
 	if err != nil {
@@ -144,21 +144,16 @@ func (c *ControlPlane) builderWorkForOwner(
 	if record.owner != principal.ID {
 		return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindNoWork}, nil
 	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return builderWorkSnapshot{}, err
-	}
 	held := heldBuild{
 		file: *saved, record: record, inForce: buildInForce(*saved, record), storedEvaluator: c.storedEvaluator(),
 	}
-	dropped := hasProvenance && buildDropped(provenance, *saved)
-	return c.builderWorkFromSaved(principal.CallerID, &held, dropped, closed), nil
+	return c.builderWorkFromSaved(principal.CallerID, &held, closed), nil
 }
 
 // builderWorkFromSaved selects the same outcome for the work read and notice
 // projection. A closed or replaced checkout needs no new material to be ready.
 func (c *ControlPlane) builderWorkFromSaved(
-	handle string, open *heldBuild, dropped bool, closed builderClosure,
+	handle string, open *heldBuild, closed builderClosure,
 ) builderWorkSnapshot {
 	noWork := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindNoWork}
 	if open == nil {
@@ -168,14 +163,6 @@ func (c *ControlPlane) builderWorkFromSaved(
 		return noWork
 	}
 	saved := open.file
-	if dropped {
-		if slices.Contains(builderHandles(saved), handle) {
-			closed = builderClosure{changeID: saved.ChangeID, revision: saved.RequestRevision,
-				startedAt: saved.StartedAt, read: slices.Contains(saved.Builder.TerminalRead, handle)}
-			return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindDropped, closure: closed}
-		}
-		return noWork
-	}
 	if saved.TestWriterOnly || !c.usableBuild(saved) {
 		return noWork
 	}

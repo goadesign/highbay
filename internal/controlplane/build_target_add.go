@@ -87,12 +87,8 @@ func (c *ControlPlane) checkReadyAgreements(
 	if err != nil {
 		return err
 	}
-	provenance, _, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return err
-	}
 	records = slices.DeleteFunc(records, func(record storedChangeCard) bool { return record.owner != principal.ID })
-	planned, err := c.projectAgreements(ctx, records, state.withObservedMerge(merge), provenance)
+	planned, err := c.projectAgreements(ctx, records, state.withObservedMerge(merge))
 	if err != nil {
 		return err
 	}
@@ -242,7 +238,7 @@ func (c *ControlPlane) readAddedAgreementComparison(
 		return comparison
 	}
 	comparison.programRefusal = checkBuildProgramHistory(ctx, repo, revision, base.ProjectCommit,
-		"The open build cannot include it. After that build is merged or dropped, start one from a branch that contains that commit.")
+		"The open build cannot include it. After merging it or setting its first agreement aside, start a build from a branch that contains that commit.")
 	if comparison.programRefusal == nil && revision.madeFrom != nil {
 		// Setup may still change the previous Build's dependencies. Admit
 		// only an agreement that already accepts the pinned project go.mod
@@ -323,10 +319,9 @@ func (c *ControlPlane) replayedAddition(
 		c.mu.RUnlock()
 		return nil, refuseBuildWithoutHistory(ctx, err)
 	}
-	active, err := c.activeBuildFound(saved, found)
 	c.mu.RUnlock()
-	if err != nil || !active {
-		return nil, err
+	if !found {
+		return nil, nil
 	}
 	var previous buildTarget
 	for _, target := range saved.Targets {
@@ -353,6 +348,5 @@ func (c *ControlPlane) replayedAddition(
 
 // isOpenTarget distinguishes a build taking work from one already closed.
 func isOpenTarget(progress *genhighbay.StartedBuild) bool {
-	return progress != nil && progress.Taking.Kind() != genhighbay.BuildDispositionKindMerged &&
-		progress.Taking.Kind() != genhighbay.BuildDispositionKindDropped
+	return progress != nil && progress.Taking.Kind() != genhighbay.BuildDispositionKindMerged
 }

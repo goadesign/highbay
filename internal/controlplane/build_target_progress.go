@@ -26,8 +26,7 @@ func (c *ControlPlane) targetProgress(
 		return nil, work, nil
 	}
 	build := *state.Current
-	activeDisposition := disposition != genhighbay.BuildDispositionKindDropped &&
-		disposition != genhighbay.BuildDispositionKindMerged
+	activeDisposition := disposition != genhighbay.BuildDispositionKindMerged
 	if activeDisposition {
 		var err error
 		work, err = c.buildAgentWork(state, record, evidence, team)
@@ -58,7 +57,7 @@ func (c *ControlPlane) targetProgress(
 	startup := startupStatusResult(ready, build.startup.Approved)
 	work.testerOwesWork = activeDisposition && c.testerAbsencePreventsProgress(state, tester, startup)
 	if work.restartAllowed && team.hasEndedWorker("test_writer") {
-		testWork := c.testWriterWork(ctx, state, madeFromRecord{}, false).withStartup(ready)
+		testWork := c.testWriterWork(ctx, state).withStartup(ready)
 		if err := work.addTesterRestartWork(testWork); err != nil {
 			return nil, work, err
 		}

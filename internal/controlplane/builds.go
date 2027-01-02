@@ -125,12 +125,8 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	c.mu.RLock()
 	record, err := c.ownedCardWorkflow(principal.ID, p.ChangeID)
 	var state projectBuilds
-	var provenance madeFromRecord
 	if err == nil {
 		state, err = c.cards.loadProjectBuilds()
-	}
-	if err == nil {
-		provenance, _, err = c.cards.loadMadeFrom()
 	}
 	c.mu.RUnlock()
 	if err != nil {
@@ -142,7 +138,7 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		saved = *state.Current
 	}
 	tester := c.readTesterStep(ctx, saved, state.TesterCheck)
-	result, evidence, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance), tester)
+	result, evidence, err := c.changeBuild(ctx, record, saved, found, tester)
 	if err != nil {
 		return nil, err
 	}
@@ -238,18 +234,17 @@ func (c *ControlPlane) GetTestFindings(ctx context.Context, p *genhighbay.GetTes
 }
 
 // changeBuild reads and renders record's usable build without changing it.
-// The caller has authorized access to record and captured draftPredatesDrop
-// from that record and the same locked provenance read. Git and run reads
-// happen after the card lock is released.
+// The caller has authorized access to record. Git and run reads happen
+// after the card lock is released.
 func (c *ControlPlane) changeBuild(
-	ctx context.Context, record storedChangeCard, saved buildFile, found, draftPredatesDrop bool,
+	ctx context.Context, record storedChangeCard, saved buildFile, found bool,
 	tester testerCheckReading,
 ) (*genhighbay.ChangeBuild, buildVerificationEvidence, error) {
 	changeID := record.card.ChangeID
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
 		return &genhighbay.ChangeBuild{
-			ChangeID: changeID, DraftedBeforeDrop: draftPredatesDrop,
-			Build: genhighbay.NewChangeBuildStateNotStarted(&genhighbay.BuildNotStarted{}),
+			ChangeID: changeID,
+			Build:    genhighbay.NewChangeBuildStateNotStarted(&genhighbay.BuildNotStarted{}),
 		}, buildVerificationEvidence{}, nil
 	}
 	held := heldBuild{
@@ -261,11 +256,9 @@ func (c *ControlPlane) changeBuild(
 		return nil, buildVerificationEvidence{}, err
 	}
 	build.EarlyAgreementReview = record.agreementEarlyReview(saved.RequestRevision)
-	if build.Taking.Kind() != genhighbay.BuildDispositionKindDropped {
-		build.Approval, err = c.buildApproval(record, saved)
-		if err != nil {
-			return nil, buildVerificationEvidence{}, err
-		}
+	build.Approval, err = c.buildApproval(record, saved)
+	if err != nil {
+		return nil, buildVerificationEvidence{}, err
 	}
 	if record.owner == c.team.Owner {
 		for i, slice := range build.Slices {
@@ -295,8 +288,8 @@ func (c *ControlPlane) changeBuild(
 		}
 	}
 	return &genhighbay.ChangeBuild{
-		ChangeID: changeID, DraftedBeforeDrop: draftPredatesDrop,
-		Build: genhighbay.NewChangeBuildStateStarted(build),
+		ChangeID: changeID,
+		Build:    genhighbay.NewChangeBuildStateStarted(build),
 	}, evidence, nil
 }
 
@@ -559,13 +552,6 @@ func (c *ControlPlane) ownedBuild(principal Principal, changeID string) (heldBui
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
 		return heldBuild{}, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no usable build; start a new build on the views page", changeID))
 	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return heldBuild{}, err
-	}
-	if hasProvenance && buildDropped(provenance, saved) {
-		return heldBuild{}, genhighbay.MakeNotFound(fmt.Errorf("The user dropped change %s: stop work on it; make no more edits or commits for it. The user starts builds on the views page.", saved.ChangeID))
-	}
 	return heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}, nil
 }
 
@@ -624,7 +610,7 @@ func (c *ControlPlane) startedBuildAt(
 // observedHeldMerge returns the merge of the held build that Git already
 // shows before Highbay records it, as readStartedBuildAt reports it to the
 // workspace: the project branch took one of the build's eligible passed runs.
-// A dropped or unusable build or one with a saved merge attempt shows no
+// An unusable build or one with a saved merge attempt shows no
 // Git integration here. An unreadable result stays open with its read error.
 // It reads the held
 // card, the build's runs and, only after a pass, the project branch in the
@@ -634,10 +620,6 @@ func (c *ControlPlane) observedHeldMerge(ctx context.Context, builds projectBuil
 	held := builds.Current
 	if held == nil || held.MergeAttempt != nil || !c.usableBuild(*held) {
 		return nil, nil
-	}
-	provenance, found, err := c.cards.loadMadeFrom()
-	if err != nil || (found && buildDropped(provenance, *held)) {
-		return nil, err
 	}
 	record, found, err := c.cards.load(held.ChangeID)
 	if err != nil || !found {
@@ -659,31 +641,6 @@ func (c *ControlPlane) observedHeldMerge(ctx context.Context, builds projectBuil
 func (c *ControlPlane) readStartedBuildAt(
 	ctx context.Context, owner string, held heldBuild, project string,
 ) (*genhighbay.StartedBuild, buildVerificationEvidence, error) {
-	c.mu.RLock()
-	provenance, found, err := c.cards.loadMadeFrom()
-	c.mu.RUnlock()
-	if err != nil {
-		return nil, buildVerificationEvidence{}, err
-	}
-	if found && buildDropped(provenance, held.file) {
-		work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-		defer cancel()
-		workspace, _, _ := c.currentWorkspaceTarget()
-		repo, _, err := resolveStarterRepo(work, workspace)
-		if err != nil {
-			return nil, buildVerificationEvidence{}, err
-		}
-		tips, err := buildBranchTips(work, repo, held.file.Number)
-		if err != nil {
-			return nil, buildVerificationEvidence{}, err
-		}
-		branches, err := keptBuildBranches(work, repo, held.file.Base, tips)
-		if err != nil {
-			return nil, buildVerificationEvidence{}, err
-		}
-		build, err := startedBuild(held, genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
-		return build, buildVerificationEvidence{}, err
-	}
 	history, err := c.readBuildRuns(ctx, owner, held.file)
 	if errors.Is(err, errBuildRunsUnreadable) {
 		taking := genhighbay.NewBuildDispositionVerificationUnreadable(&genhighbay.BuildVerificationUnreadable{})
@@ -763,17 +720,4 @@ func buildCommitInHistory(ctx context.Context, repo, commit, tip string) (bool, 
 		return false, nil
 	}
 	return false, fmt.Errorf("check build commit history: %w", err)
-}
-
-// activeBuildFound derives the written-test selection from one provenance read.
-// Callers hold c.mu and retain found separately when rendering a dropped build.
-func (c *ControlPlane) activeBuildFound(saved buildFile, found bool) (bool, error) {
-	if !found {
-		return false, nil
-	}
-	provenance, exists, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return false, err
-	}
-	return !exists || !buildDropped(provenance, saved), nil
 }

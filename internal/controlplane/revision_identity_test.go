@@ -102,7 +102,7 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 		card: &card, designCommit: moduleCommit, architecture: architecture, evaluation: evaluation, madeFrom: ordinary,
 	}
 	var err error
-	card.RequestRevision, err = record.confirmedRevisionIdentity(&card, &original, nil, nil, false)
+	card.RequestRevision, err = record.confirmedRevisionIdentity(&card, &original, nil, nil)
 	require.NoError(t, err)
 	record.designHistory = map[string]savedHistoricalDesign{
 		card.RequestRevision: {Revision: revisionFileOf(original)},
@@ -134,7 +134,7 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 				Write: 2, ProjectCommit: tc.project, Origin: projectRefreshOrigin,
 			}}
 			refreshed := storedRevision{card: &next, designCommit: moduleCommit, architecture: architecture, madeFrom: nextSource}
-			next.RequestRevision, err = record.confirmedRevisionIdentity(&next, &refreshed, nil, nil, false)
+			next.RequestRevision, err = record.confirmedRevisionIdentity(&next, &refreshed, nil, nil)
 			require.NoError(t, err)
 			require.NotEqual(t, card.RequestRevision, next.RequestRevision)
 			current := record
@@ -144,39 +144,6 @@ func TestPredecessorRequiresRefreshedProjectSource(t *testing.T) {
 			assert.Equal(t, tc.matches, matches)
 		})
 	}
-}
-
-// TestRecoveredAgreementCoversEndedChoices agrees to a dropped agreement's
-// design from a newer source commit. Equal decisions keep its ID. Ending an
-// earlier request's choice gives a new one, and older references stop matching.
-func TestRecoveredAgreementCoversEndedChoices(t *testing.T) {
-	t.Parallel()
-	record := storedChangeCard{
-		card:         &genhighbay.ChangeCard{ChangeID: "receipts", Status: StatusConfirmed, Summary: "Send receipts."},
-		owner:        "owner",
-		designCommit: "dropped",
-	}
-	ended := []savedDecisionChange{{DecisionKey: "format", Ended: &savedEndedChoice{
-		Source: changeRevision{ChangeID: "earlier", RequestRevision: "agreed"}, Commitment: "Send a brief receipt.",
-	}}}
-	original := record.revisionInForce()
-	first, err := record.confirmedRevisionIdentity(record.card, &original, nil, nil, false)
-	require.NoError(t, err)
-	recover := func(changes []savedDecisionChange) string {
-		base := record.revisionInForce()
-		base.designCommit = "recovered"
-		revision, err := record.confirmedRevisionIdentity(record.card, &base, nil, changes, true)
-		require.NoError(t, err)
-		assert.Equal(t, "dropped", base.designCommit)
-		return revision
-	}
-	assert.Equal(t, first, recover(nil))
-	assert.NotEqual(t, first, recover(ended))
-
-	current := original
-	current.decisionChanges = ended
-	assert.False(t, studioCommitmentsMatch(original, current, StatusConfirmed))
-	assert.True(t, studioCommitmentsMatch(current, current, StatusConfirmed))
 }
 
 // TestConfirmedStudioChoicesKeepExactAgreementReferences preserves an
@@ -195,7 +162,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	base := record.revisionInForce()
 	decisions := revisionDecisionAssessment{}
 	firstChanges := record.agreementDecisionChanges(1, decisions, original)
-	first, err := record.confirmedRevisionIdentity(card, &base, original, firstChanges, false)
+	first, err := record.confirmedRevisionIdentity(card, &base, original, firstChanges)
 	require.NoError(t, err)
 	card.RequestRevision = first
 	record.decisionAnswers = original
@@ -208,7 +175,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	reordered[0].SeenRevision = "second proposal"
 	base = record.revisionInForce()
 	unchangedChanges := record.agreementDecisionChanges(2, decisions, reordered)
-	unchanged, err := record.confirmedRevisionIdentity(card, &base, reordered, unchangedChanges, false)
+	unchanged, err := record.confirmedRevisionIdentity(card, &base, reordered, unchangedChanges)
 	require.NoError(t, err)
 	assert.Equal(t, first, unchanged)
 
@@ -216,7 +183,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	changed[1].Answer = "Both teams"
 	changed[1].Commitment = new("Send the receipt to the requester and the operating team.")
 	nextChanges := record.agreementDecisionChanges(2, decisions, changed)
-	next, err := record.confirmedRevisionIdentity(card, &base, changed, nextChanges, false)
+	next, err := record.confirmedRevisionIdentity(card, &base, changed, nextChanges)
 	require.NoError(t, err)
 	require.NotEqual(t, first, next, "a changed choice must produce a different agreement ID")
 
@@ -225,7 +192,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 	reordered[0].SeenRevision = "another proposal"
 	reordered[0].VerifiedAtRevision = new("another reviewed proposal")
 	sameChanges := record.agreementDecisionChanges(2, decisions, reordered)
-	same, err := record.confirmedRevisionIdentity(card, &base, reordered, sameChanges, false)
+	same, err := record.confirmedRevisionIdentity(card, &base, reordered, sameChanges)
 	require.NoError(t, err)
 	assert.Equal(t, next, same)
 
@@ -240,7 +207,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 
 	base = record.revisionInForce()
 	restoredChanges := record.agreementDecisionChanges(3, decisions, changed)
-	restored, err := record.confirmedRevisionIdentity(&secondCard, &base, changed, restoredChanges, false)
+	restored, err := record.confirmedRevisionIdentity(&secondCard, &base, changed, restoredChanges)
 	require.NoError(t, err)
 	assert.Equal(t, next, restored)
 	require.Len(t, restoredChanges, 2)
@@ -257,7 +224,7 @@ func TestConfirmedStudioChoicesKeepExactAgreementReferences(t *testing.T) {
 
 	base = record.revisionInForce()
 	retakeChanges := record.agreementDecisionChanges(3, decisions, original)
-	retake, err := record.confirmedRevisionIdentity(card, &base, original, retakeChanges, false)
+	retake, err := record.confirmedRevisionIdentity(card, &base, original, retakeChanges)
 	require.NoError(t, err)
 	assert.NotEqual(t, first, retake, "reauthorizing the first promise gives it a new Agreement ID")
 
@@ -285,7 +252,7 @@ func TestAgreementIDCoversUnfinishedAnswers(t *testing.T) {
 	record := storedChangeCard{card: card, owner: "owner"}
 	identity := func(answers []*genhighbay.DecisionAnswerState) string {
 		base := record.revisionInForce()
-		revision, err := record.confirmedRevisionIdentity(card, &base, answers, nil, false)
+		revision, err := record.confirmedRevisionIdentity(card, &base, answers, nil)
 		require.NoError(t, err)
 		return revision
 	}

@@ -20,9 +20,8 @@ import (
 // number and the verdict's time. Every verdict gives the test writer a new
 // generation. Acceptance ends the Tester's work and updates the Builder's
 // assignment with the tests commit. The Tester still reads the accepted
-// outcome. A dropped build whose test writer cycle has not
-// concluded, and a newer build that replaced an in-flight unread cycle, owe
-// the test writer a generation the same way.
+// outcome. A newer build that replaces an in-flight unread cycle also owes
+// the Tester a result.
 func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignments, error) {
 	if err := ctx.Err(); err != nil {
 		return TeamAssignments{}, err
@@ -33,7 +32,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		Unread: make([]AssignmentGeneration, 0, 2),
 	}
 	var studioWork []AssignmentGeneration
-	// Dropped builds no longer appear in work lists, but their exact identity
+	// Builds closed by Set aside no longer appear in work lists, but their exact identity
 	// must remain visible to lifecycle cleanup until a later build replaces it.
 	c.mu.RLock()
 	// Scan rather than all(): one unreadable card must not refuse the
@@ -98,17 +97,12 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.Merged, result.Dropped = finished.Merge != nil, finished.Merge == nil
 		}
 	}
-	var provenance madeFromRecord
-	var hasProvenance bool
-	if loadErr == nil && (result.BuildIdentity != nil || found) {
-		provenance, hasProvenance, loadErr = c.cards.loadMadeFrom()
-	}
 	// Capture the review candidates with the same accepted target the build
 	// workers use. Landing is observed once after releasing the card lock.
 	var reviewQueue skepticReviewQueue
 	if loadErr == nil {
 		reviewQueue, loadErr = deriveSkepticOwed(ownerCards, func() (*buildFile, error) {
-			return buildState.savedOpenBuild(provenance), nil
+			return buildState.Current, nil
 		})
 	}
 	if loadErr == nil && found {
@@ -120,11 +114,10 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		if loadErr == nil {
 			result.BuildIdentity = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
-			result.Dropped = hasProvenance && buildDropped(provenance, saved)
 			result.Paused = saved.Paused
 			result.WorkerWorkBlocked = saved.workerWaitReason() != ""
 			checkState, _ := c.testerCheckState(buildState.TesterCheck)
-			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported &&
+			result.ReportCheckInFlight = saved.TestWriter.State == testsReported &&
 				checkState != checkOperationUnconfirmed && !saved.testerCopyReviewBlocks() &&
 				buildState.copyUpdate(testerCopySlot) == nil
 			target := saved.newestAcceptedTarget()
@@ -137,17 +130,17 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	var builderOutcomes []AssignmentGeneration
 	if loadErr == nil {
-		builderOutcomes, loadErr = c.ownedBuilderOutcomes(buildState, open, result.Dropped)
+		builderOutcomes, loadErr = c.ownedBuilderOutcomes(buildState, open)
 	}
 	c.mu.RUnlock()
 	if loadErr != nil {
 		return TeamAssignments{}, loadErr
 	}
-	testWork, err := c.testWriterWorkAt(ctx, workspace, buildState, provenance, hasProvenance)
+	testWork, err := c.testWriterWorkAt(ctx, workspace, buildState)
 	if err != nil {
 		return TeamAssignments{}, err
 	}
-	workerWork := open != nil && !result.Dropped && !result.WorkerWorkBlocked && c.usableBuild(open.file)
+	workerWork := open != nil && !result.WorkerWorkBlocked && c.usableBuild(open.file)
 	var runs []verifyrun.Run
 	var damaged []verifyrun.DamagedRun
 	var landed bool

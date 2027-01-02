@@ -111,9 +111,7 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 				build, found, err := cp.cards.loadOpenBuild()
 				require.NoError(t, err)
 				require.True(t, found)
-				_, err = cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
-					ChangeID: card.ChangeID, StartedAt: build.StartedAt.UTC().Format(time.RFC3339Nano),
-				})
+				err = closeFixtureBuild(cp, asCaller("alice@example.com", CallerUser), card.ChangeID, build.StartedAt.UTC().Format(time.RFC3339Nano))
 				require.NoError(t, err)
 				want = "no_build"
 			case "off branch":
@@ -382,9 +380,7 @@ func TestBuilderCopyCheckSpanOutcomes(t *testing.T) {
 				build, found, err := cp.cards.loadOpenBuild()
 				require.NoError(t, err)
 				require.True(t, found)
-				_, err = cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
-					ChangeID: build.ChangeID, StartedAt: build.StartedAt.UTC().Format(time.RFC3339Nano),
-				})
+				err = closeFixtureBuild(cp, asCaller("alice@example.com", CallerUser), build.ChangeID, build.StartedAt.UTC().Format(time.RFC3339Nano))
 				require.NoError(t, err)
 			case "off branch":
 				runGitForTest(t, working, "switch", "--quiet", "--detach")

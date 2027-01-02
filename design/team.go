@@ -184,7 +184,7 @@ var TeamRoleState = Type("TeamRoleState", func() {
 
 // TeamSnapshot is rebuilt in memory from the project registry, herdr-core, and Chorus.
 var TeamSnapshot = Type("TeamSnapshot", func() {
-	Description("Current project team roles, saved CLI choices, dismissed notices, and Chorus connectivity.")
+	Description("Current project team roles, saved agent choices, and Chorus connectivity.")
 	Attribute("team", String, "Stable Chorus swarm name for this project.")
 	Attribute("channel", String, "Primary Chorus #channel for this project.")
 	Attribute("roles", ArrayOf(TeamRoleState), "Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.")
@@ -195,11 +195,10 @@ var TeamSnapshot = Type("TeamSnapshot", func() {
 		Minimum(1)
 		Maximum(4)
 	})
-	Attribute("dismissed_notices", ArrayOf(String, func() { Enum("single_agent_family") }), "Dismissed project notices.")
 	Attribute("chorus_status", String, "Whether Highbay's local Chorus connection is healthy.", func() {
 		Enum("connected", "unavailable")
 	})
-	Required("team", "channel", "roles", "recent_messages", "saved_choices", "max_parallel_builders", "dismissed_notices", "chorus_status")
+	Required("team", "channel", "roles", "recent_messages", "saved_choices", "max_parallel_builders", "chorus_status")
 })
 
 // TeamMessageMention maps one @handle mention in a TeamMessage to its project role.
@@ -661,21 +660,6 @@ func teamMethods() {
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
-	Method("start_team_agents", func() {
-		Description("Start missing project agents in herdr-core using explicit choices, otherwise saved choices and installed cross-family defaults. Never replaces a running guide. Only the user's browser session may call it.")
-		Payload(func() {
-			Attribute("choices", MapOf(String, RoleAgentChoice, roleAgentChoices), "Choices for missing roles; guide is accepted only when not running. Omitted and empty choices both use saved choices and installed defaults.")
-		})
-		Result(ProjectTeam)
-		Error("team_unavailable", ErrorResult, "Highbay could not check a chosen client's launch options or prepare the team in herdr-core or Chorus.")
-		Error("unprocessable", ErrorResult, "A selected client is not installed, does not support the requested options, or the supplied guide choice would replace a running guide.")
-		HTTP(func() {
-			POST("/team/agents")
-			Response(StatusOK)
-			Response("team_unavailable", StatusServiceUnavailable)
-			Response("unprocessable", StatusUnprocessableEntity)
-		})
-	})
 	Method("start_team_role", func() {
 		Description("Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.")
 		Payload(func() {
@@ -834,19 +818,6 @@ func teamMethods() {
 		HTTP(func() {
 			GET("/team/agent-options")
 			Response(StatusOK)
-			Response("team_unavailable", StatusServiceUnavailable)
-		})
-	})
-	Method("dismiss_team_notice", func() {
-		Description("Save the user's dismissal of one project notice without changing agent capability or startup behavior.")
-		Payload(func() {
-			Attribute("notice", String, "Notice to dismiss.", func() { Enum("single_agent_family") })
-			Required("notice")
-		})
-		Error("team_unavailable", ErrorResult, "The project notice preference could not be saved.")
-		HTTP(func() {
-			POST("/team/notices/dismiss")
-			Response(StatusNoContent)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})

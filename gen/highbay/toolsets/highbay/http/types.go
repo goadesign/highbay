@@ -768,17 +768,6 @@ type (
 	GetBuildResultTransport struct {
 		// Change Card identifier.
 		ChangeID *string `json:"change_id"`
-		// True only when the current agreed revision’s saved record of how its design
-		// was drafted predates the current actual drop: add_to_build would refuse it
-		// with drafted_before_drop. It becomes true after that drop and false once the
-		// user adopts a revision drafted after the drop, even if its request_revision
-		// is unchanged. A waiting proposal does not change this fact; ask the guide to
-		// refresh_story and revise_change from that refresh, then adopt the revision
-		// before building. False says only that this refusal does not apply, not that
-		// every other build check will pass; it is also false without an agreed
-		// revision or saved record of its draft. add_to_build rechecks concurrent
-		// changes.
-		DraftedBeforeDrop *bool `json:"drafted_before_drop"`
 		// started carries the usable open build, including a merge already observed in
 		// Git. merged names the recorded landing for the current agreed revision.
 		// not_started means neither applies.
@@ -941,9 +930,7 @@ type (
 		Decisions []*DraftDecisionTransport `json:"decisions"`
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message *string `json:"message"`
 	}
 	// GetStudioSnapshotPayloadTransport is the internal JSON transport type for GetStudioSnapshotPayload.
@@ -1041,8 +1028,8 @@ type (
 		// Where the test writer's work stands: startup with the commands to prepare,
 		// assigned with its test-writing assignment in full, reported while Highbay's
 		// check runs, findings with its assignment in full, accepted, could_not_run,
-		// dropped, replaced by a newer build, waiting while the build cannot serve
-		// material, or no_work while waiting for a build.
+		// replaced by a newer build, waiting while the build cannot serve material, or
+		// no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1570,9 +1557,7 @@ type (
 		Decisions []*DraftDecisionTransport `json:"decisions"`
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message *string `json:"message"`
 	}
 	// RefreshDrawingReviewPayloadTransport is the internal JSON transport type for RefreshDrawingReviewPayload.
@@ -1625,9 +1610,7 @@ type (
 		Decisions []*DraftDecisionTransport `json:"decisions"`
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message *string `json:"message"`
 	}
 	// RefreshStoryPayloadTransport is the internal JSON transport type for RefreshStoryPayload.
@@ -1678,9 +1661,7 @@ type (
 		Decisions []*DraftDecisionTransport `json:"decisions"`
 		// Previously accepted choices whose removal still needs a response.
 		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, names the
-		// dropped change and says that edits made before then are gone.
+		// Summary of the current Story refresh state and next action.
 		Message *string `json:"message"`
 	}
 	// ReportDesignUpdateAttentionPayloadTransport is the internal JSON transport type for ReportDesignUpdateAttentionPayload.
@@ -1768,8 +1749,8 @@ type (
 		// Where the test writer's work stands: startup with the commands to prepare,
 		// assigned with its test-writing assignment in full, reported while Highbay's
 		// check runs, findings with its assignment in full, accepted, could_not_run,
-		// dropped, replaced by a newer build, waiting while the build cannot serve
-		// material, or no_work while waiting for a build.
+		// replaced by a newer build, waiting while the build cannot serve material, or
+		// no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -2528,16 +2509,6 @@ type (
 	// the public tool type.
 	BuildBuildingTransport struct {
 	}
-	// BuildDroppedTransport is the internal JSON transport type for BuildDroppedTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	BuildDroppedTransport struct {
-		// The build's own branches that exist and hold a commit made after the build's
-		// base, where its work stays (git log <branch> shows it); empty when nothing
-		// was committed for it.
-		KeptBranches []string `json:"kept_branches"`
-	}
 	// BuildMergedTransport is the internal JSON transport type for BuildMergedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2583,8 +2554,8 @@ type (
 		Tests *MergeableTestSuite `json:"tests"`
 		// False when the branch checked out in the project folder no longer holds the
 		// commit this build started from, because its history was rewritten: merging
-		// these commits brings that history back, and dropping the build and building
-		// again starts from the branch as it is.
+		// these commits brings that history back, and setting the build’s agreements
+		// aside lets the owner start a build from the branch as it is.
 		BaseInBranch *bool `json:"base_in_branch"`
 	}
 	// BuildSetupPreparingTransport is the internal JSON transport type for BuildSetupPreparingTransport.
@@ -2840,9 +2811,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BuilderDroppedTransport struct {
-		// Change Card of the dropped build.
+		// Change Card of the closed build.
 		ChangeID *string `json:"change_id"`
-		// Agreed revision of the dropped build.
+		// Agreed revision of the closed build.
 		RequestRevision *string `json:"request_revision"`
 	}
 	// BuilderNextActionTransport is the internal JSON transport type for BuilderNextActionTransport.
@@ -5702,8 +5673,8 @@ type (
 		// Whether the user has taken this build: building until a verification passes,
 		// verification_unreadable when the latest result cannot be read, passed with
 		// the commits to merge, merged once the project's checked-out branch holds the
-		// commits of one passed run, or dropped after the user drops it. The project
-		// can start a new build after the open build is merged or dropped.
+		// commits of one passed run. The project can start a new build after the open
+		// build is merged or the owner sets its agreements aside.
 		Taking *BuildDisposition `json:"taking"`
 	}
 	// StartupAddressFormatTransport is the internal JSON transport type for StartupAddressFormatTransport.
@@ -6131,19 +6102,6 @@ type (
 		Step *string `json:"step"`
 		// When Highbay's check stopped.
 		CheckedAt *string `json:"checked_at"`
-	}
-	// TestWriterDroppedTransport is the internal JSON transport type for TestWriterDroppedTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	TestWriterDroppedTransport struct {
-		// Change Card the dropped build was for.
-		ChangeID *string `json:"change_id"`
-		// Change Card revision the dropped build was for.
-		RequestRevision *string `json:"request_revision"`
-		// Number of the test writer's latest report of the dropped build: 0 when it
-		// never reported.
-		Report *int `json:"report"`
 	}
 	// TestWriterFindingsTransport is the internal JSON transport type for TestWriterFindingsTransport.
 	// It lives in the toolset-local http package and is used only for JSON

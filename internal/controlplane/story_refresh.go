@@ -151,8 +151,6 @@ type (
 		madeFrom *madeFromSnapshot
 		// revisions preserves the exact earlier designs available at this refresh.
 		revisions []draftDesignRevision
-		// dropNote remains visible until a revision saves this generation.
-		dropNote bool
 		// diagnostic holds the failure or timeout projected into Studio and
 		// Agreement when the operation has failed.
 		diagnostic *genhighbay.StudioDesignDiagnostic
@@ -282,15 +280,9 @@ func (c *ControlPlane) refreshStory(
 	// Keep the saved-revision check and operation installation in the same
 	// card-read interval. A concurrent save clears an already-installed note.
 	c.mu.RLock()
-	var showDropNote bool
 	var order []draftDesignRevision
 	if target == nil {
-		// The order names an unreadable request and its recovery, so it is
-		// read before the note, which needs the same requests.
 		order, err = c.draftRevisionOrder(ctx, principal.ID, madeFrom)
-		if err == nil {
-			showDropNote, err = c.draftDropNote(madeFrom.Start)
-		}
 	} else {
 		order, err = c.assignedStoryOrder(ctx, key, assignedSource)
 	}
@@ -347,7 +339,6 @@ func (c *ControlPlane) refreshStory(
 		madeFrom:       &snapshot,
 		revisions:      order,
 		listWrite:      madeFrom.Write,
-		dropNote:       showDropNote,
 	}
 	if c.storyRefreshes == nil {
 		c.storyRefreshes = make(map[storyRefreshKey]*storyRefreshOp)
@@ -600,7 +591,7 @@ func (c *ControlPlane) runStoryRefresh(
 
 // adoptStoryRefresh selects the owner's succeeded operation for the bound
 // workspace identity. It reads no file: later draft/project edits cannot change
-// the snapshot the guide selected. The producer checks Drop again under draftMu
+// the snapshot the guide selected. The producer checks the draft generation again under draftMu
 // at the actual card-save boundary.
 func (c *ControlPlane) adoptStoryRefresh(
 	principal Principal,
@@ -738,43 +729,6 @@ func (c *ControlPlane) requireRefreshForModule() error {
 	))
 }
 
-// draftDropNote checks once when a refresh is installed, so restarting the
-// server does not restore a note already resolved by a saved revision. c.mu is
-// held before storyRefreshMu, as it is when the change list reads evaluation.
-func (c *ControlPlane) draftDropNote(start madeFromStart) (bool, error) {
-	if start.Dropped == nil {
-		return false, nil
-	}
-	records, err := c.cards.all()
-	if err != nil {
-		return false, err
-	}
-	for _, record := range records {
-		if record.madeFrom != nil && record.madeFrom.Start.Write == start.Write {
-			return false, nil
-		}
-		if record.proposed != nil && record.proposed.madeFrom != nil && record.proposed.madeFrom.Start.Write == start.Write {
-			return false, nil
-		}
-	}
-	return true, nil
-}
-
-// suppressDraftDropNote runs after a card/proposal save while c.mu is held.
-// It changes presentation only; the operation's immutable provenance survives.
-func (c *ControlPlane) suppressDraftDropNote(saved *madeFromSnapshot) {
-	if saved == nil {
-		return
-	}
-	c.storyRefreshMu.Lock()
-	defer c.storyRefreshMu.Unlock()
-	for _, op := range c.storyRefreshes {
-		if op.madeFrom != nil && op.madeFrom.Start.Write == saved.Start.Write {
-			op.dropNote = false
-		}
-	}
-}
-
 // matchesDraft compares both input owners; a take/recovery list write invalidates
 // reuse even if it left the canonical draft and immutable history unchanged.
 // storyRefreshMu protects op while callers compare it.
@@ -881,9 +835,6 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 			"Story refresh %s failed for workspace snapshot %s.",
 			op.id, op.snapshotDigest,
 		)
-	}
-	if op.dropNote {
-		res.Message += fmt.Sprintf(" Highbay made this draft again from the project folder when the user dropped change %s; edits made before then are gone.", op.madeFrom.Start.Dropped.ChangeID)
 	}
 	return res
 }

@@ -19915,25 +19915,6 @@ func ValidateGetBuildResultBuildBuildingTransport(value *GetBuildResultBuildBuil
 	return err
 }
 
-// GetBuildResultBuildDroppedTransport stores JSON fields until they have been validated.
-type GetBuildResultBuildDroppedTransport struct {
-	// The build's own branches that exist and hold a commit made after the build's
-	// base, where its work stays (git log <branch> shows it); empty when nothing
-	// was committed for it.
-	KeptBranches []string `json:"kept_branches"`
-}
-
-// ValidateGetBuildResultBuildDroppedTransport checks decoded JSON before it becomes a service value.
-func ValidateGetBuildResultBuildDroppedTransport(value *GetBuildResultBuildDroppedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.KeptBranches == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kept_branches", "body"))
-	}
-	return err
-}
-
 // GetBuildResultBuildMergedTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildMergedTransport struct {
 	// Exact accepted target whose candidate and tests reached the project branch.
@@ -20017,8 +19998,8 @@ type GetBuildResultBuildPassedTransport struct {
 	Tests *GetBuildResultMergeableTestSuiteTransport `json:"tests"`
 	// False when the branch checked out in the project folder no longer holds the
 	// commit this build started from, because its history was rewritten: merging
-	// these commits brings that history back, and dropping the build and building
-	// again starts from the branch as it is.
+	// these commits brings that history back, and setting the build’s agreements
+	// aside lets the owner start a build from the branch as it is.
 	BaseInBranch *bool `json:"base_in_branch"`
 }
 
@@ -21735,8 +21716,8 @@ type GetBuildResultStartedBuildTransport struct {
 	// Whether the user has taken this build: building until a verification passes,
 	// verification_unreadable when the latest result cannot be read, passed with
 	// the commits to merge, merged once the project's checked-out branch holds the
-	// commits of one passed run, or dropped after the user drops it. The project
-	// can start a new build after the open build is merged or dropped.
+	// commits of one passed run. The project can start a new build after the open
+	// build is merged or the owner sets its agreements aside.
 	Taking *GetBuildResultBuildDispositionTransport `json:"taking"`
 }
 
@@ -21880,13 +21861,6 @@ func ValidateGetBuildResultStartedBuildTransport(value *GetBuildResultStartedBui
 				actual, _ := value.Taking.AsMerged()
 				if actual != nil {
 					if err2 := ValidateGetBuildResultBuildMergedTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "dropped":
-				actual, _ := value.Taking.AsDropped()
-				if actual != nil {
-					if err2 := ValidateGetBuildResultBuildDroppedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -22615,17 +22589,6 @@ func ValidateGetBuildResultTestsReportedTransport(value *GetBuildResultTestsRepo
 type GetBuildResultTransport struct {
 	// Change Card identifier.
 	ChangeID *string `json:"change_id"`
-	// True only when the current agreed revision’s saved record of how its design
-	// was drafted predates the current actual drop: add_to_build would refuse it
-	// with drafted_before_drop. It becomes true after that drop and false once the
-	// user adopts a revision drafted after the drop, even if its request_revision
-	// is unchanged. A waiting proposal does not change this fact; ask the guide to
-	// refresh_story and revise_change from that refresh, then adopt the revision
-	// before building. False says only that this refusal does not apply, not that
-	// every other build check will pass; it is also false without an agreed
-	// revision or saved record of its draft. add_to_build rechecks concurrent
-	// changes.
-	DraftedBeforeDrop *bool `json:"drafted_before_drop"`
 	// started carries the usable open build, including a merge already observed in
 	// Git. merged names the recorded landing for the current agreed revision.
 	// not_started means neither applies.
@@ -22639,9 +22602,6 @@ func ValidateGetBuildResultTransport(value *GetBuildResultTransport) (err error)
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.DraftedBeforeDrop == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("drafted_before_drop", "body"))
 	}
 	if value.Build == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("build", "body"))
@@ -23596,9 +23556,9 @@ func ValidateGetBuilderAssignmentResultBuilderCommitmentTransport(value *GetBuil
 
 // GetBuilderAssignmentResultBuilderDroppedTransport stores JSON fields until they have been validated.
 type GetBuilderAssignmentResultBuilderDroppedTransport struct {
-	// Change Card of the dropped build.
+	// Change Card of the closed build.
 	ChangeID *string `json:"change_id"`
-	// Agreed revision of the dropped build.
+	// Agreed revision of the closed build.
 	RequestRevision *string `json:"request_revision"`
 }
 
@@ -29242,9 +29202,7 @@ type GetStoryRefreshResultTransport struct {
 	Decisions []*GetStoryRefreshResultDraftDecisionTransport `json:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*GetStoryRefreshResultDecisionRemovalTransport `json:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message *string `json:"message"`
 }
 
@@ -30614,39 +30572,6 @@ func ValidateGetTestWriterAssignmentResultTestWriterCouldNotRunTransport(value *
 	return err
 }
 
-// GetTestWriterAssignmentResultTestWriterDroppedTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentResultTestWriterDroppedTransport struct {
-	// Change Card the dropped build was for.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision the dropped build was for.
-	RequestRevision *string `json:"request_revision"`
-	// Number of the test writer's latest report of the dropped build: 0 when it
-	// never reported.
-	Report *int `json:"report"`
-}
-
-// ValidateGetTestWriterAssignmentResultTestWriterDroppedTransport checks decoded JSON before it becomes a service value.
-func ValidateGetTestWriterAssignmentResultTestWriterDroppedTransport(value *GetTestWriterAssignmentResultTestWriterDroppedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.Report == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
-	}
-	if value.Report != nil {
-		if *value.Report < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
-		}
-	}
-	return err
-}
-
 // GetTestWriterAssignmentResultTestWriterFindingsTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultTestWriterFindingsTransport struct {
 	// The test writer's assignment for this build in full, including its findings.
@@ -31053,8 +30978,8 @@ type GetTestWriterAssignmentResultTransport struct {
 	// Where the test writer's work stands: startup with the commands to prepare,
 	// assigned with its test-writing assignment in full, reported while Highbay's
 	// check runs, findings with its assignment in full, accepted, could_not_run,
-	// dropped, replaced by a newer build, waiting while the build cannot serve
-	// material, or no_work while waiting for a build.
+	// replaced by a newer build, waiting while the build cannot serve material, or
+	// no_work while waiting for a build.
 	Work *GetTestWriterAssignmentResultTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -31125,13 +31050,6 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 				actual, _ := value.Work.AsCouldNotRun()
 				if actual != nil {
 					if err2 := ValidateGetTestWriterAssignmentResultTestWriterCouldNotRunTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "dropped":
-				actual, _ := value.Work.AsDropped()
-				if actual != nil {
-					if err2 := ValidateGetTestWriterAssignmentResultTestWriterDroppedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -40537,9 +40455,7 @@ type RefreshDesignUpdateResultTransport struct {
 	Decisions []*RefreshDesignUpdateResultDraftDecisionTransport `json:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*RefreshDesignUpdateResultDecisionRemovalTransport `json:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message *string `json:"message"`
 }
 
@@ -41255,9 +41171,7 @@ type RefreshDrawingReviewResultTransport struct {
 	Decisions []*RefreshDrawingReviewResultDraftDecisionTransport `json:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*RefreshDrawingReviewResultDecisionRemovalTransport `json:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message *string `json:"message"`
 }
 
@@ -41951,9 +41865,7 @@ type RefreshStoryResultTransport struct {
 	Decisions []*RefreshStoryResultDraftDecisionTransport `json:"decisions"`
 	// Previously accepted choices whose removal still needs a response.
 	DecisionRemovals []*RefreshStoryResultDecisionRemovalTransport `json:"decision_removals"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, names the
-	// dropped change and says that edits made before then are gone.
+	// Summary of the current Story refresh state and next action.
 	Message *string `json:"message"`
 }
 
@@ -43561,39 +43473,6 @@ func ValidateReportTestsFinishedResultTestWriterCouldNotRunTransport(value *Repo
 	return err
 }
 
-// ReportTestsFinishedResultTestWriterDroppedTransport stores JSON fields until they have been validated.
-type ReportTestsFinishedResultTestWriterDroppedTransport struct {
-	// Change Card the dropped build was for.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision the dropped build was for.
-	RequestRevision *string `json:"request_revision"`
-	// Number of the test writer's latest report of the dropped build: 0 when it
-	// never reported.
-	Report *int `json:"report"`
-}
-
-// ValidateReportTestsFinishedResultTestWriterDroppedTransport checks decoded JSON before it becomes a service value.
-func ValidateReportTestsFinishedResultTestWriterDroppedTransport(value *ReportTestsFinishedResultTestWriterDroppedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.Report == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
-	}
-	if value.Report != nil {
-		if *value.Report < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
-		}
-	}
-	return err
-}
-
 // ReportTestsFinishedResultTestWriterFindingsTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTestWriterFindingsTransport struct {
 	// The test writer's assignment for this build in full, including its findings.
@@ -44000,8 +43879,8 @@ type ReportTestsFinishedResultTransport struct {
 	// Where the test writer's work stands: startup with the commands to prepare,
 	// assigned with its test-writing assignment in full, reported while Highbay's
 	// check runs, findings with its assignment in full, accepted, could_not_run,
-	// dropped, replaced by a newer build, waiting while the build cannot serve
-	// material, or no_work while waiting for a build.
+	// replaced by a newer build, waiting while the build cannot serve material, or
+	// no_work while waiting for a build.
 	Work *ReportTestsFinishedResultTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -44072,13 +43951,6 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 				actual, _ := value.Work.AsCouldNotRun()
 				if actual != nil {
 					if err2 := ValidateReportTestsFinishedResultTestWriterCouldNotRunTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "dropped":
-				actual, _ := value.Work.AsDropped()
-				if actual != nil {
-					if err2 := ValidateReportTestsFinishedResultTestWriterDroppedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -62224,7 +62096,6 @@ type GetBuildResultBuildDispositionTransport struct {
 	VerificationUnreadable *GetBuildResultBuildVerificationUnreadableTransport
 	Passed                 *GetBuildResultBuildPassedTransport
 	Merged                 *GetBuildResultBuildMergedTransport
-	Dropped                *GetBuildResultBuildDroppedTransport
 }
 
 // GetBuildResultBuildDispositionTransportKind identifies the selected branch of GetBuildResultBuildDispositionTransport.
@@ -62235,7 +62106,6 @@ const (
 	GetBuildResultBuildDispositionTransportKindVerificationUnreadable GetBuildResultBuildDispositionTransportKind = "verification_unreadable"
 	GetBuildResultBuildDispositionTransportKindPassed                 GetBuildResultBuildDispositionTransportKind = "passed"
 	GetBuildResultBuildDispositionTransportKindMerged                 GetBuildResultBuildDispositionTransportKind = "merged"
-	GetBuildResultBuildDispositionTransportKindDropped                GetBuildResultBuildDispositionTransportKind = "dropped"
 )
 
 // Kind returns the selected branch.
@@ -62319,25 +62189,6 @@ func (u *GetBuildResultBuildDispositionTransport) SetMerged(value *GetBuildResul
 	u.Merged = value
 }
 
-// NewGetBuildResultBuildDispositionTransportDropped creates GetBuildResultBuildDispositionTransport with its dropped branch selected.
-func NewGetBuildResultBuildDispositionTransportDropped(value *GetBuildResultBuildDroppedTransport) GetBuildResultBuildDispositionTransport {
-	return GetBuildResultBuildDispositionTransport{kind: GetBuildResultBuildDispositionTransportKindDropped, Dropped: value}
-}
-
-// AsDropped returns the dropped branch when it is selected.
-func (u GetBuildResultBuildDispositionTransport) AsDropped() (_ *GetBuildResultBuildDroppedTransport, ok bool) {
-	if u.kind != GetBuildResultBuildDispositionTransportKindDropped {
-		return
-	}
-	return u.Dropped, true
-}
-
-// SetDropped selects the dropped branch.
-func (u *GetBuildResultBuildDispositionTransport) SetDropped(value *GetBuildResultBuildDroppedTransport) {
-	u.kind = GetBuildResultBuildDispositionTransportKindDropped
-	u.Dropped = value
-}
-
 // Validate checks that one complete branch is selected.
 func (u GetBuildResultBuildDispositionTransport) Validate() error {
 	switch u.kind {
@@ -62361,15 +62212,10 @@ func (u GetBuildResultBuildDispositionTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
 		}
 		return nil
-	case GetBuildResultBuildDispositionTransportKindDropped:
-		if u.Dropped == nil {
-			return goa.MissingFieldError("value", "GetBuildResultBuildDispositionTransport")
-		}
-		return nil
 	case "":
 		return goa.MissingFieldError("state", "GetBuildResultBuildDispositionTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultBuildDispositionTransportKindBuilding), string(GetBuildResultBuildDispositionTransportKindVerificationUnreadable), string(GetBuildResultBuildDispositionTransportKindPassed), string(GetBuildResultBuildDispositionTransportKindMerged), string(GetBuildResultBuildDispositionTransportKindDropped)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultBuildDispositionTransportKindBuilding), string(GetBuildResultBuildDispositionTransportKindVerificationUnreadable), string(GetBuildResultBuildDispositionTransportKindPassed), string(GetBuildResultBuildDispositionTransportKindMerged)})
 	}
 }
 
@@ -62388,8 +62234,6 @@ func (u GetBuildResultBuildDispositionTransport) MarshalJSON() ([]byte, error) {
 		value = u.Passed
 	case GetBuildResultBuildDispositionTransportKindMerged:
 		value = u.Merged
-	case GetBuildResultBuildDispositionTransportKindDropped:
-		value = u.Dropped
 	default:
 		return nil, fmt.Errorf("unexpected GetBuildResultBuildDispositionTransport branch %q", u.kind)
 	}
@@ -67364,7 +67208,6 @@ type GetTestWriterAssignmentResultTestWriterWorkTransport struct {
 	Findings    *GetTestWriterAssignmentResultTestWriterFindingsTransport
 	Accepted    *GetTestWriterAssignmentResultTestWriterAcceptedTransport
 	CouldNotRun *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport
-	Dropped     *GetTestWriterAssignmentResultTestWriterDroppedTransport
 	Replaced    *GetTestWriterAssignmentResultTestWriterReplacedTransport
 	Waiting     *GetTestWriterAssignmentResultTestWriterWaitingTransport
 	NoWork      *GetTestWriterAssignmentResultTestWriterNoWorkTransport
@@ -67380,7 +67223,6 @@ const (
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "findings"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "accepted"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun GetTestWriterAssignmentResultTestWriterWorkTransportKind = "could_not_run"
-	GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped     GetTestWriterAssignmentResultTestWriterWorkTransportKind = "dropped"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "replaced"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting     GetTestWriterAssignmentResultTestWriterWorkTransportKind = "waiting"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork      GetTestWriterAssignmentResultTestWriterWorkTransportKind = "no_work"
@@ -67505,25 +67347,6 @@ func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetCouldNotRun(va
 	u.CouldNotRun = value
 }
 
-// NewGetTestWriterAssignmentResultTestWriterWorkTransportDropped creates GetTestWriterAssignmentResultTestWriterWorkTransport with its dropped branch selected.
-func NewGetTestWriterAssignmentResultTestWriterWorkTransportDropped(value *GetTestWriterAssignmentResultTestWriterDroppedTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
-	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped, Dropped: value}
-}
-
-// AsDropped returns the dropped branch when it is selected.
-func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsDropped() (_ *GetTestWriterAssignmentResultTestWriterDroppedTransport, ok bool) {
-	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped {
-		return
-	}
-	return u.Dropped, true
-}
-
-// SetDropped selects the dropped branch.
-func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetDropped(value *GetTestWriterAssignmentResultTestWriterDroppedTransport) {
-	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped
-	u.Dropped = value
-}
-
 // NewGetTestWriterAssignmentResultTestWriterWorkTransportReplaced creates GetTestWriterAssignmentResultTestWriterWorkTransport with its replaced branch selected.
 func NewGetTestWriterAssignmentResultTestWriterWorkTransportReplaced(value *GetTestWriterAssignmentResultTestWriterReplacedTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
 	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced, Replaced: value}
@@ -67614,11 +67437,6 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
 		}
 		return nil
-	case GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped:
-		if u.Dropped == nil {
-			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
-		}
-		return nil
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced:
 		if u.Replaced == nil {
 			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
@@ -67637,7 +67455,7 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "GetTestWriterAssignmentResultTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReported), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetTestWriterAssignmentResultTestWriterWorkTransportKindStartup), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReported), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -67660,8 +67478,6 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) MarshalJSON() ([]b
 		value = u.Accepted
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun:
 		value = u.CouldNotRun
-	case GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped:
-		value = u.Dropped
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced:
 		value = u.Replaced
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting:
@@ -73183,7 +72999,6 @@ type ReportTestsFinishedResultTestWriterWorkTransport struct {
 	Findings    *ReportTestsFinishedResultTestWriterFindingsTransport
 	Accepted    *ReportTestsFinishedResultTestWriterAcceptedTransport
 	CouldNotRun *ReportTestsFinishedResultTestWriterCouldNotRunTransport
-	Dropped     *ReportTestsFinishedResultTestWriterDroppedTransport
 	Replaced    *ReportTestsFinishedResultTestWriterReplacedTransport
 	Waiting     *ReportTestsFinishedResultTestWriterWaitingTransport
 	NoWork      *ReportTestsFinishedResultTestWriterNoWorkTransport
@@ -73199,7 +73014,6 @@ const (
 	ReportTestsFinishedResultTestWriterWorkTransportKindFindings    ReportTestsFinishedResultTestWriterWorkTransportKind = "findings"
 	ReportTestsFinishedResultTestWriterWorkTransportKindAccepted    ReportTestsFinishedResultTestWriterWorkTransportKind = "accepted"
 	ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun ReportTestsFinishedResultTestWriterWorkTransportKind = "could_not_run"
-	ReportTestsFinishedResultTestWriterWorkTransportKindDropped     ReportTestsFinishedResultTestWriterWorkTransportKind = "dropped"
 	ReportTestsFinishedResultTestWriterWorkTransportKindReplaced    ReportTestsFinishedResultTestWriterWorkTransportKind = "replaced"
 	ReportTestsFinishedResultTestWriterWorkTransportKindWaiting     ReportTestsFinishedResultTestWriterWorkTransportKind = "waiting"
 	ReportTestsFinishedResultTestWriterWorkTransportKindNoWork      ReportTestsFinishedResultTestWriterWorkTransportKind = "no_work"
@@ -73324,25 +73138,6 @@ func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetCouldNotRun(value 
 	u.CouldNotRun = value
 }
 
-// NewReportTestsFinishedResultTestWriterWorkTransportDropped creates ReportTestsFinishedResultTestWriterWorkTransport with its dropped branch selected.
-func NewReportTestsFinishedResultTestWriterWorkTransportDropped(value *ReportTestsFinishedResultTestWriterDroppedTransport) ReportTestsFinishedResultTestWriterWorkTransport {
-	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindDropped, Dropped: value}
-}
-
-// AsDropped returns the dropped branch when it is selected.
-func (u ReportTestsFinishedResultTestWriterWorkTransport) AsDropped() (_ *ReportTestsFinishedResultTestWriterDroppedTransport, ok bool) {
-	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindDropped {
-		return
-	}
-	return u.Dropped, true
-}
-
-// SetDropped selects the dropped branch.
-func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetDropped(value *ReportTestsFinishedResultTestWriterDroppedTransport) {
-	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindDropped
-	u.Dropped = value
-}
-
 // NewReportTestsFinishedResultTestWriterWorkTransportReplaced creates ReportTestsFinishedResultTestWriterWorkTransport with its replaced branch selected.
 func NewReportTestsFinishedResultTestWriterWorkTransportReplaced(value *ReportTestsFinishedResultTestWriterReplacedTransport) ReportTestsFinishedResultTestWriterWorkTransport {
 	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindReplaced, Replaced: value}
@@ -73433,11 +73228,6 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
 		}
 		return nil
-	case ReportTestsFinishedResultTestWriterWorkTransportKindDropped:
-		if u.Dropped == nil {
-			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
-		}
-		return nil
 	case ReportTestsFinishedResultTestWriterWorkTransportKindReplaced:
 		if u.Replaced == nil {
 			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
@@ -73456,7 +73246,7 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "ReportTestsFinishedResultTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReportTestsFinishedResultTestWriterWorkTransportKindStartup), string(ReportTestsFinishedResultTestWriterWorkTransportKindAssigned), string(ReportTestsFinishedResultTestWriterWorkTransportKindReported), string(ReportTestsFinishedResultTestWriterWorkTransportKindFindings), string(ReportTestsFinishedResultTestWriterWorkTransportKindAccepted), string(ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun), string(ReportTestsFinishedResultTestWriterWorkTransportKindDropped), string(ReportTestsFinishedResultTestWriterWorkTransportKindReplaced), string(ReportTestsFinishedResultTestWriterWorkTransportKindWaiting), string(ReportTestsFinishedResultTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReportTestsFinishedResultTestWriterWorkTransportKindStartup), string(ReportTestsFinishedResultTestWriterWorkTransportKindAssigned), string(ReportTestsFinishedResultTestWriterWorkTransportKindReported), string(ReportTestsFinishedResultTestWriterWorkTransportKindFindings), string(ReportTestsFinishedResultTestWriterWorkTransportKindAccepted), string(ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun), string(ReportTestsFinishedResultTestWriterWorkTransportKindReplaced), string(ReportTestsFinishedResultTestWriterWorkTransportKindWaiting), string(ReportTestsFinishedResultTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -73479,8 +73269,6 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) MarshalJSON() ([]byte,
 		value = u.Accepted
 	case ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun:
 		value = u.CouldNotRun
-	case ReportTestsFinishedResultTestWriterWorkTransportKindDropped:
-		value = u.Dropped
 	case ReportTestsFinishedResultTestWriterWorkTransportKindReplaced:
 		value = u.Replaced
 	case ReportTestsFinishedResultTestWriterWorkTransportKindWaiting:
@@ -78500,8 +78288,7 @@ func EncodeGetBuildResult(in *highbay.ChangeBuild) ([]byte, error) {
 	var body *GetBuildResultTransport
 	{
 		body = &GetBuildResultTransport{
-			ChangeID:          &in.ChangeID,
-			DraftedBeforeDrop: &in.DraftedBeforeDrop,
+			ChangeID: &in.ChangeID,
 		}
 		var buildValue GetBuildResultChangeBuildStateTransport
 		switch string(in.Build.Kind()) {
@@ -79101,15 +78888,6 @@ func EncodeGetTestWriterAssignmentResult(in *highbay.TestWriterAssignmentOutcome
 			}
 			u := workValue
 			u.SetCouldNotRun((*GetTestWriterAssignmentResultTestWriterCouldNotRunTransport)(obj))
-			workValue = u
-		case "dropped":
-			actual, _ := in.Work.AsDropped()
-			var obj *GetTestWriterAssignmentResultTestWriterDroppedTransport
-			if actual != nil {
-				obj = encodeTestWriterDroppedToGetTestWriterAssignmentResultTestWriterDroppedTransport(actual)
-			}
-			u := workValue
-			u.SetDropped((*GetTestWriterAssignmentResultTestWriterDroppedTransport)(obj))
 			workValue = u
 		case "replaced":
 			actual, _ := in.Work.AsReplaced()
@@ -80495,15 +80273,6 @@ func EncodeReportTestsFinishedResult(in *highbay.TestWriterAssignmentOutcome) ([
 			}
 			u := workValue
 			u.SetCouldNotRun((*ReportTestsFinishedResultTestWriterCouldNotRunTransport)(obj))
-			workValue = u
-		case "dropped":
-			actual, _ := in.Work.AsDropped()
-			var obj *ReportTestsFinishedResultTestWriterDroppedTransport
-			if actual != nil {
-				obj = encodeTestWriterDroppedToReportTestsFinishedResultTestWriterDroppedTransport(actual)
-			}
-			u := workValue
-			u.SetDropped((*ReportTestsFinishedResultTestWriterDroppedTransport)(obj))
 			workValue = u
 		case "replaced":
 			actual, _ := in.Work.AsReplaced()
@@ -87313,16 +87082,6 @@ func encodeBuildAgreementToReviewVerificationResultBuildAgreementTransport(v *hi
 
 func encodeBuildBuildingToGetBuildResultBuildBuildingTransport(v *highbay.BuildBuilding) *GetBuildResultBuildBuildingTransport {
 	res := &GetBuildResultBuildBuildingTransport{}
-
-	return res
-}
-
-func encodeBuildDroppedToGetBuildResultBuildDroppedTransport(v *highbay.BuildDropped) *GetBuildResultBuildDroppedTransport {
-	res := &GetBuildResultBuildDroppedTransport{}
-	res.KeptBranches = make([]string, len(v.KeptBranches))
-	for i, val := range v.KeptBranches {
-		res.KeptBranches[i] = val
-	}
 
 	return res
 }
@@ -107900,15 +107659,6 @@ func encodeStartedBuildToGetBuildResultStartedBuildTransport(v *highbay.StartedB
 		u := takingValue
 		u.SetMerged((*GetBuildResultBuildMergedTransport)(obj))
 		takingValue = u
-	case "dropped":
-		actual, _ := v.Taking.AsDropped()
-		var obj *GetBuildResultBuildDroppedTransport
-		if actual != nil {
-			obj = encodeBuildDroppedToGetBuildResultBuildDroppedTransport(actual)
-		}
-		u := takingValue
-		u.SetDropped((*GetBuildResultBuildDroppedTransport)(obj))
-		takingValue = u
 	}
 	res.Taking = &takingValue
 
@@ -112251,26 +112001,6 @@ func encodeTestWriterCouldNotRunToReportTestsFinishedResultTestWriterCouldNotRun
 		Reason:          &v.Reason,
 		Step:            &v.Step,
 		CheckedAt:       &v.CheckedAt,
-	}
-
-	return res
-}
-
-func encodeTestWriterDroppedToGetTestWriterAssignmentResultTestWriterDroppedTransport(v *highbay.TestWriterDropped) *GetTestWriterAssignmentResultTestWriterDroppedTransport {
-	res := &GetTestWriterAssignmentResultTestWriterDroppedTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		Report:          &v.Report,
-	}
-
-	return res
-}
-
-func encodeTestWriterDroppedToReportTestsFinishedResultTestWriterDroppedTransport(v *highbay.TestWriterDropped) *ReportTestsFinishedResultTestWriterDroppedTransport {
-	res := &ReportTestsFinishedResultTestWriterDroppedTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		Report:          &v.Report,
 	}
 
 	return res

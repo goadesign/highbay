@@ -66,10 +66,10 @@ func TestUpdateDependenciesKeepsStoppedBase(t *testing.T) {
 	assert.Empty(t, productionBuildGit(t, cp.currentWorkspaceDir(), "branch", "--list", testwriter.BaseBranch(1, 1)))
 }
 
-// TestStudioDropWhileResolvingDependencies observes a Builder resolving root
+// TestStudioCloseWhileResolvingDependencies observes a Builder resolving root
 // dependencies while the user drops the build. The older caller must stop at
 // the saved drop decision, before it can publish a new base or update a copy.
-func TestStudioDropWhileResolvingDependencies(t *testing.T) {
+func TestStudioCloseWhileResolvingDependencies(t *testing.T) {
 
 	resolving, resume := make(chan error, 1), make(chan struct{})
 	release := sync.OnceFunc(func() { close(resume) })
@@ -117,13 +117,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: card.ChangeID, StartedAt: started.Build.StartedAt,
-	})
-	require.NoError(t, err)
-	droppedStarted, ok := dropped.Build.AsStarted()
-	require.True(t, ok)
-	require.Equal(t, genhighbay.BuildDispositionKindDropped, droppedStarted.Taking.Kind())
+	require.NoError(t, closeFixtureBuild(cp, user, card.ChangeID, started.Build.StartedAt))
 	release()
 	assert.Error(t, <-done, "the old Builder call must refuse publication after the drop")
 

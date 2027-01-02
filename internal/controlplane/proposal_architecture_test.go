@@ -456,7 +456,7 @@ func newProposalArchitectureFixture(t *testing.T, allowedPackages ...string) pro
 	record := loadMetadataRecord(t, cp, card.ChangeID)
 	record.baselineCommit = commit
 	record.madeFrom.Start.ProjectCommit = commit
-	record.dependencyReview, err = cp.readDependencyChangesAt(t.Context(), repo, record.designCommit, record.madeFrom)
+	record.dependencyReview, err = fixtureDependencyChanges(cp, t.Context(), repo, record.designCommit, record.madeFrom)
 	require.NoError(t, err)
 	record.systemEval = &designeval.SystemEvaluation{
 		Outcome:          designeval.OutcomeSucceeded,

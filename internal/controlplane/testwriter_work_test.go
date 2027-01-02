@@ -256,57 +256,6 @@ func TestReportRefusesIDOutsideScenarioCandidates(t *testing.T) {
 	assert.Empty(t, outcome.NextActions, "the verdict is delivered through Project channel")
 }
 
-// TestTestWriterWorkReadDroppedWaitsOnceRead checks that a drop owes one
-// notice even after the assignment was read. Recovery reads still return
-// the drop, after waiting for a newer build.
-func TestTestWriterWorkReadDroppedWaitsOnceRead(t *testing.T) {
-	cp := newBuildControlPlane(t, Options{})
-	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
-	card := buildableChange(t, cp, "chg")
-	saved := saveAssignedBuildFixture(t, cp, card)
-	writer := asCaller("alice@example.com", CallerTestWriter)
-
-	require.Equal(t, genhighbay.TestWriterWorkKindAssigned,
-		testWriterOutcome(t, cp, writer).Work.Kind())
-	_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser),
-		&genhighbay.DropBuildPayload{ChangeID: card.ChangeID, StartedAt: verdictTime(saved.StartedAt)})
-	require.NoError(t, err)
-	owed, err := cp.assignmentGenerations(t.Context())
-	require.NoError(t, err)
-	unreadForTester := 0
-	for _, notice := range owed.Unread {
-		if notice.Role == "test_writer" {
-			unreadForTester++
-		}
-	}
-	require.Equal(t, 1, unreadForTester)
-
-	// The first dropped read must serve the news at once, not after waiting
-	// out its bound. Give that one read a long bound and assert it returns
-	// within seconds: a read that wrongly waits fails clearly, and a correct
-	// read passes with a wide margin even on a loaded runner. Repeat reads
-	// keep the short bound above.
-	cp.assignmentWait = 30 * time.Second
-	start := time.Now()
-	first := testWriterOutcome(t, cp, writer)
-	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, first.Work.Kind())
-	assert.Less(t, time.Since(start), 5*time.Second, "the first dropped read serves the news at once")
-	cp.assignmentWait = 400 * time.Millisecond
-	assert.Empty(t, first.NextActions)
-	after, err := cp.assignmentGenerations(t.Context())
-	require.NoError(t, err)
-	for _, notice := range after.Unread {
-		assert.NotEqual(t, "test_writer", notice.Role, "the Tester read the drop")
-	}
-
-	start = time.Now()
-	second := testWriterOutcome(t, cp, writer)
-	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, second.Work.Kind())
-	assert.GreaterOrEqual(t, time.Since(start), 350*time.Millisecond,
-		"a dropped cycle already read waits for the next news instead of spinning")
-
-}
-
 // TestTestWriterWorkCouldNotRunWaitsOnceRead proves the same waiting rule
 // for a check that could not run: once the verdict has been read, reads
 // wait server-side for the next news, and the Tester has no calls to make.
@@ -363,7 +312,7 @@ func TestTestWriterWorkWaitsWhenTesterCheckHoldsCopy(t *testing.T) {
 			}
 			snap := cp.testWriterWork(t.Context(), projectBuilds{
 				Current: &build, TesterCheck: seedTesterCheckOp(t, cp, prior, tc.mode),
-			}, madeFromRecord{}, false)
+			})
 			assert.Equal(t, tc.wantKind, snap.kind)
 			assert.Equal(t, tc.wantReason, snap.waitingReason)
 		})

@@ -63,11 +63,10 @@ type teamServiceFixture struct {
 	supervise    func(context.Context, AssignmentReader) error
 	// Action hooks return owner refusals without a terminal or external process.
 	register         func(context.Context, BuildFolders) error
-	start            func(context.Context) (*genhighbay.ProjectTeam, error)
+	start            func(context.Context) error
 	ensureSkeptic    func(context.Context) error
 	options          func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
 	installedOptions func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
-	dismiss          func(context.Context, string) error
 	askPerson        func(context.Context, string, string, string, string, *genhighbay.PersonQuestionSubject) (*genhighbay.AskPersonResult, error)
 	withdrawQuestion func(context.Context, string, string, string, string) (*genhighbay.WithdrawQuestionResult, error)
 	dismissQuestion  func(context.Context, string) error
@@ -172,9 +171,6 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 	}
 	if copy.MaxParallelBuilders == 0 {
 		copy.MaxParallelBuilders = 4
-	}
-	if copy.DismissedNotices == nil {
-		copy.DismissedNotices = []string{}
 	}
 	return &copy, nil
 }
@@ -407,23 +403,16 @@ func fixtureTeamMessage(text string) *genhighbay.TeamMessage {
 	}
 }
 
-// StartAgents records the authorized action without starting any process.
-func (f *teamServiceFixture) StartAgents(ctx context.Context, choices map[string]*genhighbay.RoleAgentChoice) (*genhighbay.ProjectTeam, error) {
+// StartBuildWorkers records the fixture's worker start without launching a process.
+func (f *teamServiceFixture) StartBuildWorkers(ctx context.Context, _ genhighbay.BuildTargetID) error {
 	f.mu.Lock()
 	f.calls = append(f.calls, "start")
-	f.choices = choices
 	start := f.start
 	f.mu.Unlock()
 	if start != nil {
 		return start(ctx)
 	}
-	return &genhighbay.ProjectTeam{Team: "team", Step: "The fixture agents have started.", Roles: []*genhighbay.ProjectTeamRole{}}, nil
-}
-
-// StartBuildWorkers records the fixture's worker start without launching a process.
-func (f *teamServiceFixture) StartBuildWorkers(ctx context.Context, _ genhighbay.BuildTargetID) error {
-	_, err := f.StartAgents(ctx, nil)
-	return err
+	return nil
 }
 
 // workerStarts counts the agent starts the fixture recorded so far.
@@ -630,22 +619,6 @@ func fixtureAgentOptions() []*genhighbay.InstalledAgentOption {
 			ModelSupported:      true, ThinkingSupported: true,
 			YoloSupported: true, YoloEffect: &claudePermissions},
 	}
-}
-
-// DismissNotice persists an immutable snapshot replacement without outside effects.
-func (f *teamServiceFixture) DismissNotice(ctx context.Context, notice string) error {
-	f.mu.Lock()
-	dismiss := f.dismiss
-	f.mu.Unlock()
-	if dismiss != nil {
-		if err := dismiss(ctx, notice); err != nil {
-			return err
-		}
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.snapshot.DismissedNotices = append(append([]string{}, f.snapshot.DismissedNotices...), notice)
-	return nil
 }
 
 // AskPersonQuestion records the ask and returns one saved open question.
@@ -950,12 +923,11 @@ func TestTeamUserTransport(t *testing.T) {
 		{"GET", "/team", ""},
 		{"GET", "/team/conversation", ""},
 		{"POST", "/team/messages", `{"to":"builder","text":"Please rerun the checks."}`},
-		{"POST", "/team/agents", `{}`},
+		{"POST", "/team/roles/guide/start", `{}`},
 		{"POST", "/team/roles/builder/restart", `{"agent_handle":"agent-1","managed_terminal_ids":[]}`},
 		{"POST", "/team/roles/builder/terminal-ticket?agent_handle=builder-fixture", ""},
 		{"GET", "/team/agent-options", ""},
 		{"GET", "/team/installed-agents", ""},
-		{"POST", "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
 	}
 	for _, kind := range []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerTestWriter, CallerManagement} {
 		t.Run(string(kind), func(t *testing.T) {
@@ -977,7 +949,7 @@ func TestTeamUserTransport(t *testing.T) {
 			}
 			if kind == CallerUser {
 				assert.Equal(t, []string{
-					"read", "conversation", "send:builder", "start",
+					"read", "conversation", "send:builder", "start-role:guide",
 					"restart:builder:saved", "ticket:builder",
 				}, f.recorded())
 			} else {
@@ -1006,12 +978,6 @@ func TestTeamUserTransport(t *testing.T) {
 			owner: &teamServiceFixture{restartErr: genhighbay.MakeRoleNotRunning(
 				errors.New("that role runs in a session Highbay did not start; restart it there"),
 			)},
-		},
-		{
-			name: "team_unavailable", path: "/team/agents", body: `{}`, call: "start", status: http.StatusServiceUnavailable,
-			owner: &teamServiceFixture{start: func(context.Context) (*genhighbay.ProjectTeam, error) {
-				return nil, genhighbay.MakeTeamUnavailable(errors.New("run chorus status to see the error (highbay up installs and starts it), then try again"))
-			}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1089,7 +1055,7 @@ func TestTeamAgentChangeListDescription(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &catalog))
 	found := false
 	for _, tool := range catalog.Tools {
-		assert.NotContains(t, []string{"get_team", "show_team_pane", "start_team_agents"}, tool.Name)
+		assert.NotContains(t, []string{"get_team", "show_team_pane"}, tool.Name)
 		if tool.Name == "list_changes" {
 			found = true
 			assert.NotContains(t, tool.Description, "get_team")
@@ -1110,7 +1076,7 @@ func TestTeamUserResourceOwner(t *testing.T) {
 		return Principal{ID: "bob", Kind: CallerUser}, nil
 	})
 	for _, request := range []struct{ method, path, body string }{
-		{"GET", "/team", ""}, {"POST", "/team/agents", `{}`},
+		{"GET", "/team", ""}, {"POST", "/team/roles/guide/start", `{}`},
 	} {
 		response := httptest.NewRecorder()
 		req := httptest.NewRequest(request.method, request.path, strings.NewReader(request.body))
@@ -1533,9 +1499,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, active.Dropped)
 	require.Len(t, active.Unread, 2)
 
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: dropCard.ChangeID, StartedAt: droppedStart.StartedAt.Format(time.RFC3339Nano),
-	})
+	err = closeFixtureBuild(cp, user, dropCard.ChangeID, droppedStart.StartedAt.Format(time.RFC3339Nano))
 	require.NoError(t, err)
 	afterDrop, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
@@ -1543,20 +1507,15 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, afterDrop.TestWriterHasWork)
 	assert.Equal(t, active.BuildIdentity, afterDrop.BuildIdentity)
 	assert.True(t, afterDrop.Dropped)
-	// Both roles observe the end of the Build even though neither has work.
-	require.Len(t, afterDrop.Unread, 2)
+	require.Len(t, afterDrop.Unread, 1)
 	assert.Equal(t, "builder", afterDrop.Unread[0].Role)
 	assert.Equal(t, NoticeBuilderBuildEnded, afterDrop.Unread[0].NoticeKind)
-	assert.Equal(t, "test_writer", afterDrop.Unread[1].Role)
 	ended, err := cp.GetBuilderAssignment(builder)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.BuilderWorkKindDropped, ended.Work.Kind())
 	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, wList.Work.Kind(), "the work read reports the drop the test writer has not read")
-	consumed, err := getTestWriterOutcome(cp, writer)
-	require.NoError(t, err)
-	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, consumed.Work.Kind(), "the drop stays this cycle's outcome until a newer build supersedes it")
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
 
 	// 3. Start a new build after the drop and check every test-writer state:
 	// assigned, reported, needs_changes, and could_not_run all count as work;

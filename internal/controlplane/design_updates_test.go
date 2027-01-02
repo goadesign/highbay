@@ -895,16 +895,13 @@ var _ = Story("starter", func() {
 	}
 	cp.mu.RLock()
 	buildsSnap, loadBuildsErr := cp.cards.loadProjectBuilds()
-	provSnap, _, loadProvErr := cp.cards.loadMadeFrom()
 	negPlacements, negErr := cp.projectAgreements(
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, omittedRec},
 		buildsSnap,
-		provSnap,
 	)
 	cp.mu.RUnlock()
 	require.NoError(t, loadBuildsErr)
-	require.NoError(t, loadProvErr)
 	require.NoError(t, negErr)
 	assert.Empty(t, negPlacements.Ready)
 	require.Len(t, negPlacements.Preparing, 1)
@@ -932,7 +929,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, interveningRec},
 		buildsSnap,
-		provSnap,
 	)
 	cp.mu.RUnlock()
 	require.NoError(t, interveningErr)
@@ -985,7 +981,6 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, heldRec, twoMergeSuccessorRec},
 		twoMergesBuilds,
-		provSnap,
 	)
 	cp.mu.RUnlock()
 	require.NoError(t, twoMergeErr)
@@ -1020,13 +1015,11 @@ var _ = Story("starter", func() {
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, heldRec, outOfOrderRec},
 		twoMergesBuilds,
-		provSnap,
 	)
 	earlierSeqPlacements, earlierSeqErr := cp.projectAgreements(
 		t.Context(),
 		[]storedChangeCard{agreed1Rec, earlierSeqRec},
 		buildsSnap,
-		provSnap,
 	)
 	cp.mu.RUnlock()
 	require.NoError(t, outOfOrderErr)

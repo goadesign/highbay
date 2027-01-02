@@ -47,16 +47,13 @@ type dependencyFailure struct {
 }
 
 // agreementDependencyCheck holds a proposal's comparison before Agreement
-// takes the card lock. A dropped Build can also reuse an earlier comparison.
+// takes the card lock.
 type agreementDependencyCheck struct {
 	// proposal names the exact saved sources that supplied this check.
 	proposal storedRevision
 	// review and err are the result of comparing those sources.
 	review *savedDependencyReview
 	err    error
-	// priorDesign is the earlier agreement checked for a dropped Build.
-	priorDesign        string
-	priorMatchesReview bool
 }
 
 const (
@@ -274,23 +271,14 @@ func (c *ControlPlane) readProposalDependencyChanges(
 	return review, nil
 }
 
-// checkAgreementDependencies reads the proposal's exact dependencies without
-// holding the card lock. The dropped Build path can compare its prior design
-// on this proposal's project commit to see if a new Agreement is required.
+// checkAgreementDependencies reads the proposal's exact dependencies without the card lock.
 func (c *ControlPlane) checkAgreementDependencies(
-	ctx context.Context, workspace string, revision storedRevision, priorDesign string,
+	ctx context.Context, workspace string, revision storedRevision,
 ) agreementDependencyCheck {
 	review, err := c.readProposalDependencyChanges(ctx, workspace, revision)
 	check := agreementDependencyCheck{proposal: revision, review: review, err: err}
 	if err != nil {
 		recordProposalComparisonError(ctx, err, "read proposal dependency comparison for Agreement")
-	}
-	if revision.madeFrom != nil && revision.madeFrom.Start.Dropped != nil && priorDesign != revision.designCommit {
-		check.priorDesign = priorDesign
-		if err == nil {
-			prior, err := c.readDependencyChangesAt(ctx, workspace, priorDesign, revision.madeFrom)
-			check.priorMatchesReview = err == nil && sameDependencyReview(prior, review)
-		}
 	}
 	return check
 }
@@ -298,11 +286,10 @@ func (c *ControlPlane) checkAgreementDependencies(
 // admit accepts the read result only for the same saved evidence and source.
 // The caller holds the card lock and has already checked the proposal revision.
 func (check agreementDependencyCheck) admit(
-	current storedRevision, priorDesign string, recoverPrior bool,
-) (*savedDependencyReview, bool, error) {
-	if !sameProposalDependencySource(check.proposal, current) ||
-		recoverPrior && current.designCommit != priorDesign && check.priorDesign != priorDesign {
-		return nil, false, genhighbay.MakeConflict(errors.New(
+	current storedRevision,
+) (*savedDependencyReview, error) {
+	if !sameProposalDependencySource(check.proposal, current) {
+		return nil, genhighbay.MakeConflict(errors.New(
 			"The proposal changed while Highbay checked its dependencies. Reopen the proposal before agreeing.",
 		))
 	}
@@ -311,12 +298,11 @@ func (check agreementDependencyCheck) admit(
 		// only what stopped this attempt. The proposal shows what to do now.
 		refusal := errors.New("Highbay didn’t save this agreement. It " + dependencyComparisonFailure(current, check.err).cause)
 		if missingProposalComparison(check.err) {
-			return nil, false, genhighbay.MakeUnprocessable(refusal)
+			return nil, genhighbay.MakeUnprocessable(refusal)
 		}
-		return nil, false, genhighbay.MakeUnavailable(refusal)
+		return nil, genhighbay.MakeUnavailable(refusal)
 	}
-	keepsPrior := recoverPrior && (current.designCommit == priorDesign || check.priorMatchesReview)
-	return check.review, keepsPrior, nil
+	return check.review, nil
 }
 
 // sameProposalDependencySource compares the saved inputs of Agreement and
@@ -333,20 +319,6 @@ func sameProposalDependencySource(checked, current storedRevision) bool {
 	}
 	return checked.madeFrom.Start.ProjectCommit == current.madeFrom.Start.ProjectCommit &&
 		checked.madeFrom.projectCommit() == current.madeFrom.projectCommit()
-}
-
-// readDependencyChangesAt compares the saved design to its exact project basis.
-// Agreement recovery also uses it to compare the prior design on a new basis.
-func (c *ControlPlane) readDependencyChangesAt(
-	ctx context.Context, workspace, designCommit string, basis *madeFromSnapshot,
-) (*savedDependencyReview, error) {
-	ctx, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
-	agreed, err := readDependencyManifests(ctx, filepath.Join(c.cards.dir, designRepoName), "", designCommit, dependencyFiles[:])
-	if err != nil {
-		return nil, err
-	}
-	return compareProposalDependencies(ctx, workspace, basis, agreed)
 }
 
 // compareProposalDependencies returns the changes Build applies on the

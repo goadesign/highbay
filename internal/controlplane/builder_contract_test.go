@@ -44,13 +44,6 @@ func (s refusalContractService) AddToBuild(
 	return nil, s.refusal
 }
 
-// DropBuild returns the test's stale-page refusal without changing a build.
-func (s refusalContractService) DropBuild(
-	context.Context, *genhighbay.DropBuildPayload,
-) (*genhighbay.ChangeBuild, error) {
-	return nil, s.refusal
-}
-
 // GetBuilderAssignment returns the test's working-copy refusal without marking a read.
 func (s refusalContractService) GetBuilderAssignment(
 	context.Context,
@@ -58,14 +51,12 @@ func (s refusalContractService) GetBuilderAssignment(
 	return nil, s.refusal
 }
 
-// TestBuilderCopyRefusalsRoundTripThroughHTTP preserves typed recovery facts,
-// including the exact build identity a stale page must show before Drop.
+// TestBuilderCopyRefusalsRoundTripThroughHTTP preserves typed recovery facts.
 func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	card := buildableChange(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, card)
-	started := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), card.ChangeID)
 	branch, own := "'work'", "highbay/build-2"
 	cases := []struct {
 		name, operation string
@@ -74,9 +65,6 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 	}{
 		{name: "target_changed", operation: "start", role: CallerUser,
 			refusal: &genhighbay.BuildTargetChanged{Name: "target_changed", Message: "Review the new target."}},
-		{name: "build_changed", operation: "drop", role: CallerUser},
-		{name: "drafted_before_drop", operation: "start", role: CallerUser,
-			refusal: genhighbay.MakeDraftedBeforeDrop(errors.New("A build was dropped; refresh the draft."))},
 		{name: "design_changed_outside", operation: "start", role: CallerUser,
 			refusal: genhighbay.MakeDesignChangedOutside(errors.New("Ask the user to commit, then refresh."))},
 		{name: "copy_off_branch", operation: "read", role: CallerBuilder,
@@ -89,12 +77,6 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			refusal := tc.refusal
-			if refusal == nil {
-				refusal = &genhighbay.OpenBuildRefusal{
-					Name: tc.name, Message: "The shown build changed; read its facts before dropping it.",
-					ChangeID: "chg", Build: started,
-				}
-			}
 			service := refusalContractService{Service: cp, refusal: refusal}
 			server := httptest.NewServer(NewHTTPHandler(service,
 				func(*http.Request) (Principal, error) {
@@ -114,10 +96,6 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 					Agreements: []*genhighbay.BuildAgreement{{ChangeID: "chg", RequestRevision: card.RequestRevision}},
 					Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
 				})
-			case "drop":
-				_, err = client.DropBuild()(t.Context(), &genhighbay.DropBuildPayload{
-					ChangeID: "chg", StartedAt: started.StartedAt,
-				})
 			case "read":
 				_, err = client.GetBuilderAssignment()(t.Context(), nil)
 			}
@@ -125,10 +103,6 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 			switch wanted := refusal.(type) {
 			case *genhighbay.BuildTargetChanged:
 				var actual *genhighbay.BuildTargetChanged
-				require.ErrorAs(t, err, &actual)
-				assert.Equal(t, wanted, actual)
-			case *genhighbay.OpenBuildRefusal:
-				var actual *genhighbay.OpenBuildRefusal
 				require.ErrorAs(t, err, &actual)
 				assert.Equal(t, wanted, actual)
 			case *genhighbay.CopyOffBranch:
@@ -156,7 +130,6 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 	t.Parallel()
 	copyRefusal := &genhighbay.CopyOffBranch{Name: "copy_off_branch", Message: "Read again."}
-	openRefusal := &genhighbay.OpenBuildRefusal{Name: "build_changed", Message: "Merge or drop."}
 	cases := []struct {
 		name  string
 		err   error
@@ -165,8 +138,6 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 		{name: "copy refusal", err: copyRefusal},
 		{name: "wrapped copy refusal", err: fmt.Errorf("read assignment: %w", copyRefusal)},
 		{name: "single joined copy refusal", err: errors.Join(copyRefusal)},
-		{name: "open build refusal", err: openRefusal},
-		{name: "wrapped open build refusal", err: fmt.Errorf("start build: %w", openRefusal)},
 		{name: "stale target refusal", err: buildTargetChanged(nil)},
 		{name: "answer changed refusal", err: &genhighbay.AnswerChangeConflict{Name: "answer_changed"}},
 		{name: "unreadable saved state", err: &genhighbay.UnreadableSavedState{Name: "saved_state_unreadable"}, fault: true},
@@ -175,7 +146,7 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 			genhighbay.MakeConflict(errors.New("Read again.")))},
 		{name: "joined storage failure", err: errors.Join(copyRefusal, errors.New("storage failed")), fault: true},
 		{name: "joined cleanup failure", err: fmt.Errorf("read assignment: %w",
-			errors.Join(openRefusal, errors.New("cleanup failed"))), fault: true},
+			errors.Join(buildTargetChanged(nil), errors.New("cleanup failed"))), fault: true},
 		{name: "joined standard refusal and storage failure", err: errors.Join(
 			genhighbay.MakeConflict(errors.New("Read again.")), errors.New("storage failed")), fault: true},
 		{name: "unexpected failure", err: errors.New("storage failed"), fault: true},
@@ -346,9 +317,9 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, testWriterOutcome(t, cp, tester).Work.Kind())
 }
 
-// TestBuilderCopyOperationsKeepTheirRoles proves that Drop reports no open
-// build while only the guide may update the real draft through HTTP.
-func TestBuilderCopyOperationsKeepTheirRoles(t *testing.T) {
+// TestOnlyGuideCanUpdateDraft checks the HTTP and MCP permissions for updating
+// the project's ordinary design draft.
+func TestOnlyGuideCanUpdateDraft(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	buildableChange(t, cp, "chg")
@@ -356,22 +327,13 @@ func TestBuilderCopyOperationsKeepTheirRoles(t *testing.T) {
 	for _, role := range []string{"user", "guide", "builder", "tests"} {
 		t.Run(role, func(t *testing.T) {
 			listed := listToolNames(t, server.URL, role)
-			assert.False(t, listed["drop_build"])
 			assert.Equal(t, role == "guide", listed["update_draft"])
-			for _, op := range []struct{ path, body, caller string }{
-				{path: "/changes/chg/build/drop", body: `{"started_at":"2026-01-02T03:04:05Z"}`, caller: "user"},
-				{path: "/workspace/draft/update", caller: "guide"},
-			} {
-				status, body := httpCall(t, server.URL, role, http.MethodPost, op.path, op.body)
-				if role == op.caller && op.caller == "user" {
-					assert.Equal(t, http.StatusNotFound, status, body)
-					assert.Contains(t, body, "no open build")
-				} else if role == op.caller {
-					assert.Equal(t, http.StatusOK, status, body)
-					assert.Contains(t, body, "draft_folder")
-				} else {
-					assert.Equal(t, http.StatusForbidden, status, body)
-				}
+			status, body := httpCall(t, server.URL, role, http.MethodPost, "/workspace/draft/update", "")
+			if role == "guide" {
+				assert.Equal(t, http.StatusOK, status, body)
+				assert.Contains(t, body, "draft_folder")
+			} else {
+				assert.Equal(t, http.StatusForbidden, status, body)
 			}
 			assertNoBuildSaved(t, cp, "chg")
 		})

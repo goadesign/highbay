@@ -2089,7 +2089,6 @@ type BuildDisposition struct {
 	verificationUnreadable *BuildVerificationUnreadable
 	passed                 *BuildPassed
 	merged                 *BuildMerged
-	dropped                *BuildDropped
 }
 
 // BuildDispositionKind records which BuildDisposition branch is selected.
@@ -2104,8 +2103,6 @@ const (
 	BuildDispositionKindPassed BuildDispositionKind = "passed"
 	// BuildDispositionKindMerged identifies the merged branch.
 	BuildDispositionKindMerged BuildDispositionKind = "merged"
-	// BuildDispositionKindDropped identifies the dropped branch.
-	BuildDispositionKindDropped BuildDispositionKind = "dropped"
 )
 
 // Kind returns the selected branch.
@@ -2209,30 +2206,6 @@ func (u *BuildDisposition) SetMerged(v *BuildMerged) {
 	}
 }
 
-// NewBuildDispositionDropped constructs BuildDisposition with the dropped branch set.
-func NewBuildDispositionDropped(v *BuildDropped) BuildDisposition {
-	return BuildDisposition{
-		kind:    BuildDispositionKindDropped,
-		dropped: v,
-	}
-}
-
-// AsDropped returns the value when the dropped branch is selected.
-func (u BuildDisposition) AsDropped() (_ *BuildDropped, ok bool) {
-	if u.kind != BuildDispositionKindDropped {
-		return
-	}
-	return u.dropped, true
-}
-
-// SetDropped selects the dropped branch and stores v.
-func (u *BuildDisposition) SetDropped(v *BuildDropped) {
-	*u = BuildDisposition{
-		kind:    BuildDispositionKindDropped,
-		dropped: v,
-	}
-}
-
 // Validate ensures exactly one valid branch is selected.
 func (u BuildDisposition) Validate() error {
 	_, err := u.Value()
@@ -2249,7 +2222,6 @@ func (u BuildDisposition) Value() (any, error) {
 			string(BuildDispositionKindVerificationUnreadable),
 			string(BuildDispositionKindPassed),
 			string(BuildDispositionKindMerged),
-			string(BuildDispositionKindDropped),
 		})
 	case BuildDispositionKindBuilding:
 		if u.building == nil {
@@ -2271,18 +2243,12 @@ func (u BuildDisposition) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildDisposition")
 		}
 		return u.merged, nil
-	case BuildDispositionKindDropped:
-		if u.dropped == nil {
-			return nil, goa.MissingFieldError("value", "BuildDisposition")
-		}
-		return u.dropped, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(BuildDispositionKindBuilding),
 			string(BuildDispositionKindVerificationUnreadable),
 			string(BuildDispositionKindPassed),
 			string(BuildDispositionKindMerged),
-			string(BuildDispositionKindDropped),
 		})
 	}
 }
@@ -2366,12 +2332,6 @@ func (u *BuildDisposition) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetMerged(v)
-	case string(BuildDispositionKindDropped):
-		var v *BuildDropped
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetDropped(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "BuildDisposition")
@@ -2381,7 +2341,6 @@ func (u *BuildDisposition) UnmarshalJSON(data []byte) error {
 			string(BuildDispositionKindVerificationUnreadable),
 			string(BuildDispositionKindPassed),
 			string(BuildDispositionKindMerged),
-			string(BuildDispositionKindDropped),
 		})
 	}
 	return nil
@@ -11853,7 +11812,6 @@ type TestWriterWork struct {
 	findings    *TestWriterFindings
 	accepted    *TestWriterAccepted
 	couldNotRun *TestWriterCouldNotRun
-	dropped     *TestWriterDropped
 	replaced    *TestWriterReplaced
 	waiting     *TestWriterWaiting
 	noWork      *TestWriterNoWork
@@ -11875,8 +11833,6 @@ const (
 	TestWriterWorkKindAccepted TestWriterWorkKind = "accepted"
 	// TestWriterWorkKindCouldNotRun identifies the could_not_run branch.
 	TestWriterWorkKindCouldNotRun TestWriterWorkKind = "could_not_run"
-	// TestWriterWorkKindDropped identifies the dropped branch.
-	TestWriterWorkKindDropped TestWriterWorkKind = "dropped"
 	// TestWriterWorkKindReplaced identifies the replaced branch.
 	TestWriterWorkKindReplaced TestWriterWorkKind = "replaced"
 	// TestWriterWorkKindWaiting identifies the waiting branch.
@@ -12034,30 +11990,6 @@ func (u *TestWriterWork) SetCouldNotRun(v *TestWriterCouldNotRun) {
 	}
 }
 
-// NewTestWriterWorkDropped constructs TestWriterWork with the dropped branch set.
-func NewTestWriterWorkDropped(v *TestWriterDropped) TestWriterWork {
-	return TestWriterWork{
-		kind:    TestWriterWorkKindDropped,
-		dropped: v,
-	}
-}
-
-// AsDropped returns the value when the dropped branch is selected.
-func (u TestWriterWork) AsDropped() (_ *TestWriterDropped, ok bool) {
-	if u.kind != TestWriterWorkKindDropped {
-		return
-	}
-	return u.dropped, true
-}
-
-// SetDropped selects the dropped branch and stores v.
-func (u *TestWriterWork) SetDropped(v *TestWriterDropped) {
-	*u = TestWriterWork{
-		kind:    TestWriterWorkKindDropped,
-		dropped: v,
-	}
-}
-
 // NewTestWriterWorkReplaced constructs TestWriterWork with the replaced branch set.
 func NewTestWriterWorkReplaced(v *TestWriterReplaced) TestWriterWork {
 	return TestWriterWork{
@@ -12148,7 +12080,6 @@ func (u TestWriterWork) Value() (any, error) {
 			string(TestWriterWorkKindFindings),
 			string(TestWriterWorkKindAccepted),
 			string(TestWriterWorkKindCouldNotRun),
-			string(TestWriterWorkKindDropped),
 			string(TestWriterWorkKindReplaced),
 			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),
@@ -12183,11 +12114,6 @@ func (u TestWriterWork) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TestWriterWork")
 		}
 		return u.couldNotRun, nil
-	case TestWriterWorkKindDropped:
-		if u.dropped == nil {
-			return nil, goa.MissingFieldError("value", "TestWriterWork")
-		}
-		return u.dropped, nil
 	case TestWriterWorkKindReplaced:
 		if u.replaced == nil {
 			return nil, goa.MissingFieldError("value", "TestWriterWork")
@@ -12211,7 +12137,6 @@ func (u TestWriterWork) Value() (any, error) {
 			string(TestWriterWorkKindFindings),
 			string(TestWriterWorkKindAccepted),
 			string(TestWriterWorkKindCouldNotRun),
-			string(TestWriterWorkKindDropped),
 			string(TestWriterWorkKindReplaced),
 			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),
@@ -12310,12 +12235,6 @@ func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetCouldNotRun(v)
-	case string(TestWriterWorkKindDropped):
-		var v *TestWriterDropped
-		if err := json.Unmarshal(raw.Value, &v); err != nil {
-			return err
-		}
-		u.SetDropped(v)
 	case string(TestWriterWorkKindReplaced):
 		var v *TestWriterReplaced
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -12345,7 +12264,6 @@ func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
 			string(TestWriterWorkKindFindings),
 			string(TestWriterWorkKindAccepted),
 			string(TestWriterWorkKindCouldNotRun),
-			string(TestWriterWorkKindDropped),
 			string(TestWriterWorkKindReplaced),
 			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),

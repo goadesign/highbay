@@ -34,7 +34,7 @@ const (
 	// controlPlanePackage, without its tests and the packages below it. Nobody
 	// can read that package as a whole, so it may only shrink. Lower the number
 	// when code moves out.
-	controlPlaneLineCeiling = 106465
+	controlPlaneLineCeiling = 105560
 )
 
 // legacyLineCeilings caps the 5 pre-existing handwritten files above 1,000 lines

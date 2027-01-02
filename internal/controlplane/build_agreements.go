@@ -36,7 +36,6 @@ func (c *ControlPlane) projectAgreements(
 	ctx context.Context,
 	records []storedChangeCard,
 	state projectBuilds,
-	provenance madeFromRecord,
 	checkable ...*buildTarget,
 ) (agreementPlacements, error) {
 	groups := agreementPlacements{
@@ -66,7 +65,7 @@ func (c *ControlPlane) projectAgreements(
 			member[agreement] = struct{}{}
 		}
 	}
-	if state.Current != nil && !buildDropped(provenance, *state.Current) {
+	if state.Current != nil {
 		if target := state.Current.newestAcceptedTarget(); target != nil {
 			visible = append(visible, target.Agreements...)
 			for _, accepted := range target.Agreements {
@@ -133,10 +132,6 @@ func (c *ControlPlane) projectAgreements(
 		}
 		visible = append(visible, agreement)
 		reference := agreement.reference()
-		if draftedBeforeDrop(record, provenance) {
-			groups.Preparing = append(groups.Preparing, reference)
-			continue
-		}
 		basis := changeRevisions(record.card.BasedOn)
 		draftCommit := record.madeFrom.projectCommit()
 		reconciled, err := c.reconcileMergedTargets(ctx, record, revision, basis, draftCommit, mergedTargets, cards)

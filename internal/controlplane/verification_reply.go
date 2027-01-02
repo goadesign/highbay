@@ -45,11 +45,7 @@ func (c *ControlPlane) verificationReplySource(
 	if !found || build.LastRepairedRunID != reply.RunID {
 		return VerificationReplySource{}, stale
 	}
-	active, err := c.activeBuildFound(build, found)
-	if err != nil {
-		return VerificationReplySource{}, err
-	}
-	if !active || !c.usableBuild(build) {
+	if !c.usableBuild(build) {
 		return VerificationReplySource{}, stale
 	}
 	record, err := c.ownedCardWorkflow(c.team.Owner, build.ChangeID)

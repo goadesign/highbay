@@ -422,9 +422,8 @@ export interface BuilderSliceProgress {
 }
 
 export interface ChangeBuild {
-  build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "approval": "none" | "verified" | "evidence_unreadable"; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "state": "verification_unreadable" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "run_id": string; "state": "merged"; "target_id": string } | { "kept_branches": string[]; "state": "dropped" }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress } | { "change_id": string; "landing"?: BranchCommit; "request_revision": string; "run_id": string; "state": "merged"; "summary": string; "target_id": string });
+  build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "approval": "none" | "verified" | "evidence_unreadable"; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "state": "verification_unreadable" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "run_id": string; "state": "merged"; "target_id": string }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress } | { "change_id": string; "landing"?: BranchCommit; "request_revision": string; "run_id": string; "state": "merged"; "summary": string; "target_id": string });
   change_id: string;
-  drafted_before_drop: boolean;
 }
 
 export interface ChangeCard {
@@ -2503,7 +2502,6 @@ export interface TeamSnapshot {
   channel: string;
   chorus_status: "connected" | "unavailable";
   conversation_version?: string;
-  dismissed_notices: "single_agent_family"[];
   max_parallel_builders: number;
   recent_messages: TeamMessage[];
   roles: TeamRoleState[];
@@ -7468,7 +7466,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "change_id",
-      "drafted_before_drop",
       "build"
     ],
     "properties": {
@@ -7706,28 +7703,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                       }
                     },
                     "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "kept_branches",
-                      "state"
-                    ],
-                    "properties": {
-                      "kept_branches": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "state": {
-                        "type": "string",
-                        "enum": [
-                          "dropped"
-                        ]
-                      }
-                    },
-                    "additionalProperties": false
                   }
                 ]
               },
@@ -7782,9 +7757,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "change_id": {
         "type": "string"
-      },
-      "drafted_before_drop": {
-        "type": "boolean"
       }
     },
     "additionalProperties": false
@@ -19926,7 +19898,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "recent_messages",
       "saved_choices",
       "max_parallel_builders",
-      "dismissed_notices",
       "chorus_status"
     ],
     "properties": {
@@ -19942,15 +19913,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "conversation_version": {
         "type": "string"
-      },
-      "dismissed_notices": {
-        "type": "array",
-        "items": {
-          "type": "string",
-          "enum": [
-            "single_agent_family"
-          ]
-        }
       },
       "max_parallel_builders": {
         "type": "integer",

@@ -33,7 +33,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Agreed revision** | The confirmed revision of a change, the one *in force* (`in_force: true` on builds and assignments). It stays in force while the Architect's proposed revision waits beside it. |
 | **Proposed revision** | A revision the Architect saved beside an agreed change. The user may adopt or decline it. |
 | **Design evaluation** | Highbay's evaluation of the design's four parts together: the Goa, Goa-AI and Pulse contracts, the C4 model in `diagram/`, the Story flows, and the design doc in `docs/design/`. Its outcome is `succeeded`, `succeeded_with_diagnostics` or `failed`; see [Design evaluation](#design-evaluation). |
-| **Build** | The user's decision to build one agreed revision as the project's one open build (numbered `n`, with `taking` state `building`, `passed`, `merged` or `dropped`). It saves that revision's Story, design and confirmed examples, commits the **base commit**, gives each affected service a slice, and gives the Builders and the Tester their assignments. |
+| **Build** | The user's decision to build one agreed revision as the project's one open build (numbered `n`, with `taking` state `building`, `passed`, `merged`, or `verification_unreadable`). It saves that revision's Story, design and confirmed examples, commits the **base commit**, gives each affected service a slice, and gives the Builders and the Tester their assignments. |
 | **Base commit** | `highbay/base-<n>-g<k>`: the agreed design plus the code Highbay generates from it, for build `n` at generation `k`. A build starts at generation `g0`; a dependency update that every slice shares commits the next generation. |
 | **Slice** | One affected service's share of a build. The Builder's assignment names its `implementation_dir` and, when the service owns its command, `writable_command_dir`. |
 | **Assembled commit** | The commit on `highbay/build-<n>` that merges every checked slice onto the current base commit. Verification runs on it. |
@@ -1412,7 +1412,6 @@ all act for that owner.
 | [`preview_architecture`](#preview_architecture) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`diff`](#diff) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
 | [`add_to_build`](#add_to_build) | ✓ | | | | | | HTTP |
-| [`drop_build`](#drop_build) | ✓ | | | | | | HTTP |
 | [Build controls](#build-controls) | ✓ | | | | | | HTTP |
 | [Interrupted working copy updates](#interrupted-working-copy-updates) | ✓ | | | | | | HTTP |
 | [`defer_proposal`](#defer_proposal) | ✓ | | | | | | HTTP |
@@ -1451,10 +1450,8 @@ all act for that owner.
 | [`restart_team_role`](#role-controls) | ✓ | | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | | HTTP |
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
-| [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
 | [`list_team_agent_options`](#list_team_agent_options) | ✓ | | | | | | HTTP |
 | [`list_team_installed_agents`](#list_team_installed_agents) | ✓ | | | | | | HTTP |
-| [`dismiss_team_notice`](#dismiss_team_notice) | ✓ | | | | | | HTTP |
 | [`report_progress`](#report_progress) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | [`ask_person`](#ask_person) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | [`withdraw_question`](#withdraw_question) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
@@ -3357,7 +3354,7 @@ settings are stored, the release binaries still have the approved digests. A
 later report of the tests, the acceptance of other tests, a build after which
 Highbay does not accept the same commit again, or changed release binaries
 hide it; the card file keeps it.
-A build started after a merge or drop is a new numbered build on a new
+A build started after a merge or when Set aside ends the build is a new numbered build on a new
 `highbay/tests-<n>` branch at the project's current commit, so the earlier
 approval stays hidden.
 When the tests still match and promotion settings are stored but the
@@ -3441,7 +3438,6 @@ until a later revision completes the draft (see
 | --- | --- |
 | Invalid request (`400`) | `outcomes_revision` is missing or negative. |
 | `conflict` (`409`) | `change_id` already has a card, the brief's `revision` differs from `outcomes_revision`, a correction is open, or the saved direction was not recorded on the request's current commit (`record_brief_outcomes` required first). |
-| `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then propose again. |
 | `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); the project folder holds a `go.mod` and `story_refresh_op_id` is omitted; the draft uses a commit this request cannot be proposed from; or it adopts an existing program that was selected on an unrelated history. |
 
 Highbay cannot judge whether an analysis is complete or right; the user does
@@ -3557,7 +3553,6 @@ Decision answers:
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |
 | `conflict` (`409`) | `request_revision` is not the latest revision, including the agreed revision while a proposed revision waits. |
-| `drafted_before_drop` (`409`) | The evaluation used a design from before the user dropped a build. For an ordinary draft, call `refresh_story` to remake and evaluate it from the project folder. For an assigned evaluation, report `cannot_apply` with `report_design_update_attention` so the person can cancel or withdraw the update. Evaluate and save a fresh proposal before asking them to resubmit. |
 | `unprocessable` (`422`) | Blank text, including a blank `prompt` or `revision_note`, an example not accounted for exactly once, an answer in `pending_answers` the revision drops or does not implement, a kept question that no longer accepts its answer in `draft_answers`, a missing current succeeded evaluation of the required source, a card-only assignment trying to replace a saved design, or an omitted `story_refresh_op_id` when the project has a `go.mod` and the revision being revised has no design. |
 
 #### `confirm_intent`
@@ -4579,10 +4574,7 @@ draft's pinned repository commit. The package stays outside the writable
 draft, and its selected Go and embedded files are bound to the evaluated
 design. For a replacement such as `replace example.com/shared => ./shared`,
 Highbay reads that module's manifests and imported packages from the same
-commit. On the first `refresh_story` after the
-user drops a build with [`drop_build`](#drop_build), Highbay remakes
-`.highbay-draft` from the project folder and notes in `message` that edits made
-before the drop are gone until a revision is saved.
+commit.
 
 Before evaluating, Highbay brings in eligible saved Design updates as
 described under [`update_draft`](#update_draft). If the edits conflict with
@@ -5055,14 +5047,14 @@ included, belongs to the Tester; Highbay regenerates `eval/gen/` in
 `.highbay-tests` when `get_test_writer_assignment` marks an assigned build's
 assignment read and on each report.
 
-Every call requires an open, undropped build with the Builder's slice
+Every call requires an open build with the Builder's slice
 assignment read. It writes the mocks only; call
 [`check_project`](#check_project) to build and test before committing. An
 error means nothing was written; a warning means the mocks were written.
 
 | Refusal | When |
 | --- | --- |
-| `no_build` (`409`) | No build is open, the open build was dropped, or the Studio build changes only flows or examples and has no Builder slice (`This Studio build updates Flows or Examples only and has no Builder slice to check.`). |
+| `no_build` (`409`) | No build is open, or the Studio build changes only flows or examples and has no Builder slice (`This Studio build updates Flows or Examples only and has no Builder slice to check.`). |
 | `conflict` (`409`) | Every slice of the Builder's slot is already checked (`All slices assigned to your Builder slot are already verified. Highbay runs verification once all slices and tests are ready and will tell you in Project channel if it needs a repair.`), the Builder has no active slice (`generate_code requires an active service slice assignment. Call get_builder_assignment first.`), or the base commit has no import inventory or `go.mod` (`start the build again from the views page`). |
 | `assignment_unread` (`409`) | The Builder has not read the open build's assignment, or its current slice; call `get_builder_assignment` first. Also after a failed verification reopened slices for repair. |
 | `copy_off_branch` (`409`) | Git state prevents using the working copy. The refusal names the observed condition and who acts. When changes need the owner's review, the copy stays in place and the owner sees the same evidence in Build. |
@@ -5863,7 +5855,7 @@ Which tests run depends on the project:
 | The project has | Tests that run |
 | --- | --- |
 | No stored verification settings | The tests Highbay accepted for the open build, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the [evaluator command](#system-test-module) from the tests commit. It reads both from Git. The build's base commit lists the program packages in `gen/highbay_imports.json`, and each must exist in the candidate. Services without a command have no binary in this list. Both commits need `go.mod` and `eval/go.mod`. The tests commit must also include the generated evaluator command. |
-| Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build is still required for the Builder's working copy and branch. |
+| Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open build is still required for the Builder's working copy and branch. |
 
 For an explicit call, read `assembled_commit` in the
 build's target progress and pass it as `candidate_commit`. A build that
@@ -5903,7 +5895,7 @@ provider's settings.
 
 | Refusal (all `409`) | When and the step |
 | --- | --- |
-| `no_build` | No build is open, the open build belongs to another change, the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
+| `no_build` | No build is open, the open build belongs to another change, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
 | `build_branch_mismatch` | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the project commit the build started from, is that commit itself, or holds commits from another build's branch. |
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
 | `tests_not_accepted` | Highbay has not accepted the build's tests. The message says what is happening to them and who acts next, and ends with the Builder's own step, for example `This build's tests aren't accepted yet. Highbay is checking the Tester's report. The Builder continues its assigned work, or waits for Highbay if none remains. Trying a result live needs accepted tests. Highbay starts verification automatically when the build is ready.`. |
@@ -6157,7 +6149,7 @@ holds the Builder or Tester copy. Open **Review working copy** in Project,
 the affected service in Build, or Build's **Acceptance tests**. Select an
 affected file to see its committed versions and diff. Highbay keeps this
 review after a restart, a replacement assignment,
-or **Drop build**. A submitted report waits while its copy is held. After
+or setting an agreement aside. A submitted report waits while its copy is held. After
 releasing a coherent copy, the report checker resumes the report if it
 still belongs to the current assignment.
 
@@ -6945,39 +6937,6 @@ Review readiness is still reported by `ready_proposals`. Saving an answer
 or a newer proposal clears the deferral. A revision that already changed or
 was agreed returns `conflict` (409).
 
-### `drop_build`
-
-`POST /changes/{change_id}/build/drop`. **Input:** `change_id`, `started_at`
-(RFC3339). **Output:** `ChangeBuild` (`change_id`, `drafted_before_drop`,
-`build` with `taking.state == "dropped"` and `kept_branches`).
-
-Marks the open build
-`dropped` when its `change_id` and `started_at` match. This applies to a
-`building`, `passed`, or `merged` build. Records the build's branches that already hold commits beyond
-its starting commit in `kept_branches` (`highbay/build-<n>`,
-`highbay/tests-<n>`, and for a system every `highbay/base-<n>-g<k>` and
-`highbay/build-<n>-<service_key>` branch). A service's editing branch may still
-be on an earlier base when Highbay retained a passing recheck separately.
-Drop leaves both the editing branch and the retained check intact. It stops
-that build's workers, refuses their tools with
-`no_build`, and causes the next [`refresh_story`](#refresh_story) to remake
-`.highbay-draft` from the project folder. The dropped build no longer blocks starting another build,
-but an agreement drafted before the drop still cannot be built. The Architect
-refreshes the draft and revises the change, then the user adopts that revision;
-[`get_build`](#get_build) reports this condition as `drafted_before_drop`. Other
-start checks still apply.
-
-An [interrupted working copy update](#interrupted-working-copy-updates)
-continues to hold that copy after Drop. The project owner can open its
-review in Project and release the copy after the affected paths agree with
-its branch.
-
-| Refusal | HTTP | Recovery |
-| --- | --- | --- |
-| `not_found` | 404 | No card has this `change_id`, or the project has no open build. |
-| `build_changed` | 409 | The open build (`OpenBuildRefusal`) belongs to another change or has a different `started_at` than named. |
-| `conflict` | 409 | The build was already dropped. |
-
 ### Judging reports
 
 Highbay, not the Tester, decides whether the tests count. Each
@@ -7166,22 +7125,10 @@ or server start. Findings contain no absolute path.
 
 ### `get_build`
 
-`GET /changes/{change_id}/build`. **Output:** `ChangeBuild` (`change_id`,
-`drafted_before_drop`, `build`).
+`GET /changes/{change_id}/build`. **Output:** `ChangeBuild` (`change_id`, `build`).
 
 This read can check Git to determine whether the build has been merged.
-The supervisor owns worker cleanup after a merge or drop.
-
-`drafted_before_drop` reports one precise admission condition for the current
-agreed revision: its saved record of how the design was drafted predates the
-current actual drop, so `add_to_build` can refuse that revision. It stays true while a
-proposal waits, including a refreshed proposal, and becomes false once the
-user adopts a revision drafted after the drop, even if `request_revision`
-stays the same. To recover, the Architect calls `refresh_story` and `revise_change`
-from that refresh, then the user adopts the revision. It is false without an
-agreed revision or saved record of its draft. False does not guarantee the
-other start checks will pass; `add_to_build` rechecks concurrent changes. `drop_build`
-returns the same required fact in its `ChangeBuild` result.
+The supervisor owns worker cleanup after a merge or when Set aside ends the build.
 
 `build.state` is `started` when the change has a usable open build.
 With no usable open build, `merged` identifies the latest recorded landing for
@@ -7192,7 +7139,7 @@ the current agreed revision, including its target and passed run.
 | --- | --- |
 | `request_revision`, `started_at` | The revision built and when. |
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself: its Builder and Tester continue on the build's revision until the user updates or replaces the build. |
-| `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
+| `taking` | How the open build stands with the project folder's branch: `building`, `verification_unreadable` when damage makes the current result unknown, `passed` (with `run_id`, `candidate_commit`, `candidate_branch`, `tests`, and `base_in_branch`), `merged` when Git already holds the passed run. |
 | `approval` | The approval of this build's own `request_revision`, also after a newer agreement: `none` before approval, `verified` when the recorded approval still has matching evidence, or `evidence_unreadable` when the approval remains on record but its run cannot prove it. |
 | `early_agreement_review` | The waived review of this build's Agreement, even when a newer Agreement is in force. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. Validate reads independent review evidence for all Agreements the selected run checked. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
@@ -7212,10 +7159,7 @@ Each entry of `slices` (`BuilderSliceProgress`) has:
 | `slice_commit` | The checked commit, when `checked`. |
 | `last_check_passed`, `last_check_at`, `finding_count` | The latest `check_project` of the slice and the number of open findings. |
 
-`required_tests` also appears in other responses carrying `StartedBuild`,
-including build start and drop. Regenerate validating clients for this required
-field and update the server and embedded page together. Existing saved builds
-need no conversion; the server derives the list from their saved Story.
+`required_tests` lists the scenarios from the saved Story. It appears in every `StartedBuild` response.
 
 When `taking.state` is `verification_unreadable`, the build remains open and
 its target stays available. Choose **Check again** in Build or call
@@ -7342,7 +7286,6 @@ when it joins.
 | `reported` | Highbay recorded the latest report and is checking it. `next_actions` is empty. |
 | `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
 | `could_not_run` | The check could not run. Read `reason`, `step`, and `checked_at`. `next_actions` is empty. |
-| `dropped` | The user dropped the build before a verdict. `next_actions` is empty. |
 | `replaced` | This cycle was superseded by a newer build (`replacement_change_id`, `replacement_request_revision`) before its verdict was read. `next_actions`: `get_test_writer_assignment`. |
 | `waiting` | The build has an assignment or findings, and Highbay waits up to 30 seconds for the material to become available. The reason is `owner` when the person must resume a paused build or `target_setup` when target setup must finish. `next_actions` is empty. |
 | `no_work` | No work for this session yet (`reason` is `none_yet`). `next_actions` is empty. |
@@ -7398,8 +7341,7 @@ receive that result. After a stopped check is confirmed and cleanup finishes,
 the reissued assignment stays available on subsequent reads until the Tester
 submits a report. `get_test_writer_assignment` refuses when the material steps
 fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
-`working_folder_missing` (`409`). No work, a dropped build and a replaced
-cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
+`working_folder_missing` (`409`). The outcomes `no_work` and `replaced` let the Tester wait or read the replacement assignment.
 
 ### `report_tests_finished`
 
@@ -7443,7 +7385,6 @@ server can see the report and checks it once it can save its admission.
 | Refusal | When |
 | --- | --- |
 | `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing is saved. |
-| `no_build` (`409`) | The open build was dropped. |
 | `assignment_unread` (`409`) | The current assignment still needs a read, this report began before the assignment was reissued or before the build moved to a new target, or the assignment can be read and `highbay/tests-<n>` does not include the build's current base. Call `get_test_writer_assignment`, and report again only on an assignment it returns. Nothing is saved. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
 | `working_folder_missing` (`409`) | The Tester's working folder in `.highbay-tests` is missing or not a directory, including when it moves away while Highbay reads the report. Nothing is saved. |
@@ -7510,8 +7451,7 @@ and reuses the only family installed otherwise.
 
 ### `get_team`
 
-`GET /team` reads `team`, `channel`, `chorus_status`, `roles`, `saved_choices`,
-and `dismissed_notices`. `chorus_status` is `connected` or `unavailable`.
+`GET /team` reads `team`, `channel`, `chorus_status`, `roles`, and `saved_choices`. `chorus_status` is `connected` or `unavailable`.
 Each entry of `saved_choices` holds the role's `client`, `program`, optional
 `model` and `thinking`, and its `permission`, described under
 [role controls](#role-controls).
@@ -7775,26 +7715,6 @@ service outcomes (`team_unavailable`). A failed launch-options check returns
 from herdr-core to start the replacement also returns `unavailable`. Any
 terminal that was already ended stays stopped, so the page can offer **Start**.
 
-### `start_team_agents`
-
-`POST /team/agents` starts missing agents. Send a JSON object such as `{}`
-to request missing workers with work. The response contains `team`,
-`roles`, and the next `step`. Each role result has `role`, `handle`,
-`has_terminal`, and `running`.
-
-For each entry in optional `choices`, pass the `client` and `program` from
-[`list_team_agent_options`](#list_team_agent_options) and the boolean `yolo`.
-If supported, pass a `model` or `thinking` effort. With `yolo: false`, the
-client uses its normal permissions. Read the selected client's
-`yolo_effect` to understand its unattended permission mode.
-
-Omitted worker choices use supported saved choices or installed defaults.
-The roles can use the same installed agent family. Running workers keep
-their current sessions. An explicit Architect choice can start an inactive
-Architect. An attempt to replace a running Architect or use an invalid client
-option returns `422`. A failed launch can leave saved registration and
-choices for the next request.
-
 ### `list_team_installed_agents`
 
 `GET /team/installed-agents` gives the project owner the choices needed to
@@ -7852,11 +7772,6 @@ Dismissing an already-dismissed question is an idempotent no-op success.
 | `conflict` (`409`) | The person already answered this question; the answer is delivered to the asker instead. |
 | `unprocessable` (`422`) | `question_id` is empty. |
 | `team_unavailable` (`503`) | Project state could not be saved. |
-
-### `dismiss_team_notice`
-
-`POST /team/notices/dismiss` saves a project dismissal. Send `notice`
-with `single_agent_family`. A successful request returns `204`.
 
 ### `report_progress`
 

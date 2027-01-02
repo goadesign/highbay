@@ -414,9 +414,7 @@ func TestTesterCopyReviewEndsWithItsTarget(t *testing.T) {
 	assert.Empty(t, newReportChecker(cp).reported(t.Context()))
 
 	openReview()
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{
-		ChangeID: card.ChangeID, StartedAt: saved.StartedAt.Format(time.RFC3339Nano),
-	})
+	err = closeFixtureBuild(cp, user, card.ChangeID, saved.StartedAt.Format(time.RFC3339Nano))
 	require.NoError(t, err)
 	_, err = cp.CheckBuildWorkingCopy(user, &check)
 	require.ErrorAs(t, err, &changed)

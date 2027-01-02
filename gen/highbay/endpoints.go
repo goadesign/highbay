@@ -52,7 +52,6 @@ type Endpoints struct {
 	GetTeamConversation             goa.Endpoint
 	SendTeamMessage                 goa.Endpoint
 	DismissPersonQuestion           goa.Endpoint
-	StartTeamAgents                 goa.Endpoint
 	StartTeamRole                   goa.Endpoint
 	SetParallelBuilderLimit         goa.Endpoint
 	SetTeamAgentChoice              goa.Endpoint
@@ -61,7 +60,6 @@ type Endpoints struct {
 	AttachRoleTerminal              goa.Endpoint
 	ListTeamInstalledAgents         goa.Endpoint
 	ListTeamAgentOptions            goa.Endpoint
-	DismissTeamNotice               goa.Endpoint
 	ReportProgress                  goa.Endpoint
 	AskPerson                       goa.Endpoint
 	WithdrawQuestion                goa.Endpoint
@@ -128,7 +126,6 @@ type Endpoints struct {
 	GetTestRepairFileSource         goa.Endpoint
 	GetTestRepairAssignment         goa.Endpoint
 	CheckTestRepair                 goa.Endpoint
-	DropBuild                       goa.Endpoint
 	GetBuild                        goa.Endpoint
 	GetTestFindings                 goa.Endpoint
 	GetBuilderAssignment            goa.Endpoint
@@ -244,7 +241,6 @@ func NewEndpoints(s Service) *Endpoints {
 		GetTeamConversation:             NewGetTeamConversationEndpoint(s),
 		SendTeamMessage:                 NewSendTeamMessageEndpoint(s),
 		DismissPersonQuestion:           NewDismissPersonQuestionEndpoint(s),
-		StartTeamAgents:                 NewStartTeamAgentsEndpoint(s),
 		StartTeamRole:                   NewStartTeamRoleEndpoint(s),
 		SetParallelBuilderLimit:         NewSetParallelBuilderLimitEndpoint(s),
 		SetTeamAgentChoice:              NewSetTeamAgentChoiceEndpoint(s),
@@ -253,7 +249,6 @@ func NewEndpoints(s Service) *Endpoints {
 		AttachRoleTerminal:              NewAttachRoleTerminalEndpoint(s),
 		ListTeamInstalledAgents:         NewListTeamInstalledAgentsEndpoint(s),
 		ListTeamAgentOptions:            NewListTeamAgentOptionsEndpoint(s),
-		DismissTeamNotice:               NewDismissTeamNoticeEndpoint(s),
 		ReportProgress:                  NewReportProgressEndpoint(s),
 		AskPerson:                       NewAskPersonEndpoint(s),
 		WithdrawQuestion:                NewWithdrawQuestionEndpoint(s),
@@ -320,7 +315,6 @@ func NewEndpoints(s Service) *Endpoints {
 		GetTestRepairFileSource:         NewGetTestRepairFileSourceEndpoint(s),
 		GetTestRepairAssignment:         NewGetTestRepairAssignmentEndpoint(s),
 		CheckTestRepair:                 NewCheckTestRepairEndpoint(s),
-		DropBuild:                       NewDropBuildEndpoint(s),
 		GetBuild:                        NewGetBuildEndpoint(s),
 		GetTestFindings:                 NewGetTestFindingsEndpoint(s),
 		GetBuilderAssignment:            NewGetBuilderAssignmentEndpoint(s),
@@ -426,7 +420,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetTeamConversation = m(e.GetTeamConversation)
 	e.SendTeamMessage = m(e.SendTeamMessage)
 	e.DismissPersonQuestion = m(e.DismissPersonQuestion)
-	e.StartTeamAgents = m(e.StartTeamAgents)
 	e.StartTeamRole = m(e.StartTeamRole)
 	e.SetParallelBuilderLimit = m(e.SetParallelBuilderLimit)
 	e.SetTeamAgentChoice = m(e.SetTeamAgentChoice)
@@ -435,7 +428,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.AttachRoleTerminal = m(e.AttachRoleTerminal)
 	e.ListTeamInstalledAgents = m(e.ListTeamInstalledAgents)
 	e.ListTeamAgentOptions = m(e.ListTeamAgentOptions)
-	e.DismissTeamNotice = m(e.DismissTeamNotice)
 	e.ReportProgress = m(e.ReportProgress)
 	e.AskPerson = m(e.AskPerson)
 	e.WithdrawQuestion = m(e.WithdrawQuestion)
@@ -502,7 +494,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetTestRepairFileSource = m(e.GetTestRepairFileSource)
 	e.GetTestRepairAssignment = m(e.GetTestRepairAssignment)
 	e.CheckTestRepair = m(e.CheckTestRepair)
-	e.DropBuild = m(e.DropBuild)
 	e.GetBuild = m(e.GetBuild)
 	e.GetTestFindings = m(e.GetTestFindings)
 	e.GetBuilderAssignment = m(e.GetBuilderAssignment)
@@ -890,15 +881,6 @@ func NewDismissPersonQuestionEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewStartTeamAgentsEndpoint returns an endpoint function that calls the
-// method "start_team_agents" of service "highbay".
-func NewStartTeamAgentsEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*StartTeamAgentsPayload)
-		return s.StartTeamAgents(ctx, p)
-	}
-}
-
 // NewStartTeamRoleEndpoint returns an endpoint function that calls the method
 // "start_team_role" of service "highbay".
 func NewStartTeamRoleEndpoint(s Service) goa.Endpoint {
@@ -966,15 +948,6 @@ func NewListTeamInstalledAgentsEndpoint(s Service) goa.Endpoint {
 func NewListTeamAgentOptionsEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.ListTeamAgentOptions(ctx)
-	}
-}
-
-// NewDismissTeamNoticeEndpoint returns an endpoint function that calls the
-// method "dismiss_team_notice" of service "highbay".
-func NewDismissTeamNoticeEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*DismissTeamNoticePayload)
-		return nil, s.DismissTeamNotice(ctx, p)
 	}
 }
 
@@ -1562,15 +1535,6 @@ func NewGetTestRepairAssignmentEndpoint(s Service) goa.Endpoint {
 func NewCheckTestRepairEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.CheckTestRepair(ctx)
-	}
-}
-
-// NewDropBuildEndpoint returns an endpoint function that calls the method
-// "drop_build" of service "highbay".
-func NewDropBuildEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*DropBuildPayload)
-		return s.DropBuild(ctx, p)
 	}
 }
 

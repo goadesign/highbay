@@ -355,7 +355,7 @@ func (c *ControlPlane) checkStudioCandidateContracts(
 	}
 	if !found {
 		return genhighbay.MakeConflict(fmt.Errorf(
-			"candidate commit %s shares no history with the project's current commit %s: ask the user to Drop the current build on the views page; ask the guide to call update_draft, refresh_story and revise_change from the current project, adopt the revision, then start a new build",
+			"candidate commit %s shares no history with the project's current commit %s: ask the user to set aside the first agreement in Build; ask the guide to call update_draft, refresh_story and revise_change from the current project, adopt the revision, then start a new build",
 			candidateCommit, project,
 		))
 	}

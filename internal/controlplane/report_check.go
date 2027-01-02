@@ -288,14 +288,6 @@ func (r *reportChecker) reported(ctx context.Context) []string {
 	if !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported || saved.testerCopyReviewBlocks() {
 		return nil
 	}
-	provenance, hasProvenance, err := r.cp.cards.loadMadeFrom()
-	if err != nil {
-		r.recordReadFailure(ctx, err)
-		return nil
-	}
-	if hasProvenance && buildDropped(provenance, saved) {
-		return nil
-	}
 	return []string{saved.ChangeID}
 }
 
@@ -347,11 +339,6 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	// Phase 2: read the build.
 	r.cp.mu.RLock()
 	state, err := r.cp.cards.loadProjectBuilds()
-	var provenance madeFromRecord
-	var hasProvenance bool
-	if err == nil && state.Current != nil {
-		provenance, hasProvenance, err = r.cp.cards.loadMadeFrom()
-	}
 	r.cp.mu.RUnlock()
 	if err != nil {
 		r.recordReadFailure(ctx, err)
@@ -362,7 +349,7 @@ func (r *reportChecker) judgeReport(ctx context.Context, changeID string) bool {
 	}
 	saved := *state.Current
 	if saved.ChangeID != changeID || !r.cp.usableBuild(saved) || saved.TestWriter.State != testsReported ||
-		saved.testerCopyReviewBlocks() || hasProvenance && buildDropped(provenance, saved) {
+		saved.testerCopyReviewBlocks() {
 		return false
 	}
 	id := reportIdentityOf(saved)
@@ -654,18 +641,14 @@ func (r *reportChecker) checkReportedTestsTip(
 
 // answersTo reports whether id's build still answers to id, before accepted
 // tests are recorded for it. Callers hold c.mu; the checker also holds
-// reportMu through its bounded Record attempt so reports and Drop cannot
+// reportMu through its bounded Record attempt so reports and build closure cannot
 // cross publication.
 func (r *reportChecker) answersTo(id reportIdentity) (bool, error) {
 	saved, found, err := r.cp.cards.loadOpenBuild()
 	if err != nil || !found || reportIdentityOf(saved) != id {
 		return false, err
 	}
-	provenance, hasProvenance, err := r.cp.cards.loadMadeFrom()
-	if err != nil {
-		return false, err
-	}
-	return !hasProvenance || !buildDropped(provenance, saved), nil
+	return true, nil
 }
 
 // recordAccepted records v on branch with message, repeating Record alone up to
@@ -679,7 +662,7 @@ func (r *reportChecker) recordAccepted(
 ) (commit string, current bool, confirmErr, recordErr error) {
 	pause := min(r.retry, recordLockRetryPause)
 	for attempt := 0; ; attempt++ {
-		// Drop shares c.mu with publication, but never waits for a whole
+		// Build closure shares c.mu with publication, but never waits for a whole
 		// check or retry sequence. Each attempt uses the same L1-checked tip.
 		commit, current, confirmErr, recordErr = func() (string, bool, error, error) {
 			r.cp.mu.Lock()
@@ -723,13 +706,6 @@ func (r *reportChecker) saveVerdict(
 		return buildFile{}, false, err
 	}
 	saved := *state.Current
-	provenance, hasProvenance, err := r.cp.cards.loadMadeFrom()
-	if err != nil {
-		return buildFile{}, false, err
-	}
-	if hasProvenance && buildDropped(provenance, saved) {
-		return buildFile{}, false, nil
-	}
 	verdict.CheckedAt = r.now().UTC()
 	verdict.CoverageStatements = cloneCoverageStatements(saved.TestWriter.CoverageStatements)
 	saved.TestWriter = verdict

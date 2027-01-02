@@ -221,7 +221,7 @@ func TestVerificationAndLiveTargetsUseTheAcceptedTests(t *testing.T) {
 				require.NoError(t, err)
 				open, ok := build.Build.AsStarted()
 				require.True(t, ok)
-				_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: card.ChangeID, StartedAt: open.StartedAt})
+				err = closeFixtureBuild(cp, user, card.ChangeID, open.StartedAt)
 				require.NoError(t, err)
 				_, err = cp.StartLiveTarget(builder, livePayload)
 				assertRefusalSays(t, err, "no_build", "change \"chg\" has no build with a test writer")
@@ -729,10 +729,11 @@ func TestWrittenTestLayoutAcrossRegenerationMergeAndNextBuild(t *testing.T) {
 	// The person takes the merge into the project. The next Build starts
 	// from that commit, with its new agreed design on the generated base.
 	gitForLayoutTest(t, repo.workspace, "merge", "-q", "--ff-only", merged)
-	_, err = cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: card1.ChangeID, StartedAt: build1.StartedAt.Format(time.RFC3339Nano)})
+	err = closeFixtureBuild(cp, user, card1.ChangeID, build1.StartedAt.Format(time.RFC3339Nano))
 	require.NoError(t, err)
 	card2 := saveBuildStoryCard(t, cp, "chg-2", StatusConfirmed, refundStory("Refund over the limit waits for a director"))
 	build2 := saveLayoutBuildFixture(t, cp, card2, repo)
+	readBuilderReplacement(t, cp, asCaller("alice@example.com", CallerBuilder))
 	require.Equal(t, merged, build2.Base)
 	files := map[string]string{}
 	for file, content := range authoredDesignFixture(t, cp, build2.DesignCommit) {

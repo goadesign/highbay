@@ -8,7 +8,6 @@
 package main
 
 import (
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -104,11 +103,6 @@ const (
 	// text.
 	journeyLeftoverFile  = "MUFFIN_NOTES.md"
 	journeyLeftoverNotes = "Muffins: the price is in the catalog; the helper's answer is not written yet.\n"
-	// journeyDroppedText is what every builder and test-writer tool answers
-	// for a change whose build the user dropped (workerOwnedBuild and
-	// builderCopyReady in internal/controlplane), with the change's id.
-	journeyDroppedText = "The user dropped change %s: stop work on it; make no more edits or commits for it. " +
-		"The user starts builds on the views page."
 )
 
 // journeySconeProposal, journeyMuffinProposal and journeyBagelProposal are the
@@ -317,14 +311,9 @@ func (j *wholeJourney) buildSecondChange(t *testing.T) {
 	j.leftBehind = commit
 }
 
-// dropSecondBuild has the builder leave an uncommitted edit and an untracked
-// file in its copy, and the user drop build 2 on the page, naming the build
-// the page showed. The result names the retained Studio refs. The Builder's
-// copy and its uncommitted work stay on the dropped slice. The builder's next generate_code is refused with the dropped text
-// and writes nothing, neither worker has work, and the guide's next refresh
-// says Highbay made the draft again from the project folder, which no longer
-// holds the dropped change's flow.
-func (j *wholeJourney) dropSecondBuild(t *testing.T) {
+// setAsideSecondBuild checks that setting aside the open agreement ends the
+// build and preserves the draft, worker branches and uncommitted files.
+func (j *wholeJourney) setAsideSecondBuild(t *testing.T) {
 	service := filepath.Join(j.builderFolder, journeyServicePath)
 	notes := filepath.Join(j.builderFolder, journeyLeftoverFile)
 	replaceOnce(t, service, journeySconePrice, journeySconePrice+journeyMuffinPrice)
@@ -340,62 +329,35 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	require.NoError(t, err)
 	shown, ok := page.Build.AsStarted()
 	require.True(t, ok)
-	dropped, err := j.user.DropBuild(stepContext(t, journeyQuickWait), &genhighbay.DropBuildPayload{
-		ChangeID: j.muffinID, StartedAt: shown.StartedAt,
+	require.NotNil(t, shown.TargetProgress)
+	ended, err := j.user.SetAsideChange(stepContext(t, journeyQuickWait), &genhighbay.SetAsideChangePayload{
+		Agreement: &genhighbay.BuildAgreement{ChangeID: j.muffinID, RequestRevision: j.muffin},
+		From: genhighbay.NewAgreementPlacementCurrentTarget(&genhighbay.AgreementPlacementBranchCurrentTarget{
+			TargetID: shown.TargetProgress.Target.ID,
+		}),
 	})
 	require.NoError(t, err)
+	assert.Equal(t, "ended", ended.Build)
 	ctx := stepContext(t, journeyQuickWait)
-	assert.Equal(t, j.muffinID, dropped.ChangeID)
-	assert.True(t, dropped.DraftedBeforeDrop, "the dropped change's revision was drafted before the drop")
-	build, ok := dropped.Build.AsStarted()
-	require.True(t, ok)
-	assert.Equal(t, shown.StartedAt, build.StartedAt, "the result is the build the page showed")
-	kept := genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{
-		KeptBranches: []string{testwriter.BaseBranch(2, 0), testwriter.SliceBranch(2, "shop"), testwriter.TestsRole.Branch(2)},
-	})
-	assert.Equal(t, kept, build.Taking, "the Studio base, slice and tests refs remain available")
-	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(2, 0)), j.testsBranch(t, 2),
-		"the Test Writer left no additional commit on its branch")
-	for who, read := range j.buildReads(t, ctx, j.muffinID) {
-		assert.Equal(t, kept, read.Taking, "the %s reads the build dropped", who)
-	}
-	assert.Equal(t, left, journeyCopyState(t, j.builderFolder),
-		"Drop leaves the builder's copy and branch alone")
+	current, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.muffinID})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, current.Build.Kind())
+	assert.Equal(t, journeyBranchTip(t, j.dir, testwriter.BaseBranch(2, 0)), j.testsBranch(t, 2))
+	assert.Equal(t, j.leftBehind, journeyBranchTip(t, j.dir, testwriter.SliceBranch(2, "shop")))
+	assert.Equal(t, left, journeyCopyState(t, j.builderFolder))
 	assert.Equal(t, journeyLeftoverNotes, journeyFile(t, notes))
 	assert.Contains(t, journeyFile(t, service), journeyMuffinPrice)
-
-	// The call is a generation whatever it answers, so it waits as one does.
-	refused := journeyRefusal(t, stepContext(t, journeyGenerateWait), j.builder, "generate_code", []byte(`{}`))
-	assert.Contains(t, refused, fmt.Sprintf(journeyDroppedText, j.muffinID))
-	assert.Equal(t, left, journeyCopyState(t, j.builderFolder), "a refused generation writes nothing")
-	ctx = stepContext(t, journeyQuickWait)
 	assert.Equal(t, genhighbay.BuilderWorkKindDropped, j.builderOutcome(t, ctx).Work.Kind())
-	droppedOutcome := j.testWriterOutcome(t, ctx)
-	droppedWork, ok := droppedOutcome.Work.AsDropped()
-	require.True(t, ok, "a dropped build tells the test writer its build was dropped, got %q", droppedOutcome.Work.Kind())
-	assert.Equal(t, j.muffinID, droppedWork.ChangeID)
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, j.testWriterOutcome(t, ctx).Work.Kind())
+	assert.Contains(t, journeyFile(t, filepath.Join(j.draftFolder, journeyStoryPath)), journeyMuffinFlow)
 
-	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
-	assert.Equal(t, j.draftFolder, refresh.DraftFolder)
-	assert.Contains(t, refresh.Message, fmt.Sprintf(
-		" Highbay made this draft again from the project folder when the user dropped change %s; "+
-			"edits made before then are gone.", j.muffinID))
-	require.Len(t, refresh.Stories, 1)
-	keys := make([]string, 0, len(refresh.Stories[0].Flows))
-	for _, flow := range refresh.Stories[0].Flows {
-		keys = append(keys, flow.Key)
-	}
-	assert.Equal(t, journeySconeProposal.flows, keys, "the draft made again holds the merged Story only")
-	draft := journeyFile(t, filepath.Join(j.draftFolder, journeyStoryPath))
-	assert.Contains(t, draft, journeySconeFlow)
-	assert.NotContains(t, draft, "muffin", "the dropped change's flow is gone from the draft")
 	assert.Equal(t, j.merged, strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", "HEAD")),
-		"Drop does not move the project's branch")
+		"Set aside keeps the project checkout at its landed commit")
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"))
 }
 
-// buildThirdChange has the guide draft a third change in the draft Highbay made
-// again, and the user confirm and build it: build 3, based on the same merged
+// buildThirdChange has the guide revise the preserved draft and the user
+// agree to the third build, based on the same merged
 // project commit. The builder's read commits what its copy left uncommitted
 // on build 2's branch, the edit and the untracked file, with Highbay's message
 // naming the new change, and puts the copy on build 3's branch at the base,
@@ -410,6 +372,9 @@ func (j *wholeJourney) buildThirdChange(t *testing.T) {
 	require.Contains(t, prepared, "PricesMuffin")
 	require.Empty(t, runTestGit(t, j.testsFolder, "ls-files", "--others", "--exclude-standard", "--", "eval/gen"))
 
+	// The Architect removes the unbuilt muffin proposal from the next design.
+	replaceOnce(t, filepath.Join(j.draftFolder, journeyStoryPath), journeyMuffinFlow, "")
+	replaceOnce(t, filepath.Join(j.draftFolder, "docs/design/shop.md"), journeyMuffinProposal.summary+"\n", "")
 	j.bagelID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, journeyBagelProposal.prompt)
 	_, j.bagel = j.agreeChange(t, j.bagelID, journeyBagelProposal)
 	_, err := j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.bagelID, j.bagel))

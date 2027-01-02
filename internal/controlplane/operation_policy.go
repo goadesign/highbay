@@ -76,12 +76,11 @@ var operationRoles = map[string][]CallerKind{
 	"get_update_status": {CallerUser}, "apply_update": {CallerUser, CallerManagement},
 	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
 	"list_team_agent_options": {CallerUser}, "list_team_installed_agents": {CallerUser},
-	"dismiss_team_notice":      {CallerUser},
 	"report_progress":          {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"ask_person":               {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"withdraw_question":        {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
-	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
+	"update_draft": {CallerGuide},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
 	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
 	"submit_brief_correction": {CallerUser}, "withdraw_brief_correction": {CallerUser},
@@ -161,7 +160,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_test_repair_file_source":    {CallerUser},
 	"get_test_repair_assignment":     {CallerTestRepair},
 	"check_test_repair":              {CallerTestRepair},
-	"get_team":                       {CallerUser}, "start_team_agents": {CallerUser},
+	"get_team":                       {CallerUser},
 
 	"trash_discarded_repair":            {CallerUser},
 	"remove_discarded_repair_from_list": {CallerUser},
@@ -409,7 +408,6 @@ func applyOperationPolicy(
 	e.SetTeamAgentChoice = wrap("set_team_agent_choice", e.SetTeamAgentChoice)
 	e.CreateTerminalTicket = wrap("create_terminal_ticket", e.CreateTerminalTicket)
 	e.AttachRoleTerminal = wrap("attach_role_terminal", e.AttachRoleTerminal)
-	e.StartTeamAgents = wrap("start_team_agents", e.StartTeamAgents)
 	e.OpenViews = wrap("open_views", e.OpenViews)
 	e.PrepareMergeReview = wrap("prepare_merge_review", e.PrepareMergeReview)
 	e.ListMergeReviewFiles = wrap("list_merge_review_files", e.ListMergeReviewFiles)
@@ -418,9 +416,7 @@ func applyOperationPolicy(
 	e.ApproveAndMerge = wrap("approve_and_merge", e.ApproveAndMerge)
 	e.ListTeamAgentOptions = wrap("list_team_agent_options", e.ListTeamAgentOptions)
 	e.ListTeamInstalledAgents = wrap("list_team_installed_agents", e.ListTeamInstalledAgents)
-	e.DismissTeamNotice = wrap("dismiss_team_notice", e.DismissTeamNotice)
 	e.ReportProgress = wrap("report_progress", e.ReportProgress)
-	e.DropBuild = wrap("drop_build", e.DropBuild)
 	e.UpdateDraft = wrap("update_draft", e.UpdateDraft)
 	e.AddToBuild = wrap("add_to_build", e.AddToBuild)
 	e.DeferProposal = wrap("defer_proposal", e.DeferProposal)
@@ -527,7 +523,7 @@ func expectedRequestRefusal(err error) bool {
 	switch failure := requestErrorOwner(err).(type) {
 	case *goa.ServiceError:
 		return !failure.Fault
-	case *genhighbay.CopyOffBranch, *genhighbay.OpenBuildRefusal, *genhighbay.BuildTargetChanged,
+	case *genhighbay.CopyOffBranch, *genhighbay.BuildTargetChanged,
 		*genhighbay.AnswerChangeConflict:
 		return true
 	default:

@@ -212,9 +212,7 @@ func TestLegacyCopyUpdateLeavesStagingWithGit(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, "registration_gone", review.Status)
 				assertRefused(t, resolve("release_deleted", review.ReviewVersion), "conflict")
-				_, err = cp.DropBuild(owner, &genhighbay.DropBuildPayload{
-					ChangeID: saved.ChangeID, StartedAt: saved.StartedAt.UTC().Format(time.RFC3339Nano),
-				})
+				err = closeFixtureBuild(cp, owner, saved.ChangeID, saved.StartedAt.UTC().Format(time.RFC3339Nano))
 				require.NoError(t, err)
 				review, err = cp.GetWorkingCopyUpdate(owner, read)
 				require.NoError(t, err)

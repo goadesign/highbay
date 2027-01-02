@@ -43,6 +43,7 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	h3 := teamName("builder-3", record.ID)
 	build1 := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: time.Unix(1_700_000_000, 0)}
 	currentAssignments := controlplane.TeamAssignments{
+		Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true,
 		BuildIdentity:     &build1,
 		BuilderHasWork:    true,
 		TestWriterHasWork: true,
@@ -59,7 +60,7 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	require.NoError(t, server.StartRole(user, start))
 	require.Len(t, fakes.core.runs, 1)
 	assert.Equal(t, h2, fakes.core.runs[0].Labels["chorus.handle"])
-	_, err := server.StartAgents(user, nil)
+	err := server.StartBuildWorkers(user, fixtureBuildTargetID)
 	require.NoError(t, err)
 	require.Len(t, fakes.core.runs, 4, "3 parallel builders + 1 test_writer")
 	running, found := fakes.core.record("t1")
@@ -151,13 +152,14 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	h0 := teamName("builder", record.ID)
 	build2 := controlplane.BuildIdentity{ChangeID: "chg-2", StartedAt: time.Unix(1_700_000_100, 0)}
 	currentAssignments = controlplane.TeamAssignments{
+		Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true,
 		BuildIdentity:     &build2,
 		BuilderHasWork:    true,
 		TestWriterHasWork: true,
 		WorkerHasWork:     map[string]bool{h0: true},
 		WorkerSlices:      map[string]string{h0: "alpha"},
 	}
-	_, err = server.StartAgents(userContext(server.state), nil)
+	err = server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 	require.NoError(t, err)
 
 	// All 3 stale parallel builder terminals must be removed and h0 must be running.
@@ -178,11 +180,12 @@ func TestStudioMultiBuilderTerminalIsolationAndShrink(t *testing.T) {
 	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.TestWriterOnly{TestWriterFolder: testsDir}))
 	build3 := controlplane.BuildIdentity{ChangeID: "chg-3", StartedAt: time.Unix(1_700_000_200, 0)}
 	currentAssignments = controlplane.TeamAssignments{
+		Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true,
 		BuildIdentity:     &build3,
 		BuilderHasWork:    false,
 		TestWriterHasWork: true,
 	}
-	_, err = server.StartAgents(userContext(server.state), nil)
+	err = server.StartBuildWorkers(userContext(server.state), fixtureBuildTargetID)
 	require.NoError(t, err)
 	for _, term := range fakes.core.terminals {
 		assert.NotEqual(t, "builder", term.Labels[labelRole], "stale builder terminal must be pruned on TestWriterOnly build")
@@ -263,6 +266,7 @@ func TestStudioStaleServiceTerminalTicketRefused(t *testing.T) {
 	h2 := teamName("builder-2", record.ID)
 	build1 := controlplane.BuildIdentity{ChangeID: "chg-stale", StartedAt: time.Unix(1_700_000_000, 0)}
 	currentAssignments := controlplane.TeamAssignments{
+		Target: &genhighbay.BuildTarget{ID: fixtureBuildTargetID}, TargetReady: true,
 		BuildIdentity:     &build1,
 		BuilderHasWork:    true,
 		TestWriterHasWork: true,
@@ -274,7 +278,7 @@ func TestStudioStaleServiceTerminalTicketRefused(t *testing.T) {
 	})
 
 	ctx := userContext(server.state)
-	_, err := server.StartAgents(ctx, nil)
+	err := server.StartBuildWorkers(ctx, fixtureBuildTargetID)
 	require.NoError(t, err)
 	var snap []hc.Terminal
 	for _, term := range fakes.core.terminals {

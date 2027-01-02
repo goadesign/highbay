@@ -86,7 +86,7 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 		fixture := team.teamServiceFixture
 		fixture.mu.Lock()
 		defer fixture.mu.Unlock()
-		fixture.start = func(context.Context) (*genhighbay.ProjectTeam, error) { return nil, refusal }
+		fixture.start = func(context.Context) error { return refusal }
 		fixture.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
 			return nil, fmt.Errorf("start the guide: %w", refusal)
 		}
@@ -111,11 +111,6 @@ func TestBuildAndTeamStartSurfaceBoundedPolicyRefusal(t *testing.T) {
 			assertRefused(t, err, "unprocessable")
 			assert.ErrorContains(t, err, tc.wantSubstr)
 			assert.ErrorContains(t, err, "then choose Start the agents again.")
-
-			_, teamErr := cp.StartTeamAgents(user, &genhighbay.StartTeamAgentsPayload{})
-			assertRefused(t, teamErr, "unprocessable")
-			assert.ErrorContains(t, teamErr, tc.wantSubstr)
-			assert.ErrorContains(t, teamErr, "then retry starting the agents.")
 
 			_, sendErr := cp.SendTeamMessage(user, &genhighbay.SendTeamMessagePayload{To: "guide", Text: "Add a refund receipt."})
 			assertRefused(t, sendErr, "unprocessable")

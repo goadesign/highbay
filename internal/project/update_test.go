@@ -387,7 +387,7 @@ func TestApplyUpdate(t *testing.T) {
 		selected := &genhighbay.RoleAgentModel{Client: "claude", Program: "/bin/claude"}
 		require.NoError(t, server.SetAgentPermissions(user, "builder", selected, false))
 		buildTeam(t, server)
-		_, err := server.StartAgents(user, nil)
+		err := server.StartBuildWorkers(user, fixtureBuildTargetID)
 		require.NoError(t, err)
 		kills, removes, runs := len(fakes.core.kills), len(fakes.core.removes), len(fakes.core.runs)
 		waited := make(chan error, 2)

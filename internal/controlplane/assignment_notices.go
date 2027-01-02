@@ -14,7 +14,7 @@ import (
 // ownedBuilderOutcomes selects closures from the saved build records owned
 // by the project. The caller holds the card lock.
 func (c *ControlPlane) ownedBuilderOutcomes(
-	state projectBuilds, open *heldBuild, dropped bool,
+	state projectBuilds, open *heldBuild,
 ) ([]AssignmentGeneration, error) {
 	prior := lastClosedBuilderBuild(state)
 	if prior != nil {
@@ -26,7 +26,7 @@ func (c *ControlPlane) ownedBuilderOutcomes(
 			prior = nil
 		}
 	}
-	return c.builderOutcomeGenerations(open, dropped, prior)
+	return c.builderOutcomeGenerations(open, prior)
 }
 
 // builderWorkNotices selects each saved Builder assignment for delivery.
@@ -72,7 +72,7 @@ func builderWorkNotices(
 // looking for material the current build is ready to provide. The caller has
 // established ownership of the open build and any previous closure.
 func (c *ControlPlane) builderOutcomeGenerations(
-	open *heldBuild, dropped bool, prior *finishedBuild,
+	open *heldBuild, prior *finishedBuild,
 ) ([]AssignmentGeneration, error) {
 	var handles []string
 	if open != nil {
@@ -91,7 +91,7 @@ func (c *ControlPlane) builderOutcomeGenerations(
 		if prior != nil {
 			closed = prior.builderClosureFor(handle)
 		}
-		work := c.builderWorkFromSaved(handle, open, dropped, closed)
+		work := c.builderWorkFromSaved(handle, open, closed)
 		switch work.kind {
 		case genhighbay.BuilderWorkKindDropped, genhighbay.BuilderWorkKindReplaced:
 			if work.closure.read {

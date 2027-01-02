@@ -218,34 +218,6 @@ func (s *Server) SetAgentPermissions(
 	})
 }
 
-// DismissNotice remembers one known advisory for this project. A repeated
-// dismissal is a successful no-op. When saving project.json fails, the call
-// is refused; the team view keeps the dismissal only if the save replaced the
-// file, so it always shows what project.json holds (see fileReplaced).
-func (s *Server) DismissNotice(ctx context.Context, notice string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if !knownNotice(notice) {
-		return genhighbay.MakeUnprocessable(errors.New("unknown team recommendation"))
-	}
-	s.state.mu.Lock()
-	defer s.state.mu.Unlock()
-	record := &s.state.Record
-	if slices.Contains(record.DismissedNotices, notice) {
-		return nil
-	}
-	before := record.DismissedNotices
-	record.DismissedNotices = append(slices.Clone(before), notice)
-	if err := s.state.save(); err != nil {
-		if !fileReplaced(err) {
-			record.DismissedNotices = before
-		}
-		return userTeamError(stateUnavailable(ctx, "dismiss_notice", s.recordWriteFailure(err)))
-	}
-	return nil
-}
-
 // suggestedAgentChoices applies the same selection rules to either the
 // installed inventory or the inventory with advertised switches checked.
 func (s *Server) suggestedAgentChoices(options []*genhighbay.InstalledAgentOption) map[string]*genhighbay.RoleAgentChoice {
@@ -787,13 +759,6 @@ func validateTeamPreferences(record Record) error {
 			return err
 		}
 	}
-	notices := map[string]bool{}
-	for _, notice := range record.DismissedNotices {
-		if !knownNotice(notice) || notices[notice] {
-			return errors.New("invalid dismissed team recommendation")
-		}
-		notices[notice] = true
-	}
 	questionIDs := make(map[string]bool, len(record.PersonQuestions))
 	for _, question := range record.PersonQuestions {
 		if !validPersonQuestion(question) || questionIDs[question.ID] {
@@ -859,11 +824,6 @@ func workerRole(role string) bool {
 // choiceRole handles optional explicit design roles (guide, skeptic) and both worker roles.
 func choiceRole(role string) bool {
 	return workerRole(role) || role == "guide" || role == "skeptic"
-}
-
-// knownNotice closes the persisted dismissal set.
-func knownNotice(notice string) bool {
-	return notice == "single_agent_family"
 }
 
 // invalidWorkerChoice names a refused role option without echoing caller input.

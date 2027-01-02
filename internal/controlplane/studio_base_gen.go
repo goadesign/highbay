@@ -222,9 +222,6 @@ func (c *ControlPlane) reconcilePendingBaseGeneration(ctx context.Context) error
 func (c *ControlPlane) resumePendingBaseGeneration(ctx context.Context, workspace string) error {
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err == nil && found && saved.PendingBaseGen != nil {
-		found, err = c.activeBuildFound(saved, found)
-	}
 	c.mu.RUnlock()
 	if err != nil || !found || saved.PendingBaseGen == nil {
 		return err
@@ -307,14 +304,6 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 	if current.Paused {
 		c.mu.Unlock()
 		return pausedBuildWork()
-	}
-	active, activeErr := c.activeBuildFound(current, curFound)
-	if activeErr != nil || !active {
-		c.mu.Unlock()
-		if activeErr != nil {
-			return activeErr
-		}
-		return genhighbay.MakeNoBuild(errors.New("The user dropped this Studio build. Stop work on the dropped build."))
 	}
 	if err := ctx.Err(); err != nil {
 		c.mu.Unlock()
@@ -448,7 +437,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	step = "carry_work"
 
 	// Resolve and test each transplant before taking the state lock for Git
-	// publication. The user can drop the build during these checks.
+	// publication. The user can close the build during these checks.
 	transplanted := make(map[string]transplantedSliceOutcome)
 	next := current.sliceCheckTarget()
 	next.BaseCommit = nextBaseCommit
@@ -912,9 +901,6 @@ func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
 		}
 		c.mu.RLock()
 		loaded, hasCurrent, curErr := c.cards.loadOpenBuild()
-		if curErr == nil && hasCurrent {
-			hasCurrent, curErr = c.activeBuildFound(loaded, hasCurrent)
-		}
 		var record storedChangeCard
 		var found bool
 		var recErr error

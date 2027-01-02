@@ -1,4 +1,4 @@
-// This file exercises merge detection and durable drop decisions with real Git.
+// This file exercises merge detection with real Git.
 package controlplane
 
 import (
@@ -47,57 +47,6 @@ func TestCommitTakenRecognizesSquashBeforeLaterEdit(t *testing.T) {
 	assert.True(t, got)
 }
 
-// TestDropBuildPersistsAndRejectsRepeatedDrop checks the Drop result and
-// subsequent reads, including worker assignments and a repeated request.
-func TestDropBuildPersistsAndRejectsRepeatedDrop(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
-	card := buildableChange(t, cp, "x")
-	user := asCaller("alice@example.com", CallerUser)
-	first := saveAssignedBuildFixture(t, cp, card)
-	payload := &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.StartedAt.Format(time.RFC3339Nano)}
-	dropped, err := cp.DropBuild(user, payload)
-	require.NoError(t, err)
-	start, ok := dropped.Build.AsStarted()
-	require.True(t, ok)
-	detail, ok := start.Taking.AsDropped()
-	require.True(t, ok)
-	assert.Empty(t, detail.KeptBranches)
-	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
-	require.NoError(t, err)
-	start, ok = read.Build.AsStarted()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildDispositionKindDropped, start.Taking.Kind())
-	_, err = cp.DropBuild(user, payload)
-	assert.Error(t, err)
-	assignments, err := builderStateForTest(cp, user)
-	require.NoError(t, err)
-	assert.True(t, assignments.waiting())
-	_, err = cp.GetTestFindings(user, &genhighbay.GetTestFindingsPayload{ChangeID: "x"})
-	assertRefused(t, err, "not_found")
-	assert.EqualError(t, err, "The user dropped change x: stop work on it; make no more edits or commits for it. The user starts builds on the views page.")
-}
-
-// TestDropRefusesStalePageKeepsTheOpenBuild ensures a stale identity never
-// changes the provenance, and gives the current start back to the page.
-func TestDropRefusesStalePageKeepsTheOpenBuild(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: verificationConfig(t)})
-	card := buildableChange(t, cp, "x")
-	user := asCaller("alice@example.com", CallerUser)
-	first := saveAssignedBuildFixture(t, cp, card)
-	_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: "2000-01-01T00:00:00Z"})
-	var refusal *genhighbay.OpenBuildRefusal
-	require.ErrorAs(t, err, &refusal)
-	assert.Equal(t, "build_changed", refusal.Name)
-	assert.Equal(t, first.StartedAt.Format(time.RFC3339Nano), refusal.Build.StartedAt)
-	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
-	require.NoError(t, err)
-	start, ok := read.Build.AsStarted()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildDispositionKindBuilding, start.Taking.Kind())
-}
-
 // TestBuildReadIgnoresExternalDiff proves repository diff configuration cannot
 // execute a program or turn a different tree into a merged build.
 func TestBuildReadIgnoresExternalDiff(t *testing.T) {
@@ -135,44 +84,6 @@ func TestBuildReadIgnoresExternalDiff(t *testing.T) {
 	assert.Equal(t, genhighbay.BuildDispositionKindPassed, started.Taking.Kind())
 	_, err = os.Stat(marker)
 	assert.ErrorIs(t, err, os.ErrNotExist)
-}
-
-// TestDroppedBuildReportsCurrentKeptBranches observes deleted and newly
-// created refs without changing the immutable tips captured by Drop.
-func TestDroppedBuildReportsCurrentKeptBranches(t *testing.T) {
-	t.Parallel()
-	cfg := verificationConfig(t)
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
-	card := buildableChange(t, cp, "x")
-	user := asCaller("alice@example.com", CallerUser)
-	first := saveAssignedBuildFixture(t, cp, card)
-	workspace, _, _ := cp.currentWorkspaceTarget()
-	productionBuildGit(t, workspace, "branch", "highbay/build-1")
-	_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
-	require.NoError(t, err)
-	provenance, found, err := cp.cards.loadMadeFrom()
-	require.NoError(t, err)
-	require.True(t, found)
-	require.Contains(t, provenance.Start.Dropped.BranchTips, "highbay/build-1")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "work.txt"), []byte("work\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "work.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Work")
-	productionBuildGit(t, workspace, "branch", "--force", "highbay/build-1", "HEAD")
-	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
-	require.NoError(t, err)
-	started, ok := read.Build.AsStarted()
-	require.True(t, ok)
-	dropped, ok := started.Taking.AsDropped()
-	require.True(t, ok)
-	assert.Equal(t, []string{"highbay/build-1"}, dropped.KeptBranches)
-	productionBuildGit(t, workspace, "branch", "--delete", "--force", "highbay/build-1")
-	read, err = cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
-	require.NoError(t, err)
-	started, ok = read.Build.AsStarted()
-	require.True(t, ok)
-	dropped, ok = started.Taking.AsDropped()
-	require.True(t, ok)
-	assert.Empty(t, dropped.KeptBranches)
 }
 
 // TestWrittenRunNeedsBothCommits uses independent candidate and tests commits;
@@ -305,99 +216,4 @@ func TestOlderPassedRunCanEstablishMerged(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, 2, next.Number)
 	assert.Equal(t, project, next.Base)
-}
-
-// TestDropBeforeAnyAssignmentAdvancesTheNextNumber preserves the saved number
-// even when no worker ever created a numbered branch.
-func TestDropBeforeAnyAssignmentAdvancesTheNextNumber(t *testing.T) {
-	t.Parallel()
-	repo, _, cp := newStudioBuildHarness(t)
-	card := confirmTwoServiceBuild(t, cp, repo, "x")
-	user := asCaller(studioOwner, CallerUser)
-	first := saveAssignedBuildFixture(t, cp, card)
-	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
-	require.NoError(t, err)
-	started, ok := dropped.Build.AsStarted()
-	require.True(t, ok)
-	info, ok := started.Taking.AsDropped()
-	require.True(t, ok)
-	assert.Empty(t, info.KeptBranches)
-	y := confirmTwoServiceBuild(t, cp, repo, "y")
-	useStudioTwoServiceGeneration(t, cp)
-	second, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "y", RequestRevision: y.RequestRevision})
-	require.NoError(t, err)
-	assert.NotEqual(t, first.StartedAt.Format(time.RFC3339Nano), second.Build.StartedAt)
-	cp.mu.RLock()
-	saved, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, 2, saved.Number)
-}
-
-// TestDropSurvivesOwnerRestart reloads the Drop record without another save.
-func TestDropSurvivesOwnerRestart(t *testing.T) {
-	t.Parallel()
-	cfg := verificationConfig(t)
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
-	card := buildableChange(t, cp, "x")
-	user := asCaller("alice@example.com", CallerUser)
-	first := saveAssignedBuildFixture(t, cp, card)
-	_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
-	require.NoError(t, err)
-	path := filepath.Join(cp.cards.dir, madeFromFileName)
-	before, err := os.ReadFile(path)
-	require.NoError(t, err)
-	cardsDir := cp.cards.dir
-	workspace, _, _ := cp.currentWorkspaceTarget()
-	require.NoError(t, cp.Close())
-	reopened := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), CardsDir: cardsDir, WorkspaceDir: workspace, Verification: cfg})
-	read, err := reopened.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
-	require.NoError(t, err)
-	started, ok := read.Build.AsStarted()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildDispositionKindDropped, started.Taking.Kind())
-	assignments, err := builderStateForTest(reopened, user)
-	require.NoError(t, err)
-	assert.True(t, assignments.waiting())
-	after, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Equal(t, before, after)
-}
-
-// TestDropAcceptsMergedBuild keeps Drop available even when the project took it.
-func TestDropAcceptsMergedBuild(t *testing.T) {
-	t.Parallel()
-	cfg := verificationConfig(t)
-	cp := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: cfg})
-	card := buildableChange(t, cp, "x")
-	user := asCaller("alice@example.com", CallerUser)
-	first := saveAssignedBuildFixture(t, cp, card)
-	cp.mu.RLock()
-	saved, found, err := cp.cards.loadOpenBuild()
-	cp.mu.RUnlock()
-	require.NoError(t, err)
-	require.True(t, found)
-	workspace, _, _ := cp.currentWorkspaceTarget()
-	productionBuildGit(t, workspace, "switch", "--quiet", "-c", "highbay/build-1")
-	require.NoError(t, os.WriteFile(filepath.Join(workspace, "merged.txt"), []byte("merged\n"), 0o600))
-	productionBuildGit(t, workspace, "add", "merged.txt")
-	productionBuildGit(t, workspace, "commit", "--quiet", "-m", "Candidate")
-	candidate := productionBuildGit(t, workspace, "rev-parse", "HEAD")
-	productionBuildGit(t, workspace, "switch", "--quiet", "-")
-	productionBuildGit(t, workspace, "merge", "--quiet", "--no-ff", "-m", "Take candidate", candidate)
-	writeTargetVerificationFixture(t, cp, saved, passingReport(t, card.RequestRevision, candidate, reportSpec{
-		SuiteID: "orders", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim",
-		Artifacts: map[string]string{"orders": strings.Repeat("e", 64)},
-	}))
-	read, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
-	require.NoError(t, err)
-	started, ok := read.Build.AsStarted()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildDispositionKindMerged, started.Taking.Kind())
-	dropped, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "x", StartedAt: first.StartedAt.Format(time.RFC3339Nano)})
-	require.NoError(t, err)
-	started, ok = dropped.Build.AsStarted()
-	require.True(t, ok)
-	assert.Equal(t, genhighbay.BuildDispositionKindDropped, started.Taking.Kind())
 }
