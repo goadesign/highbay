@@ -149155,12 +149155,13 @@ newMessages,
 stageHasPrimaryAction,
 paneOpen,
 teamOpen,
+activityOpen,
 teamButton,
 onToggleTeam,
 onOpenMessages
 }) {
 let storageKey = draftKey(draftScope, "team-request"), [selection, setSelection] = (0, import_react91.useState)(() => ({ storageKey, key: storedValue(storageKey) })), selected = selection.storageKey === storageKey ? selection.key : storedValue(storageKey), requests = orderTeamRequests(waiting), ordered = unreadable == null ? requests : [{ key: "unreadable", notice: unreadable }, ...requests], count3 = waiting.length, index2 = Math.max(0, ordered.findIndex((entry2) => entry2.key === selected)), entry = ordered[index2], { workingCount, resting } = selectTeamAgents(agents);
-if (!teamOpen && count3 === 0 && workingCount === 0 && resting === void 0 && unreadable == null && !newMessages)
+if (!teamOpen && !activityOpen && count3 === 0 && workingCount === 0 && resting === void 0 && unreadable == null && !newMessages)
 return null;
 let toggleLabel = [count3 > 0 ? "Needs you ".concat(count3) : "", workingCount > 0 ? "".concat(workingCount, " working") : ""].filter(Boolean).join(" \xB7 ") || "Team", onlyDesignQuestions = unreadable == null && count3 > 0 && waiting.every((request) => request.shownOn === "design_question"), restingAgent = onlyDesignQuestions ? void 0 : resting, restingDetail = onlyDesignQuestions ? "".concat(count3, " Design ").concat(count3 === 1 ? "question" : "questions", " on this page") : resting?.detail, move = (offset4) => {
 let key = ordered[(index2 + offset4 + ordered.length) % ordered.length].key;
@@ -149479,6 +149480,7 @@ newMessages: agents.state.newMessages,
 stageHasPrimaryAction,
 paneOpen,
 teamOpen,
+activityOpen: agents.state.open && agents.state.tab === "activity",
 teamButton: toggle,
 onToggleTeam: surfaces.toggleTeam,
 onOpenMessages: (event) => agents.openNewMessages(event.currentTarget)

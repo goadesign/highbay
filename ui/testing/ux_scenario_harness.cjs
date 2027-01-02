@@ -1268,6 +1268,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
         tray_opened: tray.getBoundingClientRect().width > 0 && tray.getBoundingClientRect().height > 0,
         center_stage_intact: Boolean(stageRect && stageRect.width > 0 && stageRect.height > 0),
         formatted_bold: (strong?.textContent || "").trim() === "uniform pickup window",
+        preview: summary?.textContent.trim(),
         has_raw_asterisks: text.includes("**"),
         no_show_full_message: !/show full message/i.test(text),
       };
@@ -1317,8 +1318,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     throw new Error("identity-wake-spoof: Team did not reopen for silent Dismiss");
   }
   const loadedPreview = await evaluate(tab, 'document.querySelector(".workspace-team-entry-detail")?.textContent.trim()');
-  if (loadedPreview !== addressedQuestion) {
-    throw new Error(`identity-wake-spoof: the loaded Project channel post replaced the Needs you question: ${loadedPreview}`);
+  if (!trayInspect?.preview?.startsWith(addressedQuestion + " · waiting since ") || loadedPreview !== trayInspect.preview) {
+    throw new Error(`identity-wake-spoof: the loaded Project channel post changed the question or its timestamp: ${loadedPreview}`);
   }
   const beforeState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeWakes = (beforeState.wake_log || []).length;
@@ -9308,8 +9309,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-after-builders-finish.png"));
       if (!activityBefore || !activityAfter || activityAfter.height !== activityBefore.height ||
           Math.abs(activityAfter.bottom - activityBefore.bottom) > 1) {
-        throw new Error(`build-turn-pause: Agents must keep its height when Builders finish:
+        throw new Error(`build-turn-pause: Activity must keep its height when Builders finish:
           ${JSON.stringify({ before: activityBefore, after: activityAfter })}`);
+      }
+      if ((await until(activityReader, `document.getElementById("highbay-team-toggle")?.textContent.trim() === "Team"`)).timed_out) {
+        throw new Error("build-turn-pause: finishing the last Builder task hid Team while Activity was open");
       }
       await closeTab(activityReader);
       const finishShift = res.afterMetrics.cls_total - res.beforeMetrics.cls_total;

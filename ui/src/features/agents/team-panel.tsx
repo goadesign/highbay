@@ -37,6 +37,7 @@ interface TeamBarProps {
   stageHasPrimaryAction: boolean;
   paneOpen: boolean;
   teamOpen: boolean;
+  activityOpen: boolean;
   teamButton?: React.Ref<HTMLButtonElement>;
   onToggleTeam: React.MouseEventHandler<HTMLButtonElement>;
   onOpenMessages: React.MouseEventHandler<HTMLButtonElement>;
@@ -58,7 +59,7 @@ const teamPanelID = "highbay-workspace-team-panel";
 // TeamBar keeps the selected request by identity across reordering and reloads.
 // Its counts come from the supplied workspace requests and observed agent states.
 export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, stageHasPrimaryAction,
-  paneOpen, teamOpen, teamButton, onToggleTeam, onOpenMessages }: TeamBarProps) {
+  paneOpen, teamOpen, activityOpen, teamButton, onToggleTeam, onOpenMessages }: TeamBarProps) {
   const storageKey = draftKey(draftScope, "team-request");
   const [selection, setSelection] = useState(() => ({ storageKey, key: storedValue(storageKey) }));
   const selected = selection.storageKey === storageKey ? selection.key : storedValue(storageKey);
@@ -68,7 +69,8 @@ export function TeamBar({ draftScope, waiting, agents, unreadable, newMessages, 
   const index = Math.max(0, ordered.findIndex((entry) => entry.key === selected));
   const entry = ordered[index];
   const { workingCount, resting } = selectTeamAgents(agents);
-  if (!teamOpen && count === 0 && workingCount === 0 && resting === undefined && unreadable == null && !newMessages) {
+  // Activity keeps its bottom edge and a way back to Team as work finishes.
+  if (!teamOpen && !activityOpen && count === 0 && workingCount === 0 && resting === undefined && unreadable == null && !newMessages) {
     return null;
   }
 

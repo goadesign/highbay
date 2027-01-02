@@ -272,7 +272,8 @@ export function WorkspaceTeam({ surfaces, workspace, address, designRevision, ch
   return <>
     <TeamBar draftScope={draftScope} waiting={waiting} agents={active} unreadable={unreadable}
       newMessages={agents.state.newMessages} stageHasPrimaryAction={stageHasPrimaryAction} paneOpen={paneOpen}
-      teamOpen={teamOpen} teamButton={toggle} onToggleTeam={surfaces.toggleTeam}
+      teamOpen={teamOpen} activityOpen={agents.state.open && agents.state.tab === "activity"}
+      teamButton={toggle} onToggleTeam={surfaces.toggleTeam}
       onOpenMessages={(event) => agents.openNewMessages(event.currentTarget)} />
     {teamOpen ? <TeamPanel waiting={waiting} agents={active} unreadable={unreadable} returnTo={returnTo}
       returnFocusTo={toggle} fallbackFocusTo={fallback} onClose={surfaces.closeTeam}
