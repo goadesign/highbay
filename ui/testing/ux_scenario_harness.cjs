@@ -5879,7 +5879,8 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
     ${viewportAndDock}
     const main = document.querySelector("#highbay-workspace-view > main");
     return { height: dock.offsetHeight, stageBottom: main.getBoundingClientRect().bottom,
-      top: viewport.scrollTop, left: viewport.scrollLeft };
+      top: viewport.scrollTop, left: viewport.scrollLeft, scrollLimit: viewport.scrollHeight - viewport.clientHeight,
+      actionFont: getComputedStyle(document.querySelector(${JSON.stringify(action)})).fontSize };
   })()`;
   async function click(selector) {
     const point = await evaluate(tab, `(() => {
@@ -5918,7 +5919,8 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
     }
     const after = await evaluate(tab, geometry);
     if (Math.abs(after.top - before.top) > 1 || Math.abs(after.left - before.left) > 1 ||
-        Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1) {
+        Math.abs(after.height - before.height) > 1 || Math.abs(after.stageBottom - before.stageBottom) > 1 ||
+        after.actionFont !== before.actionFont) {
       throw new Error(`answer-receipt: visiting the post moved Activity or the stage: ${JSON.stringify({ before, after })}`);
     }
   }
@@ -5963,13 +5965,20 @@ async function checkActivityChannelPost(tab, viewports, themes, captureDir) {
       await setViewportAndTheme(tab, viewport, theme);
       const actionSelector = JSON.stringify(action);
       await evaluate(tab, `(() => {
-        const nodes = Array.from(document.querySelectorAll(".workspace-bar a, .workspace-bar button, .workspace-journey a, .ui-dock-tab, .activity-panel-role-title strong, .activity-panel-selected .activity-panel-actions button"));
-        const fonts = nodes.map(node => ({ node, prior: node.style.fontSize, size: parseFloat(getComputedStyle(node).fontSize) }));
+        const selectors = [".workspace-bar a", ".workspace-bar button", ".workspace-journey a", ".ui-dock-tab",
+          ".activity-panel-role-title strong", ".activity-panel-selected .activity-panel-actions button"];
+        // Keep simulated text scaling when Activity is recreated after a
+        // visit to the independent Project channel pane.
+        const scale = new CSSStyleSheet();
+        for (const selector of selectors) {
+          const node = document.querySelector(selector);
+          if (node) scale.insertRule(selector + " { font-size: " + 2 * parseFloat(getComputedStyle(node).fontSize) + "px; }");
+        }
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, scale];
         window.__restoreActivityText = () => {
-          for (const { node, prior } of fonts) node.style.fontSize = prior;
+          document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== scale);
           delete window.__restoreActivityText;
         };
-        for (const { node, size } of fonts) node.style.fontSize = size * 2 + "px";
       })()`);
       const label = `answer-receipt/activity-shell-${viewport.width}-200`;
       // reach reads where the action rests in its pane, with the pane's scroll
