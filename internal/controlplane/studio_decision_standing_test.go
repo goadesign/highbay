@@ -196,8 +196,8 @@ await until(() => earlier.$(".inspect-page") && !earlier.$(".ui-question-card"),
 expect(earlier.sent("POST", "/changes/" + input.earlier + "/defer").length === 0 &&
   earlier.sent("POST", "/team/messages").length === 0,
   "leaving the question changed the proposal or sent a message");
-earlier.$("#highbay-needs-you-toggle").click();
-const removal = await until(() => earlier.$$("#highbay-needs-you-tray a[href*='decision=']").find((item) => {
+earlier.$("#highbay-team-toggle[data-has-requests]").click();
+const removal = await until(() => earlier.$$("#highbay-workspace-team-panel a[href*='decision=']").find((item) => {
   const params = new URL(item.href).searchParams;
   return params.get("change") === input.earlier && params.get("revision") === input.revision && params.get("decision") === input.key;
 }), "Needs you lost the unanswered removal");

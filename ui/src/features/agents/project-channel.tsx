@@ -2,7 +2,7 @@
 // and Cmd/Ctrl+Enter sending, and exposes terminal access beside its agents.
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  Button, DockTabActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton, MessageReplyUnconfirmed,
+  Button, DetailPaneActive, DropdownItem, DropdownMenu, EditorSuggestions, FileInput, Icon, LinkButton, MessageReplyUnconfirmed,
   ProjectChannelAudience, RoleAvatar, Select, Textarea, WorkspaceLink, WorkspaceReloadContext, WorkspaceWriteButton,
   renderMessageMarkdown,
 } from "../../ui";
@@ -22,7 +22,7 @@ import type { ChannelDraftNotice, ChannelReplyChoice } from "./channel-draft";
 import {
   ChannelReplyDraft, ChannelReplyMessage, DeliveryStatusLine, channelNotificationOptions, focusEditorFromSend,
   type DeliveryStartAction,
-} from "./quick-message";
+} from "./channel-delivery";
 
 interface MentionCandidate {
   key: string;
@@ -42,6 +42,10 @@ interface ProjectChannelProps {
   files: File[];
   recipient: ChannelRecipientTarget;
   focusSeq: number;
+  focusedSeq?: number;
+  focusedMessageSeq?: number;
+  onFocusComposer?: (seq: number) => void;
+  onFocusMessage?: (seq: number) => void;
   focusMessageID?: string | null;
   focusMessageSeq?: number;
   waitingMessageKeys?: ReadonlySet<string>;
@@ -105,7 +109,7 @@ function hasLayoutMetrics(pane: HTMLElement): boolean {
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
   conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
-  focusMessageID, focusMessageSeq = 0,
+  focusMessageID, focusMessageSeq = 0, focusedSeq, focusedMessageSeq, onFocusComposer, onFocusMessage,
   waitingMessageKeys, personQuestionMessageKeys, personQuestionByRefKey,
   questionDismissals, announceDismissalFailures = false, onDismissQuestion,
   deliveryTracker, offline = false,
@@ -114,7 +118,7 @@ export function ProjectChannel({
   onMoveDraft, onDismissReplyChoice, onOpenVerificationLine, onRecipient, onRefresh, onTerminal, startRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
-  const active = useContext(DockTabActive);
+  const active = useContext(DetailPaneActive);
   const audienceID = useId();
   const mentionListID = useId();
   const roles = team?.roles ?? [];
@@ -135,8 +139,8 @@ export function ProjectChannel({
   const composer = useRef<HTMLTextAreaElement>(null);
   const moveDraftButton = useRef<HTMLButtonElement>(null);
   const mentionList = useRef<HTMLUListElement>(null);
-  const focusedSeq = useRef(0);
-  const focusedMsgSeq = useRef(0);
+  const focusSeen = useRef(focusedSeq ?? 0);
+  const focusedMsgSeq = useRef(focusedMessageSeq ?? 0);
   const sendSeq = useRef(0);
   const followSeqRef = useRef(readingPosition.followSeq ?? 0);
   const scroller = useRef<HTMLDivElement>(null);
@@ -163,11 +167,12 @@ export function ProjectChannel({
   const isApple = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   useEffect(() => {
-    if (active && focusSeq > focusedSeq.current) {
+    if (active && focusSeq > focusSeen.current) {
       composer.current?.focus({ preventScroll: true });
-      focusedSeq.current = focusSeq;
+      focusSeen.current = focusSeq;
+      onFocusComposer?.(focusSeq);
     }
-  }, [focusSeq, active]);
+  }, [focusSeq, active, onFocusComposer]);
 
   useEffect(() => {
     const button = moveDraftButton.current;
@@ -180,6 +185,7 @@ export function ProjectChannel({
     if (!active || conversation === null || focusMessageSeq <= focusedMsgSeq.current) return;
     if (focusMessageID === undefined || focusMessageID === null) {
       focusedMsgSeq.current = focusMessageSeq;
+      onFocusMessage?.(focusMessageSeq);
       return;
     }
     const index = allMessages.findIndex((item) => item.id === focusMessageID);
@@ -197,6 +203,7 @@ export function ProjectChannel({
     const pane = scroller.current;
     if (targetEl === null || pane === null) return;
     focusedMsgSeq.current = focusMessageSeq;
+    onFocusMessage?.(focusMessageSeq);
     setHighlightedID(focusMessageID);
     const startedSendSeq = sendSeq.current;
     const scrollToTarget = () => {
@@ -224,7 +231,7 @@ export function ProjectChannel({
       if (document.activeElement === focusAfterOpening) scrollToTarget();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]);
+  }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq, onFocusMessage]);
 
   useEffect(() => {
     if (highlightedID === null) return;
@@ -674,7 +681,6 @@ export function ProjectChannel({
           singleServiceKey={singleServiceKey}
           startRole={startRole}
           recovery={active && team?.chorus_status === "connected" ? { composer, openTerminal: onTerminal } : undefined}
-          inChannel
         />
       )}
       <form className="workspace-channel-compose" onSubmit={(event) => {

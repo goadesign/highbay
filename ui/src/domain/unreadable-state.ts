@@ -1,6 +1,6 @@
 // Saved state Highbay could not read: a request, or the project's build
 // history. The server decides which step helps (recovery). The request's own
-// page, the project list and Needs you name the state and that step alike.
+// page, the project list and Team name the state and that step alike.
 import type { UnreadableWorkspaceChange } from "../types";
 
 // UnreadableRequestPage is an unreadable request the person can open by its title.
@@ -29,7 +29,7 @@ export const unreadableRowState: Record<UnreadableWorkspaceChange["recovery"], s
   new_request: "Can’t be read",
 };
 
-// unreadableSummary is the one sentence Needs you shows above the list.
+// unreadableSummary describes the affected saved state in the bar and Team.
 export function unreadableSummary(states: readonly UnreadableWorkspaceChange[]): string {
   const histories = states.filter((state) => state.subject === "build_history");
   if (histories.length === 0) {

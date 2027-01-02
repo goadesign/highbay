@@ -38063,26 +38063,29 @@ paths:
                                 version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
                                 waiting:
                                     - request:
-                                        type: design_update
+                                        type: question
                                         value:
-                                            change_id: Est amet et consectetur.
-                                            request_revision: Soluta libero aut qui.
-                                            summary: Debitis sit minus ratione.
-                                            update_id: Est hic vitae.
+                                            change_id: A numquam recusandae eius laudantium.
+                                            decision_key: Cumque et.
+                                            prompt: Sed eos et unde maxime veniam.
+                                            request_revision: Voluptas assumenda et assumenda reprehenderit.
+                                            summary: Vel sit.
                                     - request:
-                                        type: design_update
+                                        type: question
                                         value:
-                                            change_id: Est amet et consectetur.
-                                            request_revision: Soluta libero aut qui.
-                                            summary: Debitis sit minus ratione.
-                                            update_id: Est hic vitae.
+                                            change_id: A numquam recusandae eius laudantium.
+                                            decision_key: Cumque et.
+                                            prompt: Sed eos et unde maxime veniam.
+                                            request_revision: Voluptas assumenda et assumenda reprehenderit.
+                                            summary: Vel sit.
                                     - request:
-                                        type: design_update
+                                        type: question
                                         value:
-                                            change_id: Est amet et consectetur.
-                                            request_revision: Soluta libero aut qui.
-                                            summary: Debitis sit minus ratione.
-                                            update_id: Est hic vitae.
+                                            change_id: A numquam recusandae eius laudantium.
+                                            decision_key: Cumque et.
+                                            prompt: Sed eos et unde maxime veniam.
+                                            request_revision: Voluptas assumenda et assumenda reprehenderit.
+                                            summary: Vel sit.
                                 waiting_agreement_details:
                                     approval_blockers:
                                         - change_id: "0"
@@ -102662,14 +102665,15 @@ components:
             properties:
                 request:
                     type: object
-                    description: The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, or passing verdict.
+                    description: The proposal waiting for Agreement or an architecture choice, incomplete review to retry, design question, Design update, agent request, person question, working copy review, service startup review or retry, or passing verdict.
                     example:
-                        type: design_update
+                        type: question
                         value:
-                            change_id: Est amet et consectetur.
-                            request_revision: Soluta libero aut qui.
-                            summary: Debitis sit minus ratione.
-                            update_id: Est hic vitae.
+                            change_id: A numquam recusandae eius laudantium.
+                            decision_key: Cumque et.
+                            prompt: Sed eos et unde maxime veniam.
+                            request_revision: Voluptas assumenda et assumenda reprehenderit.
+                            summary: Vel sit.
                     anyOf:
                         - type: object
                           properties:
@@ -102731,6 +102735,17 @@ components:
                             type:
                                 type: string
                                 enum:
+                                    - service_startup
+                            value:
+                                $ref: '#/components/schemas/WorkspaceServiceStartup'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
                                     - person_question
                             value:
                                 $ref: '#/components/schemas/PersonQuestionRequest'
@@ -102762,12 +102777,13 @@ components:
             description: One request for the project owner's attention.
             example:
                 request:
-                    type: design_update
+                    type: question
                     value:
-                        change_id: Est amet et consectetur.
-                        request_revision: Soluta libero aut qui.
-                        summary: Debitis sit minus ratione.
-                        update_id: Est hic vitae.
+                        change_id: A numquam recusandae eius laudantium.
+                        decision_key: Cumque et.
+                        prompt: Sed eos et unde maxime veniam.
+                        request_revision: Voluptas assumenda et assumenda reprehenderit.
+                        summary: Vel sit.
             required:
                 - request
         WorkspaceChange:
@@ -103652,26 +103668,29 @@ components:
                     description: Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.
                     example:
                         - request:
-                            type: design_update
+                            type: question
                             value:
-                                change_id: Est amet et consectetur.
-                                request_revision: Soluta libero aut qui.
-                                summary: Debitis sit minus ratione.
-                                update_id: Est hic vitae.
+                                change_id: A numquam recusandae eius laudantium.
+                                decision_key: Cumque et.
+                                prompt: Sed eos et unde maxime veniam.
+                                request_revision: Voluptas assumenda et assumenda reprehenderit.
+                                summary: Vel sit.
                         - request:
-                            type: design_update
+                            type: question
                             value:
-                                change_id: Est amet et consectetur.
-                                request_revision: Soluta libero aut qui.
-                                summary: Debitis sit minus ratione.
-                                update_id: Est hic vitae.
+                                change_id: A numquam recusandae eius laudantium.
+                                decision_key: Cumque et.
+                                prompt: Sed eos et unde maxime veniam.
+                                request_revision: Voluptas assumenda et assumenda reprehenderit.
+                                summary: Vel sit.
                         - request:
-                            type: design_update
+                            type: question
                             value:
-                                change_id: Est amet et consectetur.
-                                request_revision: Soluta libero aut qui.
-                                summary: Debitis sit minus ratione.
-                                update_id: Est hic vitae.
+                                change_id: A numquam recusandae eius laudantium.
+                                decision_key: Cumque et.
+                                prompt: Sed eos et unde maxime veniam.
+                                request_revision: Voluptas assumenda et assumenda reprehenderit.
+                                summary: Vel sit.
                 waiting_agreement_details:
                     $ref: '#/components/schemas/WaitingAgreementDetails'
                 waiting_agreements:
@@ -104817,26 +104836,29 @@ components:
                 version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
                 waiting:
                     - request:
-                        type: design_update
+                        type: question
                         value:
-                            change_id: Est amet et consectetur.
-                            request_revision: Soluta libero aut qui.
-                            summary: Debitis sit minus ratione.
-                            update_id: Est hic vitae.
+                            change_id: A numquam recusandae eius laudantium.
+                            decision_key: Cumque et.
+                            prompt: Sed eos et unde maxime veniam.
+                            request_revision: Voluptas assumenda et assumenda reprehenderit.
+                            summary: Vel sit.
                     - request:
-                        type: design_update
+                        type: question
                         value:
-                            change_id: Est amet et consectetur.
-                            request_revision: Soluta libero aut qui.
-                            summary: Debitis sit minus ratione.
-                            update_id: Est hic vitae.
+                            change_id: A numquam recusandae eius laudantium.
+                            decision_key: Cumque et.
+                            prompt: Sed eos et unde maxime veniam.
+                            request_revision: Voluptas assumenda et assumenda reprehenderit.
+                            summary: Vel sit.
                     - request:
-                        type: design_update
+                        type: question
                         value:
-                            change_id: Est amet et consectetur.
-                            request_revision: Soluta libero aut qui.
-                            summary: Debitis sit minus ratione.
-                            update_id: Est hic vitae.
+                            change_id: A numquam recusandae eius laudantium.
+                            decision_key: Cumque et.
+                            prompt: Sed eos et unde maxime veniam.
+                            request_revision: Voluptas assumenda et assumenda reprehenderit.
+                            summary: Vel sit.
                 waiting_agreement_details:
                     approval_blockers:
                         - change_id: "0"
@@ -104955,6 +104977,25 @@ components:
                 - change_id
                 - summary
                 - request_revision
+        WorkspaceServiceStartup:
+            type: object
+            properties:
+                action:
+                    type: string
+                    description: Review means the owner can approve a proposed setup. Retry means startup failed on the current verification inputs and the owner can address the failure and run verification again.
+                    example: retry
+                    enum:
+                        - review
+                        - retry
+                target_id:
+                    $ref: '#/components/schemas/BuildTargetID'
+            description: Service startup on the current build needs the project owner to review its setup or address a failure before retrying.
+            example:
+                action: retry
+                target_id: 592dfbd056af2253afdd30b581624d0a
+            required:
+                - target_id
+                - action
         WorkspaceVerdict:
             type: object
             properties:

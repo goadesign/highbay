@@ -142,11 +142,11 @@ const openReview = async page => {
   expect(page.text(selector).includes("2 paths from the last check") &&
     page.text(selector).includes("Commit or stash the changes, including new files. Then check again to resume."),
     "the review did not explain the blocking checkout and how to preserve the work");
-  page.$("#highbay-needs-you-toggle").click();
-  await until(() => page.text("#highbay-needs-you-tray").includes("2 uncommitted files"), "Needs you lost the same review");
+  (await until(() => page.$("#highbay-team-toggle[data-has-requests]"), "the working copy review did not count in Team")).click();
+  await until(() => page.text("#highbay-workspace-team-panel").includes("2 uncommitted files"), "Needs you lost the same review");
   expect(!page.$$("main button").some(item => item.textContent.trim() === "Start the agents"),
     "The copy review offered a worker restart");
-  const link = page.$$("#highbay-needs-you-tray a").find(item => item.textContent.includes("working copy"));
+  const link = page.$$("#highbay-workspace-team-panel a").find(item => item.textContent.trim() === "Review");
   expect(link !== undefined, "The review did not link to Build");
   link.click();
   await until(() => page.$(":focus") === page.$(selector + " [data-copy-review-heading]"),
@@ -255,7 +255,7 @@ const button = page.$$(selector + " button").find(item => item.textContent.trim(
 expect(button !== undefined && !button.disabled, "the saved review had no recheck action");
 button.click();
 await until(() => page.sent("POST", route).length === 1, "the check did not address the shown review");
-await until(() => !page.$(selector) && !page.$("#highbay-needs-you-toggle"), "the cleared review remained visible");
+await until(() => !page.$(selector) && !page.$("#highbay-team-toggle[data-has-requests]"), "the cleared review remained visible");
 // The Builder still works on the service, so its files stay one click away.
 const serviceFiles = await until(() => page.$$("main button")
   .find(item => item.textContent.trim() === "Review files" && !item.disabled),
@@ -864,7 +864,7 @@ const notNow = await until(() => page.$$("main button").find(button => button.te
 const consequence = page.win.document.getElementById(notNow.getAttribute("aria-describedby"));
 expect(consequence?.textContent === "This proposal stays in Work and leaves Needs you.",
   "the person could not tell where to find the proposal after choosing Not now");
-await until(() => page.text(".workspace-count") !== "", "the proposal did not appear in Needs you before deferral");
+await until(() => (page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] ?? "") !== "", "the proposal did not appear in Needs you before deferral");
 const deferPath = "/changes/" + input.change + "/defer";
 const fetchPage = page.win.fetch;
 let saved = false;
@@ -900,7 +900,7 @@ page.close();
 page = await openPage(origin, {link: input.link + "-1", search: ""});
 const proposal = await until(() => page.$('.workspace-rows a[href="/views' + proposalURL + '"]'),
   "the same proposal could not be reopened after deferral");
-expect(!page.$(".workspace-count"), "the postponed proposal returned to Needs you after reload");
+expect(!page.$("#highbay-team-toggle[data-has-requests]"), "the postponed proposal returned to Needs you after reload");
 proposal.click();
 await until(() => page.text("main h1") === input.title, "the exact deferred proposal did not reopen");
 page.close();
@@ -932,7 +932,7 @@ func TestViewsPageKeepsProposalQuestionsAnswerable(t *testing.T) {
 	}, `
 const proposal = "?change=" + input.change + "&revision=" + input.revision;
 let page = await openPage(origin, {link: input.link, search: proposal + "&decision=" + input.question});
-await until(() => page.text(".workspace-count") === "3", "both questions and the unrelated review were not present");
+await until(() => (page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] ?? "") === "3", "both questions and the unrelated review were not present");
 const notNow = await until(() => page.$$("main button").find(button => button.textContent === "Not now" && !button.disabled),
   "the active question offered no way to keep the proposal");
 const deferPath = "/changes/" + input.change + "/defer";
@@ -944,7 +944,7 @@ page.win.fetch = async (url, init) => {
   throw new Error("The saved Not now reply was lost.");
 };
 notNow.click();
-await until(() => page.text(".workspace-count") === "1" &&
+await until(() => (page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] ?? "") === "1" &&
   page.win.document.activeElement?.textContent.includes("Kept for later · 2 questions"),
   "the saved deferral was not observed after the reply was lost");
 expect(page.sent("POST", deferPath).length === 1, "reading the saved deferral sent Not now again");
@@ -980,7 +980,7 @@ await control(origin, "act", { key: "restore-page-build" });
 page.setHidden(false);
 await until(() => !answer.disabled && !page.$("#highbay-update-reload-confirmation[open]"), "the inline choice did not resume on its served build");
 answer.click();
-await until(() => page.text(".decision-stepper h2") === input.second && page.text(".workspace-count") === "2",
+await until(() => page.text(".decision-stepper h2") === input.second && (page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] ?? "") === "2",
   "saving the answer did not clear the deferral and restore the remaining question to Needs you");
 expect(page.$(".proposal-deferred") === null, "the proposal stayed kept after recording an answer");
 expect(key && page.win.localStorage.getItem(key) === sibling, "answering the question erased a sibling tab's different draft");

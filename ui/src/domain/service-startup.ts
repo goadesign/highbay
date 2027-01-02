@@ -1,29 +1,22 @@
 // Startup review and retry are two ways a Build can need the project owner.
 import type {
   BuildTargetProgress, LocalDependencyLaunch, ServiceLaunch, ServiceStartupReview,
-  ServiceStartupStatus, StartupValue, VerificationAttempt,
+  ServiceStartupStatus, StartupValue, VerificationAttempt, WorkspaceOverview, WorkspaceServiceStartup,
 } from "../types";
 
 export type StartupReview = Extract<ServiceStartupStatus["progress"], { state: "first_review" | "update_review" }>;
-type StartupFailure = NonNullable<VerificationAttempt["startup_failure"]>;
-
-export type StartupAttention =
-  | { kind: "review"; review: StartupReview }
-  | { kind: "blocked"; failure: StartupFailure; canRetry: boolean };
-
-// startupAttention is the Verify state used by the Build row, the Needs you
-// tray and the retry control. A stopped attempt may be read while paused.
-export function startupAttention(
-  phase: BuildTargetProgress["phase"], paused: boolean,
-  startup?: ServiceStartupStatus, latest?: VerificationAttempt,
-): StartupAttention | undefined {
-  const progress = startup?.progress;
-  if (!paused && (progress?.state === "first_review" || progress?.state === "update_review")) {
-    return { kind: "review", review: progress };
+// startupActionForTarget reads the server's waiting entry for this build.
+export function startupActionForTarget(
+  waiting: WorkspaceOverview["waiting"], targetID: BuildTargetProgress["target"]["id"] | undefined,
+): WorkspaceServiceStartup["action"] | undefined {
+  for (const { request } of waiting) {
+    if (request.type === "service_startup" && request.value.target_id === targetID) return request.value.action;
   }
-  if (phase === "verification_blocked" && latest?.inputs_current === true && latest.startup_failure !== undefined) {
-    return { kind: "blocked", failure: latest.startup_failure, canRetry: !paused };
-  }
+}
+
+// currentStartupFailure keeps the current stopped attempt readable, including after a pause.
+export function currentStartupFailure(phase: BuildTargetProgress["phase"], latest?: VerificationAttempt) {
+  return phase === "verification_blocked" && latest?.inputs_current === true ? latest.startup_failure : undefined;
 }
 
 export type StartupResource = (

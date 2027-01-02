@@ -12,7 +12,7 @@
 }
 
 #highbay-workspace-view > :is(.workspace-top, .change-header, .project-header-band, .recovery-banner) { flex: none; }
-/* Every stage <main> (.workspace-main, .walk-page, .inspect-page) fills the view column so the sticky collapsed Agents bar (< 1360px) sits flush at the bottom. */
+/* Every stage <main> (.workspace-main, .walk-page, .inspect-page) fills the view column so the sticky bottom bar sits flush at the bottom. */
 #highbay-workspace-view > main { flex: 1; }
 #highbay-workspace-view > .workspace-top { margin-inline-end: calc(-1 * (var(--workspace-dock-w) + var(--workspace-pane-w))); }
 .workspace-top { position: sticky; inset-block-start: 0; z-index: 32; background: var(--surface); }

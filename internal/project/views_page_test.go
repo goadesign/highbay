@@ -594,9 +594,11 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   const visibleTab = await openPage(origin, { link: input.second });
   await until(() => visibleTab.$(".workspace-bar"), "visible tab did not finish initial load");
   expect(visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 0, "a terminal opened without an explicit user action");
-  (await until(() => visibleTab.$("#highbay-needs-you-toggle"), "Needs you did not list the Builder's request")).click();
-  const builder = await until(() => visibleTab.$$("#highbay-needs-you-tray button").find(item =>
-    item.textContent.includes("Needs permission")), "the Builder's request did not offer its terminal");
+  (await until(() => visibleTab.$("#highbay-team-toggle[data-has-requests]"), "Team did not list the Builder's request")).click();
+  const builder = await until(() => visibleTab.$$("#highbay-workspace-team-panel li").find(row =>
+    row.textContent.includes("Builder") && row.textContent.includes("Needs permission"))?.querySelector("button"),
+    "the Builder's permission request did not offer Respond");
+  expect(builder.textContent.trim() === "Respond", "the Builder's request did not label the terminal action");
   builder.click();
   const builderTickets = () => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket");
   await until(() => builderTickets().length === 1 && builderTickets()[0].status === 201,
@@ -611,15 +613,6 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => builderTickets().length === 2 && builderTickets()[1].status === 201,
     "Activity did not get a terminal ticket for the selected Builder");
   expect(visibleTab.sent("POST", "/team/roles/guide/terminal-ticket").length === 0, "opening the Builder requested the Architect");
-  const dockTab = (name) => visibleTab.$$("#highbay-agents [role=tab]").find((entry) => entry.textContent.startsWith(name));
-  expect(!dockTab("Terminals"), "Agents must keep terminals inside Activity");
-  dockTab("Project channel").focus();
-  await until(() => dockTab("Project channel").getAttribute("aria-selected") === "true", "the channel tab did not open");
-  expect(builderPane.isConnected && builderPane.closest("[role=tabpanel]").hidden, "tab switching unmounted the selected terminal");
-  dockTab("Activity").focus();
-  await until(() => dockTab("Activity").getAttribute("aria-selected") === "true", "Activity did not reopen");
-  expect(visibleTab.$(".workspace-terminal") === builderPane && builderTickets().length === 2,
-    "reopening the terminal tab created a new connection");
   expect(!visibleTab.$("#highbay-terminal-close"), "terminal toolbar must not duplicate the dock close control");
   visibleTab.$("#highbay-dock-close").click();
   await until(() => !visibleTab.$(".workspace-terminal"), "closing the dock did not unmount the terminal");

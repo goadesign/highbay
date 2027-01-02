@@ -1,24 +1,12 @@
-/* Quick message and its in-channel delivery state. */
+/* Message delivery state in Project channel. */
 .delivery-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  margin-block-start: var(--s2);
-  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface-2);
-  font-size: 12.5px;
-}
-
-.delivery-status[data-compact="true"] {
-  margin: 0;
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-}
-
-.delivery-status[data-in-channel="true"] {
   inline-size: min(100%, 840px);
   margin: 0 auto;
   padding: 5px 10px;
@@ -26,7 +14,7 @@
   flex: none;
 }
 
-.delivery-status[data-in-channel="true"][data-recovery="true"] {
+.delivery-status[data-recovery="true"] {
   padding-block: 2px;
 }
 
@@ -100,99 +88,6 @@
   margin: 0;
   color: var(--danger);
   overflow-wrap: anywhere;
-}
-
-.quick-message-popover {
-  position: fixed;
-  /* Beside the Agents panel when it docks at the right (dock.css). */
-  inset-inline-end: calc(var(--s4) + var(--workspace-dock-w));
-  inset-block-end: var(--s4);
-  /* Float above the sticky topbar (32) and full-screen phone terminal (33). */
-  z-index: 36;
-  width: min(420px, calc(100vw - 24px));
-  transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
-}
-
-@starting-style {
-  .quick-message-popover {
-    opacity: 0;
-    transform: translateY(var(--motion-y-md)) scale(var(--motion-scale-in));
-  }
-}
-
-.quick-message-popover {
-  display: grid;
-  gap: var(--s2);
-  padding: 12px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-}
-
-.quick-message-head,
-.quick-message-title,
-.quick-message-head-actions,
-.quick-message-chips,
-.quick-message-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
-.quick-message-head,
-.quick-message-foot {
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-
-.quick-message-title {
-  flex: 1 1 160px;
-  min-width: 0;
-}
-
-.quick-message-title [role="combobox"] {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.quick-message-head-actions {
-  flex: none;
-  white-space: nowrap;
-}
-
-.quick-message-chips {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.quick-message-chips button {
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.quick-message-chips button:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: var(--border-strong);
-}
-
-.quick-message-busy,
-.quick-message-hint {
-  flex: 1 1 140px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.quick-message-form {
-  display: grid;
-  gap: var(--s2);
 }
 
 /* Running repository check linear progress track and latest finished package. */

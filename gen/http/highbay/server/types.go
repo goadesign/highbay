@@ -21252,7 +21252,8 @@ type CurrentDesignSourceResponseBody struct {
 type WorkspaceAttentionResponseBody struct {
 	// The proposal waiting for Agreement or an architecture choice, incomplete
 	// review to retry, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// question, working copy review, service startup review or retry, or passing
+	// verdict.
 	Request WorkspaceRequestResponseBody `form:"request" json:"request" xml:"request"`
 }
 
@@ -21306,6 +21307,17 @@ type WorkspaceWorkingCopyReviewResponseBody struct {
 	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
 	// Identity of that review within the displayed target.
 	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
+}
+
+// WorkspaceServiceStartupResponseBody is used to define fields on response
+// body types.
+type WorkspaceServiceStartupResponseBody struct {
+	// The exact open build target whose Verify detail shows the startup request.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Review means the owner can approve a proposed setup. Retry means startup
+	// failed on the current verification inputs and the owner can address the
+	// failure and run verification again.
+	Action string `form:"action" json:"action" xml:"action"`
 }
 
 // PersonQuestionRequestResponseBody is used to define fields on response body
@@ -49803,6 +49815,7 @@ type WorkspaceRequestResponseBody struct {
 	designUpdate      *WorkspaceDesignUpdateResponseBody
 	agent             *WorkspaceAgentRequestResponseBody
 	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
+	serviceStartup    *WorkspaceServiceStartupResponseBody
 	personQuestion    *PersonQuestionRequestResponseBody
 	verdict           *WorkspaceVerdictResponseBody
 	reviewRecovery    *WorkspaceProposalResponseBody
@@ -49822,6 +49835,8 @@ const (
 	WorkspaceRequestResponseBodyKindAgent WorkspaceRequestResponseBodyKind = "agent"
 	// WorkspaceRequestResponseBodyKindWorkingCopyReview identifies the working_copy_review branch.
 	WorkspaceRequestResponseBodyKindWorkingCopyReview WorkspaceRequestResponseBodyKind = "working_copy_review"
+	// WorkspaceRequestResponseBodyKindServiceStartup identifies the service_startup branch.
+	WorkspaceRequestResponseBodyKindServiceStartup WorkspaceRequestResponseBodyKind = "service_startup"
 	// WorkspaceRequestResponseBodyKindPersonQuestion identifies the person_question branch.
 	WorkspaceRequestResponseBodyKindPersonQuestion WorkspaceRequestResponseBodyKind = "person_question"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
@@ -49955,6 +49970,30 @@ func (u *WorkspaceRequestResponseBody) SetWorkingCopyReview(v *WorkspaceWorkingC
 	}
 }
 
+// NewWorkspaceRequestResponseBodyServiceStartup constructs WorkspaceRequestResponseBody with the service_startup branch set.
+func NewWorkspaceRequestResponseBodyServiceStartup(v *WorkspaceServiceStartupResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindServiceStartup,
+		serviceStartup: v,
+	}
+}
+
+// AsServiceStartup returns the value when the service_startup branch is selected.
+func (u WorkspaceRequestResponseBody) AsServiceStartup() (_ *WorkspaceServiceStartupResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindServiceStartup {
+		return
+	}
+	return u.serviceStartup, true
+}
+
+// SetServiceStartup selects the service_startup branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetServiceStartup(v *WorkspaceServiceStartupResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindServiceStartup,
+		serviceStartup: v,
+	}
+}
+
 // NewWorkspaceRequestResponseBodyPersonQuestion constructs WorkspaceRequestResponseBody with the person_question branch set.
 func NewWorkspaceRequestResponseBodyPersonQuestion(v *PersonQuestionRequestResponseBody) WorkspaceRequestResponseBody {
 	return WorkspaceRequestResponseBody{
@@ -50044,6 +50083,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindServiceStartup),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 			string(WorkspaceRequestResponseBodyKindReviewRecovery),
@@ -50073,6 +50113,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.workingCopyReview, nil
+	case WorkspaceRequestResponseBodyKindServiceStartup:
+		if u.serviceStartup == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.serviceStartup, nil
 	case WorkspaceRequestResponseBodyKindPersonQuestion:
 		if u.personQuestion == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
@@ -50095,6 +50140,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindServiceStartup),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 			string(WorkspaceRequestResponseBodyKindReviewRecovery),
@@ -50163,6 +50209,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetWorkingCopyReview(v)
+	case string(WorkspaceRequestResponseBodyKindServiceStartup):
+		var v *WorkspaceServiceStartupResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceStartup(v)
 	case string(WorkspaceRequestResponseBodyKindPersonQuestion):
 		var v *PersonQuestionRequestResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -50191,6 +50243,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindServiceStartup),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 			string(WorkspaceRequestResponseBodyKindReviewRecovery),

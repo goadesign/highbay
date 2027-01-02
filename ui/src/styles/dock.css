@@ -15,10 +15,7 @@
      while bounding the maximum against the workspace container below the
      sticky top region, preserving the 48px stage floor. */
   --dock-maximum: min(75dvh, calc(100cqb - var(--topbar-h) - 48px));
-  /* Every tab and a terminal share one normal height: the default, or the
-     height Project channel needs below the stage (dock.tsx) when that is
-     taller, so switching tabs never moves the panel. */
-  --dock-normal-height: max(var(--dock-default-height), var(--dock-channel-height, 0px));
+  --dock-normal-height: var(--dock-default-height);
   block-size: var(--dock-opening-height, var(--dock-preferred-height, var(--dock-normal-height)));
   min-block-size: 0;
   max-block-size: var(--dock-maximum);
@@ -31,10 +28,10 @@
 .ui-dock[hidden] { display: none; }
 
 /* Below the stage, a short Activity list leaves room to read and write in the
-   channel or an agent's question. The list keeps its opening height when the
+   an agent's question. The list keeps its opening height when the
    person returns. At the right the panel always runs the window's height. */
 @media (width < 1360px) {
-  .ui-dock[data-state="open"]:is([data-tab="channel"], [data-tab="activity"]:has(.activity-panel-selected)):not([data-terminal], [data-expanded="true"], [data-dragging]) {
+  .ui-dock[data-state="open"][data-tab="activity"]:has(.activity-panel-selected):not([data-terminal], [data-expanded="true"], [data-dragging]) {
     block-size: max(
       var(--dock-opening-height, 0px),
       var(--dock-preferred-height, var(--dock-normal-height)),
@@ -91,13 +88,11 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 .ui-dock[data-expanded="true"] .ui-dock-grip { visibility: hidden; }
 
 /* What the expanded terminal covers waits behind it, out of the focus order
-   and the accessibility tree: the change or project header, the stage and
-   any detail pane. Its scroll position stays; on a window of 1360 px and
-   wider the stage takes the full width while it waits and narrows again
-   when the terminal restores. The rule names what it covers, so the top
-   bar, dialogs, live announcements and surfaces that float above the
-   terminal (an agent's arrival notice, the quick message) stay. */
-#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :is(.change-header, .project-header-band, main),
+   and the accessibility tree: the change or project header, the stage,
+   the Team bar, and detail panes. The stage keeps its scroll position and
+   takes the full width at 1360 px and above until the terminal restores.
+   The top bar, dialogs, and live announcements stay available. */
+#highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) > :is(.change-header, .project-header-band, main, .workspace-team-bar),
 #highbay-workspace-view:has(> .ui-dock[data-expanded="true"][data-state="open"]) .dp {
   --dp-visibility: hidden;
   visibility: hidden;
@@ -165,7 +160,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
   .ui-dock:is([data-state="open"], [data-state="closing"]):not([data-expanded="true"]) {
     position: absolute;
-    inset-block: var(--topbar-h) 0;
+    inset-block: var(--topbar-h) var(--workspace-team-clearance);
     inset-inline: auto 0;
     z-index: 24;
     inline-size: var(--dock-width);
@@ -181,7 +176,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
   .ui-dock[data-state="closing"]:not([data-expanded="true"]) {
     position: fixed;
-    inset-block: var(--dock-close-top, var(--topbar-h)) 0;
+    inset-block: var(--dock-close-top, var(--topbar-h)) var(--workspace-team-clearance);
     transform: translateX(100%);
   }
 
@@ -205,8 +200,6 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-grip:is(:hover, :focus-visible)::before,
   .ui-dock[data-state="open"][data-dragging="true"] .ui-dock-grip::before { background: var(--accent); }
   .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-header { padding: 0 var(--s4); }
-  .ui-dock[data-state="open"][data-tab="channel"]:not([data-expanded="true"]) .ui-dock-content { padding-inline: var(--s4); }
-  .ui-dock[data-state="open"]:not([data-expanded="true"]) .ui-dock-window > .icon { transform: rotate(-90deg); }
 
   @starting-style {
     .ui-dock[data-state="open"]:not([data-expanded="true"]) { transform: translateX(100%); }
@@ -381,6 +374,7 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
 
 .ui-dock-window {
   flex: none;
+  margin-inline-start: var(--s2);
   min-width: 34px;
   min-height: 34px;
   padding: 0;
@@ -404,10 +398,6 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
   overflow: auto;
   padding: var(--s3) var(--s6) var(--s4);
   transition: opacity var(--dur-short) var(--ease-standard), display var(--dur-short) allow-discrete;
-}
-
-.ui-dock[data-tab="channel"] .ui-dock-content {
-  padding-block: var(--s1) var(--s3);
 }
 
 .ui-dock[data-tab="activity"] .ui-dock-content {
@@ -442,18 +432,11 @@ body:has(> #highbay-workspace-root > #highbay-workspace-view > .ui-dock[data-sta
      is fitted again when the panel moves below the stage. */
   .ui-dock { --dock-place: sheet; }
 
-  /* The sheet opens at most 72% of the screen: Activity fits its cards up
-     to that height, and Project channel opens that tall so a phone shows the
-     conversation above its composer, not two lines of it. Resizing Project
-     channel can raise the sheet until only the stage's padding shows under
-     the top bar, and Activity keeps a height chosen that way. Whole pixels
-     match the opening height the panel records, so switching tabs never
-     moves it. */
+  /* Activity fits its cards up to the preferred height on phones. */
   .ui-dock[data-state="open"] {
     max-block-size: calc(100cqb - var(--topbar-h));
   }
 
-  .ui-dock[data-tab="channel"] { --dock-default-height: round(down, 72dvh, 1px); }
 
   .ui-dock[data-state="open"][data-tab="activity"]:not([data-terminal], [data-dragging]) {
     block-size: var(--dock-opening-height, var(--dock-preferred-height, round(down, 72dvh, 1px)));

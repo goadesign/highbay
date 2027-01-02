@@ -21252,7 +21252,8 @@ type CurrentDesignSourceResponseBody struct {
 type WorkspaceAttentionResponseBody struct {
 	// The proposal waiting for Agreement or an architecture choice, incomplete
 	// review to retry, design question, Design update, agent request, person
-	// question, working copy review, or passing verdict.
+	// question, working copy review, service startup review or retry, or passing
+	// verdict.
 	Request *WorkspaceRequestResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
 }
 
@@ -21306,6 +21307,17 @@ type WorkspaceWorkingCopyReviewResponseBody struct {
 	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
 	// Identity of that review within the displayed target.
 	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
+}
+
+// WorkspaceServiceStartupResponseBody is used to define fields on response
+// body types.
+type WorkspaceServiceStartupResponseBody struct {
+	// The exact open build target whose Verify detail shows the startup request.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Review means the owner can approve a proposed setup. Retry means startup
+	// failed on the current verification inputs and the owner can address the
+	// failure and run verification again.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // PersonQuestionRequestResponseBody is used to define fields on response body
@@ -49803,6 +49815,7 @@ type WorkspaceRequestResponseBody struct {
 	designUpdate      *WorkspaceDesignUpdateResponseBody
 	agent             *WorkspaceAgentRequestResponseBody
 	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
+	serviceStartup    *WorkspaceServiceStartupResponseBody
 	personQuestion    *PersonQuestionRequestResponseBody
 	verdict           *WorkspaceVerdictResponseBody
 	reviewRecovery    *WorkspaceProposalResponseBody
@@ -49822,6 +49835,8 @@ const (
 	WorkspaceRequestResponseBodyKindAgent WorkspaceRequestResponseBodyKind = "agent"
 	// WorkspaceRequestResponseBodyKindWorkingCopyReview identifies the working_copy_review branch.
 	WorkspaceRequestResponseBodyKindWorkingCopyReview WorkspaceRequestResponseBodyKind = "working_copy_review"
+	// WorkspaceRequestResponseBodyKindServiceStartup identifies the service_startup branch.
+	WorkspaceRequestResponseBodyKindServiceStartup WorkspaceRequestResponseBodyKind = "service_startup"
 	// WorkspaceRequestResponseBodyKindPersonQuestion identifies the person_question branch.
 	WorkspaceRequestResponseBodyKindPersonQuestion WorkspaceRequestResponseBodyKind = "person_question"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
@@ -49955,6 +49970,30 @@ func (u *WorkspaceRequestResponseBody) SetWorkingCopyReview(v *WorkspaceWorkingC
 	}
 }
 
+// NewWorkspaceRequestResponseBodyServiceStartup constructs WorkspaceRequestResponseBody with the service_startup branch set.
+func NewWorkspaceRequestResponseBodyServiceStartup(v *WorkspaceServiceStartupResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindServiceStartup,
+		serviceStartup: v,
+	}
+}
+
+// AsServiceStartup returns the value when the service_startup branch is selected.
+func (u WorkspaceRequestResponseBody) AsServiceStartup() (_ *WorkspaceServiceStartupResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindServiceStartup {
+		return
+	}
+	return u.serviceStartup, true
+}
+
+// SetServiceStartup selects the service_startup branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetServiceStartup(v *WorkspaceServiceStartupResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindServiceStartup,
+		serviceStartup: v,
+	}
+}
+
 // NewWorkspaceRequestResponseBodyPersonQuestion constructs WorkspaceRequestResponseBody with the person_question branch set.
 func NewWorkspaceRequestResponseBodyPersonQuestion(v *PersonQuestionRequestResponseBody) WorkspaceRequestResponseBody {
 	return WorkspaceRequestResponseBody{
@@ -50044,6 +50083,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindServiceStartup),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 			string(WorkspaceRequestResponseBodyKindReviewRecovery),
@@ -50073,6 +50113,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.workingCopyReview, nil
+	case WorkspaceRequestResponseBodyKindServiceStartup:
+		if u.serviceStartup == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.serviceStartup, nil
 	case WorkspaceRequestResponseBodyKindPersonQuestion:
 		if u.personQuestion == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
@@ -50095,6 +50140,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindServiceStartup),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 			string(WorkspaceRequestResponseBodyKindReviewRecovery),
@@ -50163,6 +50209,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetWorkingCopyReview(v)
+	case string(WorkspaceRequestResponseBodyKindServiceStartup):
+		var v *WorkspaceServiceStartupResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceStartup(v)
 	case string(WorkspaceRequestResponseBodyKindPersonQuestion):
 		var v *PersonQuestionRequestResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -50191,6 +50243,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindServiceStartup),
 			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 			string(WorkspaceRequestResponseBodyKindReviewRecovery),
@@ -108374,6 +108427,13 @@ func ValidateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "service_startup":
+				actual, _ := body.Request.AsServiceStartup()
+				if actual != nil {
+					if err2 := validateWorkspaceServiceStartupResponseBody(actual, "body.request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "person_question":
 				actual, _ := body.Request.AsPersonQuestion()
 				if actual != nil {
@@ -108446,6 +108506,13 @@ func validateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 				actual, _ := body.Request.AsWorkingCopyReview()
 				if actual != nil {
 					if err2 := validateWorkspaceWorkingCopyReviewResponseBody(actual, path+".request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "service_startup":
+				actual, _ := body.Request.AsServiceStartup()
+				if actual != nil {
+					if err2 := validateWorkspaceServiceStartupResponseBody(actual, path+".request.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -108644,6 +108711,46 @@ func validateWorkspaceWorkingCopyReviewResponseBody(body *WorkspaceWorkingCopyRe
 	}
 	if body.ReviewID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// ValidateWorkspaceServiceStartupResponseBody runs the validations defined on
+// WorkspaceServiceStartup
+func ValidateWorkspaceServiceStartupResponseBody(body *WorkspaceServiceStartupResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "review" || *body.Action == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"review", "retry"}))
+		}
+	}
+	return
+}
+
+// validateWorkspaceServiceStartupResponseBody checks WorkspaceServiceStartup
+// and reports errors using the path supplied by its caller
+func validateWorkspaceServiceStartupResponseBody(body *WorkspaceServiceStartupResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "review" || *body.Action == "retry") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"review", "retry"}))
+		}
 	}
 	return
 }

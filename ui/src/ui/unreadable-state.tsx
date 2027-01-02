@@ -46,7 +46,7 @@ export function UnreadableState({ state, page = false, onRetry, onNewRequest }: 
 // ends, whether the file opened or not.
 export function RetryReadButton({ label, variant, disabled, onRetry }: {
   label: "Retry" | "Retry now";
-  variant: "primary" | "ghost";
+  variant: "primary" | "secondary" | "ghost";
   disabled?: boolean;
   onRetry: () => Promise<unknown>;
 }) {

@@ -47,7 +47,7 @@ on that wording.
 | Executing checks and reviewing the result | Verification, scenario, test, verification run, verification result, Evidence & runs, Try it live, Check again |
 | Accepting a passing result into the project branch | Approve and merge, approval, Merged |
 | Running work and actions waiting for the person | Activity panel, checklist, Details, Between steps, Last report, Needs you |
-| The agents and their controls | Architect, Skeptic, Builder, Tester, Agents, Project channel, Open terminal, Models |
+| The agents and their controls | Architect, Skeptic, Builder, Tester, Team, Project channel, Open terminal, Models |
 | Existing-repository setup | Repository readiness, baseline tests, migration, test repair |
 | Help and diagnostics | Reference, Support info |
 
@@ -114,31 +114,21 @@ happening, whether they need to do anything, and what they can do if they want t
    - **Center Stage** holds the artifact across Work, Current design, Discover,
      Design, Build, and Validate. Keep tabs and reading positions fixed while
      activity changes. Put a reason the person cannot act beside that action.
-   - **Agents** opens one panel with Activity and Project channel: below the
-     stage, or at its right on a window of 1360 px and wider, where the stage
-     keeps at least 920 px. The window's width alone decides the place, so
-     the panel never changes sides while the person works.
-     Resize it at the edge with a pointer or with the separator's arrow keys.
-     Right width and bottom height are saved separately across layouts.
-     Activity shows work outside the current stage. An agent's card shows their
-     state and checklist and opens the questions for their request. Open the
-     original question in Project channel from the selected card. Without
-     an open question, the card can find the agent in Project channel.
-     A reply keeps its original message as new posts arrive. If the question
-     closes while the person writes, Activity keeps the unsent words available
-     to copy or discard.
-     Open terminal shows the selected role's session inside the panel with a
-     switcher and All agents to go back. On a tight side dock, put the keyboard
-     exit below the role and controls so the shortcut and the name stay readable.
-     Models opens from the panel header.
-     Below the stage, the panel's header sits on Project channel's column for
-     every tab, and the stage scrolls above the panel. At the right, the
-     stage's layouts follow the width left beside the panel. On phones the
-     collapsed row is a shelf, and a virtual keyboard for a stage editor
-     hides the shelf while keeping the person's place.
-   - **Detail pane** holds supporting material the person opened to read.
-   - **Needs you** holds requests and actions that require the person,
-     including unanswered messages, decisions, and approvals.
+   - The bottom bar and **Team** use the same waiting requests and observed
+     agent states. Team opens on the right and fills the screen on a phone.
+     The bar stays quiet beside an open pane and hides underneath a phone
+     sheet. Answer an agent in **Respond**. Use **Project options → Activity**
+     or Team's **All activity** to open activity. An agent's card shows its
+     checklist and questions. An unsent reply remains available in Activity
+     when its question closes.
+   - Open **Project channel** from **Project options**, **New messages**,
+     or `Cmd/Ctrl+J`. The channel keeps its transcript and drafts when closed.
+   - **Open terminal** in Activity shows the selected session and a switcher.
+     **All agents** returns to the Activity cards. **Models** is available from
+     Project options and the Activity header.
+   - A **Detail pane** holds supporting material the person opened to read.
+   - **Needs you** counts the waiting requests in the server's workspace
+     response. Unreadable requests have their own retry action.
 8. **Honest agency & zero synthetic speech.** `Dismiss`, `Hide`, and close
    controls never post chat text to Chorus or wake an agent; silent dismissal
    uses the server-owned `dismiss_person_question` contract and persists across
@@ -159,7 +149,7 @@ happening, whether they need to do anything, and what they can do if they want t
     for destinations and disclosures for expandable content.
 11. **Same kind, same place, same look** across Discover, Design, Build, and
     Validate for status, decisions, and agent activity. Sibling views of the
-    same subject (such as Overview, Walk the design, and Needs you) share one
+    same subject (such as Overview, Walk the design, and Team) share one
     blocker and readiness presenter so blockers, ordering, and recovery actions
     stay consistent across screens.
 12. **The person's words, no internal plumbing.** No revision hashes, IDs, raw
@@ -275,7 +265,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `isVisibleTarget` | Check whether a connected control or heading is visible before returning focus to it. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
 | `Dock`, `DockTabActive` | Open the Agents panel below the stage (resizable) or at its right on a wide window, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
-| `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting`, `waitingDetailReturnFocus` | Give the place at the stage's right back to the Agents panel when the person asks to see it, and tell whether the open panel waits behind a detail pane, so the Agents box shows it instead of closing it. A side or overlay `DetailPane` takes that place when it opens; the other pane waits hidden with its state, and the Agents panel names a waiting detail so the person can bring it back. Closing from Agents returns focus to the same waiting detail when it is still open. |
+| `claimAgentsSlot`, `agentsWaiting`, `useAgentsWaiting`, `waitingDetailReturnFocus` | Give Activity the place at the stage's right on request. A side or overlay `DetailPane` takes that place when it opens. The covered panel keeps its state, and Activity names a waiting detail so the person can bring it back. Closing Activity returns focus to the waiting detail while it is open. |
 | `Popover` | Open a small set of choices beside their action. |
 | `EditorSuggestions` | Position suggestions beside an editor outside scrollable panes and keep focus in the editor. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
@@ -306,6 +296,8 @@ To review the real UI interactively without LLMs or Docker, run:
 | `canFocusCopyRecovery` | Let a pending copy refusal open its recovery field only when focus has stayed with the copy action or the page has no newer focus. |
 | `writeClipboardText` | Report whether the clipboard accepted the requested text so the caller can offer manual recovery after a failure. |
 | `DetailPane`, `DetailPanePlace`, `DetailPaneProps` | Open reading detail beside the work (saved answers, independent review, assumptions, design checks, design history, check output) in the rail, side, overlay, or sheet place without hiding or blocking the page. For header navigation, the place decides the desktop close control ("← Back to {returnTo}" for rail/sheet, × named "Close {title}" for side/overlay); `returnTo` is required for every place because the phone sheet's 48 px back button is named from it. The pane owns heading focus on open, Escape while focus is in the pane, and focus return to the opener. A host can set `back` to return to a parent view within the pane and pass `bodyRef` to restore its reading position. A rail pane runs from its host column's left edge and the stage body's top edge to the window's right and bottom edges: the pane records its resting top in `--dp-rest-top` (re-recorded by a `ResizeObserver` on the host column, stage body and design studio header when layout moves it — never on scroll), and CSS moves its top from there flush under the app bar as the window scrolls, so the change head, step bar and tabs stay visible above it at rest. Hosts render it inside the column it replaces (`.dp-slot`), and `returnTo` names that resting column content — the submitted-request card (`.req-card`), the flow context, or the diagram. An overlay pane anchors by layout inside its host stage container (below the Design tabs) at `--dp-overlay-width` (480px); hosts that inset a canvas by the pane read that token. |
+| `DetailPaneActive` | Suspends transcript reading and focus while another detail covers the channel. |
+| `useDetailOpen` | Lets the Team bar keep its request copy quiet whenever a workspace detail is open. |
 | `SourceCode` | Show source read-only: Go tokens in the theme's source colors, line numbers outside the copied text, long lines wrapped at spaces and after the slashes of quoted paths with a hanging indent, and marked lines. It never scrolls sideways. |
 | `ServiceImportSource` | Show a committed file's refused service-import findings and marked `SourceCode` lines (or its omission note when non-text or too large) across Discover and Proposal architecture reviews. |
 | `FileVersion`, `FileComparison` | Show one version of a file (its text, no file at the path, or why the text is not shown) and one labelled comparison of two versions (hunks, a metadata-only change, or why there is no text). Every owner file reader renders file contents through these two. |
@@ -327,9 +319,8 @@ To review the real UI interactively without LLMs or Docker, run:
 | `FlowActions` | Show the actions and declared work destinations on a step in Flows and Walk. Open the exact contract and restore the step's reading position on return. |
 | `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners, and one shared mobile-breakpoint hook (`max-width: 900px`). |
 | `resetWorkspaceScroll` | Return the page and stage to the top when navigation opens a new reading scope, and clear the position kept by Agents. |
-| `NeedsYouTray`, `NeedsYouTrayProps`, `ArrivalToast`, `ArrivalToastProps` | Render the top-bar `Needs you` anchored popover tray and 7 s auto-tucking arrival toast for inbound attention with silent server-owned `Dismiss` and pre-bound `Reply` without shifting layout. |
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
-| `AgentsBox`, `AgentsBeacon`, `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityPanelRow` | Show observed work in the Agents box, the one entry to the closed Agents panel, and in the Activity tab, with recovery actions and links to Project channel. |
+| `ActivityDetails`, `ActivityPanelAction`, `ActivityPanelCard`, `ActivityPanelRole`, `ActivityReadingPosition` | Show observed work in Activity with recovery actions and preserve its reading position when opening Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
 | `motionDuration` | Read a computed CSS duration token in milliseconds for Web Animations. |
 | `animateLiveLayout`, `finishLiveLayout` | Move existing rows together and reveal a new item after its space clears. Settle the movement before focusing a row. |
@@ -358,7 +349,7 @@ A side pane uses a sheet when the window cannot fit the
 480-pixel reader, its 24-pixel gutter, and a 320-pixel workspace. The top
 bar and any available Agents controls stay in reach when a sheet covers
 the stage. On a phone the reader and open Agents panel take turns. All agents
-shows Activity. The named Back control and closing Agents return to the same
+shows Activity. The named Back control and closing Activity return to the same
 reader and focus its heading. Pass `sourcePositionKey` when the pane body
 scrolls a single source file or comparison whose text should stay in view
 during resizing.

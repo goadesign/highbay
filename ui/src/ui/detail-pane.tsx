@@ -30,7 +30,7 @@ import { isVisibleTarget, resolveFocusFallback } from "./focus-on-removal";
 import { Icon } from "./icon";
 import { preservePaneSource } from "./pane-text-reading";
 import { Button, LinkButton } from "./primitives";
-import { closeDetailSlot, openDetailSlot, updateDetailSlot } from "./pane-slot";
+import { closeDetailSlot, openDetailSlot, useForegroundDetail, updateDetailSlot } from "./pane-slot";
 
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
 // rail column from its left edge to the window's right edge, "side" docks a
@@ -76,7 +76,11 @@ const narrowestStage = 320;
 //     this source or comparison is open. Changing it starts a new reading place.
 //   - readingHeader: keeps reading controls visible around the title and names
 //     an optional action next to the detail's identifying information.
+export const DetailPaneActive = React.createContext(true);
+
 export interface DetailPaneProps {
+  // parkWhenCovered keeps a reader offscreen while a later reader is open.
+  parkWhenCovered?: boolean;
   place: DetailPanePlace;
   title: string;
   returnTo: string;
@@ -109,7 +113,7 @@ export interface DetailPaneProps {
 export function DetailPane({
   place, title, returnTo, sub, onExpand, onCollapse, onClose, returnFocusTo, fallbackFocusTo, fallbackFocusSelectors, back,
   headingRef: hostHeading, bodyRef, sourcePositionKey, readingHeader, footer, children,
-  focusHeadingOnOpen = true, onRestoreFocus, headerActions, headerMeta,
+  focusHeadingOnOpen = true, onRestoreFocus, headerActions, headerMeta, parkWhenCovered = false,
 }: DetailPaneProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
@@ -123,6 +127,8 @@ export function DetailPane({
   const restoreFocusRef = useRef(onRestoreFocus);
   restoreFocusRef.current = onRestoreFocus;
   const slotRef = useRef<number | null>(null);
+  const foreground = useForegroundDetail(slotRef);
+  const covered = parkWhenCovered && !foreground;
   const remainingHeading = useRef<(() => HTMLElement | null) | undefined>(undefined);
   const headingID = "dp-h-" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const sharesRightSlot = place === "side" || place === "overlay";
@@ -214,10 +220,9 @@ export function DetailPane({
         ? undefined
         : () => underlying?.() ?? resolveFocusFallback(fallbackRef?.current ?? null, stageRef.current, fallbackSelectors);
       const restore = () => restoreDialogReturnFocus(document, null, opener, fallback);
-      // Closing Details releases the slot before React reveals Agents.
-      // Restore only after the opener is visible and focus still belongs
-      // to the close action.
-      if (underlying === undefined && opener?.closest("#highbay-agents[hidden]") != null) {
+      // A covered opener becomes visible on the next frame. A person who
+      // moved focus after closing the reader keeps their new focus.
+      if (underlying === undefined && opener?.closest("#highbay-agents[hidden], [data-detail-pane][data-covered]") != null) {
         const previousFocus = document.activeElement;
         window.requestAnimationFrame(() => {
           if (document.activeElement === previousFocus) restore();
@@ -301,6 +306,7 @@ export function DetailPane({
 
   return (
     <aside ref={asideRef} className="dp" data-place={shown} data-detail-pane="" tabIndex={-1}
+      data-covered={covered || undefined} inert={covered || undefined}
       data-reading-header={readingHeader === undefined ? undefined : true}
       data-has-parent={back === undefined ? undefined : true} aria-labelledby={headingID}
       onKeyDown={(event) => {
@@ -354,7 +360,9 @@ export function DetailPane({
         )}
         {headerMeta == null ? null : <div className="dp-head-meta">{headerMeta}</div>}
       </header>
-      <div className="dp-body" ref={bodyRef}>{children}</div>
+      <div className="dp-body" ref={bodyRef}>
+        <DetailPaneActive.Provider value={!covered}>{children}</DetailPaneActive.Provider>
+      </div>
       {footer === undefined ? null : <footer className="dp-foot">{footer}</footer>}
     </aside>
   );

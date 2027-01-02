@@ -7916,7 +7916,7 @@ author and the body is the context (when any) and then the question —
 without mentioning the asking agent. **Needs you** shows only the
 `question`. It then saves the question record with that post's identity. If the
 post fails, nothing is saved.
-The person can answer in the agent's Activity or reply directly to the
+The person can answer in Respond or reply directly to the
 post in Project channel. Both use the exact saved post. When Chorus confirms
 the reply through Highbay, Highbay saves the answer for the asker. A reply
 posted outside Highbay, such as from the Chorus dashboard, remains a channel
@@ -8213,9 +8213,13 @@ Neither choice sends your drafts. Document edits awaiting a save stay
 paused until you edit again or choose **Save edits**. The page asks the
 browser to confirm leaving while unsent work remains.
 
-**Needs you** lists proposals, questions, agent requests, and passing
-verifications awaiting review. A proposal blocked on work the team owes
+The bottom bar and Team both use the workspace's `waiting` list. It includes
+proposals, questions, agent requests, working-copy reviews, service startup
+actions, and passing verifications awaiting review. A service startup request
+opens **Verify** on Build. Pausing the build removes a startup retry from
+`waiting` and keeps its failure visible in Verify. A proposal blocked on work the team owes
 stays off this list. Its unanswered questions still appear here.
+**Project options** opens Activity and the separate Project channel.
 **Project channel** shows the conversation
 and lets you open a managed terminal by selecting its agent. The page uses one
 [`wait_for_changes`](#wait_for_changes) request while visible, then rereads

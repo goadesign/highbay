@@ -679,13 +679,13 @@ export function AnswerReceipt({
   );
 }
 
-// revealAnswerEditor exposes the whole editor when it fits above the shelf.
+// revealAnswerEditor exposes the whole editor when it fits above the bottom bar.
 // In a short viewport the row starts in view and later controls can scroll.
 function revealAnswerEditor(editor: HTMLElement, target: HTMLElement | null) {
   const scrollRoot = document.scrollingElement ?? document.documentElement;
   const padding = Number.parseFloat(getComputedStyle(scrollRoot).scrollPaddingBlockEnd) || 0;
-  const shelf = Number.parseFloat(getComputedStyle(editor).getPropertyValue("--workspace-activity-h")) || 0;
-  editor.style.setProperty("--answer-editor-clearance", `${Math.max(0, shelf - padding)}px`);
+  const clearance = Number.parseFloat(getComputedStyle(editor).getPropertyValue("--workspace-team-clearance")) || 0;
+  editor.style.setProperty("--answer-editor-clearance", `${Math.max(0, clearance - padding)}px`);
   const style = getComputedStyle(editor);
   const margins = (Number.parseFloat(style.scrollMarginBlockStart) || 0) + (Number.parseFloat(style.scrollMarginBlockEnd) || 0);
   const height = window.visualViewport?.height ?? window.innerHeight;
@@ -694,7 +694,7 @@ function revealAnswerEditor(editor: HTMLElement, target: HTMLElement | null) {
   } else {
     editor.parentElement?.scrollIntoView?.({ block: "start", inline: "nearest" });
   }
-  const focus = target !== null && target.getBoundingClientRect().top < height - shelf ? target : editor;
+  const focus = target !== null && target.getBoundingClientRect().top < height - clearance ? target : editor;
   focus.focus({ preventScroll: true });
 }
 

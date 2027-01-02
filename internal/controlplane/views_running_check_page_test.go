@@ -155,7 +155,8 @@ expect(!view.copy.some((line) => line.includes("Highbay last answered")),
   "live check rendered wall-clock contact line: " + JSON.stringify(view.copy));
 expect(JSON.stringify(view.described) === JSON.stringify([one, holds]),
   "Stop was not described by its count and what stopping holds: " + JSON.stringify(view.described));
-expect(page.doc.body.textContent.includes("Checking baseline tests · " + one + " Last finished: example.com/orders (Passed)."),
+expect(page.$$('.highbay-visually-hidden[role="status"]').some((region) =>
+  region.textContent.includes("Checking baseline tests · " + one + " Last finished: example.com/orders (Passed).")),
   "the activity announcement did not show the card's count and last finished package");
 
 // Stale: no answer for ten seconds pauses the track and keeps the last-known package and Stop.
