@@ -1226,6 +1226,13 @@ async function dismissFromRespond(tab, origin, scenarioName) {
   return waitForRenderedVersion(tab, origin, scenarioName + "/after-silent-dismiss");
 }
 
+// Keep the short phone case even when a capture selects other viewports.
+function withCompactPhoneViewport(viewports) {
+  const compact = DEFAULT_VIEWPORTS.find(({ name }) => name === "phone-se");
+  return viewports.some(({ width, height }) => width === compact.width && height === compact.height)
+    ? viewports : [...viewports, compact];
+}
+
 // Read the exact original post, then dismiss through Respond without sending or waking.
 async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes) {
   const overlayViewports = withCompactPhoneViewport(viewports);
@@ -4004,16 +4011,19 @@ async function checkTerminalOpenedWaiting(tab, reader, viewport, theme, captureD
         await evaluate(reader, `(${respond}).click()`);
         await openTerminalDockFromRespond(reader);
 
-        const needsYou = 'document.querySelector("#highbay-team-toggle[data-has-requests]")';
-        const trayResponse = `Array.from(document.querySelectorAll('#highbay-workspace-team-panel .workspace-team-entry button'))
-          .find(button => button.querySelector('strong')?.textContent.trim() === "Builder · catalog")`;
-        await evaluate(reader, `(${needsYou}).click()`);
-        if ((await until(reader, `Boolean(${trayResponse})`)).timed_out) {
-          throw new Error("Needs you did not offer the waiting Builder while its terminal was open");
+        const teamButton = 'document.querySelector("#highbay-team-toggle[data-has-requests]")';
+        const teamResponse = `(() => {
+          const row = Array.from(document.querySelectorAll('#highbay-workspace-team-panel [data-tone="waiting"] li'))
+            .find(entry => entry.querySelector(".workspace-team-entry-title")?.textContent.trim() === "Builder · catalog");
+          return Array.from(row?.querySelectorAll("button") ?? []).find(button => button.textContent.trim() === "Respond");
+        })()`;
+        await evaluate(reader, `(${teamButton}).click()`);
+        if ((await until(reader, `Boolean(${teamResponse})`)).timed_out) {
+          throw new Error("Team did not offer Respond for the waiting Builder while its terminal was open");
         }
-        await evaluate(reader, `(${trayResponse}).click()`);
+        await evaluate(reader, `(${teamResponse}).click()`);
         if ((await until(reader, "document.querySelector('[data-response-pane]') !== null")).timed_out) {
-          throw new Error("Needs you closed the Builder's terminal without opening Respond");
+          throw new Error("Team closed the Builder's terminal without opening Respond");
         }
         await openTerminalDockFromRespond(reader);
       }
@@ -6770,16 +6780,20 @@ async function checkHeldActivityRecovery(tab, origin, captureDir) {
     window.__restoreActivityAnimation = () => { Element.prototype.animate = animate; };
   })()`);
   try {
+    const beforeMetrics = await collectMetrics(tab);
     await advanceStep(origin, step);
     const state = await waitForRenderedVersion(tab, origin, step);
     const before = await evaluate(tab, builderRecoveryPosition);
     if (!before.expanded || !before.held || before.visible || before.focused) {
       throw new Error(`the earlier Builder’s real entrance must hold its recovery button: ${JSON.stringify(before)}`);
     }
+    // Compare the live update while Activity is still open. Opening Team
+    // explicitly changes the occupied pane after the server transition.
+    const liveMetrics = await collectMetrics(tab, beforeMetrics.shift_sample_at);
     await showTeamBuilderRecovery(tab);
     if (captureDir) await capturePNG(tab, path.join(captureDir, scenario, "builder-recovery-from-held-row.png"));
     await evaluate(tab, 'document.querySelector(' + JSON.stringify("#highbay-workspace-team-panel [aria-label=\"Close Team\"]") + ').click()');
-    return state;
+    return { nextState: state, beforeMetrics, liveMetrics };
   } finally {
     await evaluate(tab, "window.__restoreActivityAnimation()");
   }
@@ -9338,7 +9352,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-reports-first") {
       ({ nextState: state, beforeMetrics: beforeSnapshot } = await checkActivityRecovery(tab, origin, captureDir, primaryTheme));
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-and-architect-working") {
-      state = await checkHeldActivityRecovery(tab, origin, captureDir);
+      ({ nextState: state, beforeMetrics: beforeSnapshot, liveMetrics } =
+        await checkHeldActivityRecovery(tab, origin, captureDir));
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
       state = await checkFilesFocusAcrossUpdate(tab, origin, primaryVP, primaryTheme);
     } else if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
