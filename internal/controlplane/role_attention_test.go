@@ -28,6 +28,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 	newOpenBuildControlPlane := func(
 		t *testing.T,
 		paused bool,
+		builderUnassigned bool,
 		team WorkspaceTeam,
 	) (*ControlPlane, storedChangeCard, buildFile, genhighbay.BuildTargetID) {
 		t.Helper()
@@ -38,6 +39,12 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		cp := newBuildControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: fixture}})
 		card := buildableChange(t, cp, "refunds")
 		build := numberedTargetFixture(t, cp, card, 1)
+		for _, role := range team.Snapshot.Roles {
+			if role.Role == "builder" && !builderUnassigned {
+				build.WorkerSlots[0].Handle, build.Slices[0].WorkerHandle = role.Handle, role.Handle
+				break
+			}
+		}
 		base := writeAssignmentInventoryFixture(t, cp, build.Base, shopInventoryFixture)
 		build.BaseCommits[0], build.Targets[0].BaseCommit = base, base
 		build.Paused = paused
@@ -54,15 +61,16 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 	t.Run("builder and tester attention matrix", func(t *testing.T) {
 		t.Parallel()
 		cases := []struct {
-			name            string
-			role            *genhighbay.TeamRoleState
-			paused          bool
-			briefMissing    bool
-			restarting      bool
-			wantKind        string
-			wantBlockerKind string
-			wantReason      string
-			wantStatus      string
+			name              string
+			role              *genhighbay.TeamRoleState
+			paused            bool
+			briefMissing      bool
+			builderUnassigned bool
+			restarting        bool
+			wantKind          string
+			wantBlockerKind   string
+			wantReason        string
+			wantStatus        string
 		}{
 			{
 				name:            "auth needs user",
@@ -81,11 +89,12 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				wantStatus:      "The Builder needs your attention.",
 			},
 			{
-				name:            "permission with no_work reaches workspace and status but stays out of worker_blockers",
-				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "no_work"},
-				wantKind:        "permission",
-				wantBlockerKind: "",
-				wantStatus:      "The Builder needs your attention.",
+				name:              "permission with no_work reaches workspace and status but stays out of worker_blockers",
+				role:              &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "no_work"},
+				builderUnassigned: true,
+				wantKind:          "permission",
+				wantBlockerKind:   "",
+				wantStatus:        "The Builder needs your attention.",
 			},
 			{
 				name:            "question needs user",
@@ -104,8 +113,11 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				wantStatus:      "The Builder needs your attention.",
 			},
 			{
-				name: "unknown blocked with no_work stays quiet",
-				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "unknown", Assignment: "no_work"},
+				name:              "unknown blocked with no_work remains visible outside Build",
+				role:              &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "unknown", Assignment: "no_work"},
+				builderUnassigned: true,
+				wantKind:          "unknown",
+				wantStatus:        "The Builder needs your attention.",
 			},
 			{
 				name: "unreported live Builder with a read assignment stays quiet across all endpoints",
@@ -131,8 +143,9 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				wantStatus:      "The Tester session failed.",
 			},
 			{
-				name: "error with no_work stays quiet",
-				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "error", Attention: "none", Assignment: "no_work"},
+				name:              "error with no_work stays quiet",
+				role:              &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "error", Attention: "none", Assignment: "no_work"},
+				builderUnassigned: true,
 			},
 			{
 				name:       "restarting worker stays quiet across all endpoints",
@@ -140,14 +153,20 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				restarting: true,
 			},
 			{
-				name:       "restarting worker with unknown attention stays quiet across all endpoints",
-				role:       &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "unknown", Assignment: "unread"},
-				restarting: true,
+				name:            "a live prompt remains visible during recovery",
+				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "unknown", Assignment: "unread"},
+				restarting:      true,
+				wantKind:        "unknown",
+				wantBlockerKind: "needs_attention",
+				wantReason:      "unknown",
+				wantStatus:      "The Builder needs your attention.",
 			},
 			{
-				name:   "paused build keeps worker attention quiet across all endpoints",
-				role:   &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "unread"},
-				paused: true,
+				name:       "paused build keeps the live prompt reachable without a Build blocker",
+				role:       &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "unread"},
+				paused:     true,
+				wantKind:   "permission",
+				wantStatus: "The Builder needs your attention.",
 			},
 			{
 				name:   "paused build keeps worker error quiet across all endpoints",
@@ -155,15 +174,20 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				paused: true,
 			},
 			{
-				// GetWorkspace shows no open build for a change whose original
-				// brief is unreadable, so the pause quiets the worker only on
-				// the build's own progress.
 				name:         "paused build of an unreadable change leaves worker attention on the workspace and status",
 				role:         &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "unread"},
 				paused:       true,
 				briefMissing: true,
 				wantKind:     "permission",
 				wantStatus:   "The Builder needs your attention.",
+			},
+			{
+				name:            "failed Builder still owes its assignment when the original brief is unreadable",
+				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", ServiceKey: new("previous-service"), Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+				briefMissing:    true,
+				wantKind:        "error",
+				wantBlockerKind: "unavailable",
+				wantStatus:      "The Builder session failed.",
 			},
 		}
 
@@ -176,7 +200,16 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 						Roles: []*genhighbay.TeamRoleState{tc.role},
 					},
 				}
-				cp, rec, build, targetID := newOpenBuildControlPlane(t, tc.paused, team)
+				cp, rec, _, targetID := newOpenBuildControlPlane(t, tc.paused, tc.builderUnassigned, team)
+				observedTarget := targetID
+				if tc.role.Assignment == "no_work" {
+					// The supervisor has not seen the current slot assignment yet.
+					observedTarget = ""
+				}
+				team.ObservedWork = map[string]ObservedWorkspaceWork{
+					tc.role.Handle: withFixturePrompt(tc.role, ObservedWorkspaceWork{AssignedTarget: observedTarget}),
+				}
+				cp.team.Service.(*teamServiceFixture).observedWork = team.ObservedWork
 				if tc.briefMissing {
 					require.NoError(t, os.Remove(filepath.Join(
 						cp.cards.dir, briefsDirectory, briefDirectoryName(rec.card.ChangeID), briefManifest,
@@ -189,10 +222,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 
 				ws, err := cp.GetWorkspace(userCtx)
 				require.NoError(t, err)
-				progress, err := cp.targetProgress(
-					t.Context(), cp.currentWorkspaceDir(), projectBuilds{Current: &build},
-					testerCheckReading{}, rec, team, nil, genhighbay.BuildDispositionKindBuilding,
-				)
+				progress, err := cp.observeBuildTarget(t.Context(), cp.team.Service, string(targetID))
 				require.NoError(t, err)
 				status, err := cp.ProjectStatus(t.Context())
 				require.NoError(t, err)
@@ -210,6 +240,27 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 					require.Len(t, agentRequests, 1, "GetWorkspace should surface one agent request")
 					assert.Equal(t, tc.wantKind, agentRequests[0].Kind)
 					assert.Equal(t, tc.role.Handle, agentRequests[0].Handle)
+				}
+				if tc.briefMissing {
+					assert.Nil(t, ws.OpenBuild)
+				}
+				if tc.briefMissing && tc.wantKind == "error" {
+					assignments, err := cp.assignmentGenerations(t.Context())
+					require.NoError(t, err)
+					assert.True(t, assignments.WorkerHasWork[tc.role.Handle])
+					// Service-scoped Restart resolves the handle from this live map.
+					service := assignments.WorkerSlices[tc.role.Handle]
+					require.Equal(t, "shop", service)
+					assert.Equal(t, &service, agentRequests[0].ServiceKey, "Needs you uses the service resolved by Restart")
+					require.Len(t, ws.Team.Roles, 1)
+					assert.Equal(t, &service, ws.Team.Roles[0].ServiceKey)
+					require.Len(t, progress.AssignedWorkers, 1)
+					assert.Equal(t, &service, progress.AssignedWorkers[0].ServiceKey)
+					recovery, needsRecovery := ws.Team.Roles[0].AgentState.AsRecovery()
+					require.True(t, needsRecovery)
+					assert.Equal(t, "session_failed", recovery.Reason)
+					_, restart := ws.Team.Roles[0].LaunchAction.AsRestart()
+					assert.True(t, restart)
 				}
 
 				switch tc.wantBlockerKind {
@@ -231,7 +282,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("architect generic attention surfaces only for owed work", func(t *testing.T) {
+	t.Run("a live Architect prompt survives a finished task, and an error needs owed work", func(t *testing.T) {
 		t.Parallel()
 		role := &genhighbay.TeamRoleState{
 			Role: "guide", Handle: "guide-1", HasTerminal: true, TerminalManaged: true,
@@ -252,10 +303,15 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 			role.State, role.Attention = tc.state, tc.attention
 			ws, err := cp.GetWorkspace(userCtx)
 			require.NoError(t, err)
-			assert.Empty(t, ws.Waiting, tc.kind)
 			status, err := cp.ProjectStatus(t.Context())
 			require.NoError(t, err)
-			assert.Empty(t, status.Attention, tc.kind)
+			if tc.state == "needs_you" {
+				require.Len(t, ws.Waiting, 1)
+				assert.Equal(t, tc.status, status.Attention)
+			} else {
+				assert.Empty(t, ws.Waiting)
+				assert.Empty(t, status.Attention)
+			}
 		}
 		// An explicit interaction still needs attention without a design assignment.
 		role.State, role.Attention = "needs_you", "auth"
@@ -283,7 +339,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("unspecified Skeptic prompt surfaces for unread and nothing_owed assignments", func(t *testing.T) {
+	t.Run("unspecified Skeptic prompt survives a settled assignment", func(t *testing.T) {
 		t.Parallel()
 		skeptic := &genhighbay.TeamRoleState{
 			Role: "skeptic", Handle: "skeptic-1", HasTerminal: true, TerminalManaged: true,
@@ -296,10 +352,10 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 
 		wsIdle, err := cp.GetWorkspace(userCtx)
 		require.NoError(t, err)
-		assert.Empty(t, wsIdle.Waiting)
+		require.Len(t, wsIdle.Waiting, 1)
 		statusIdle, err := cp.ProjectStatus(t.Context())
 		require.NoError(t, err)
-		assert.Empty(t, statusIdle.Attention)
+		assert.Equal(t, "The Skeptic needs your attention.", statusIdle.Attention)
 
 		for _, assignment := range []string{"unread", "nothing_owed"} {
 			skeptic.Assignment = assignment
@@ -327,7 +383,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				Roles: []*genhighbay.TeamRoleState{role},
 			},
 		}
-		cp, rec, _, _ := newOpenBuildControlPlane(t, false, team)
+		cp, rec, _, _ := newOpenBuildControlPlane(t, false, false, team)
 		unrelated := saveStatusProposal(t, cp, owner, "unrelated-damaged")
 		require.NoError(t, os.WriteFile(cp.cards.path(unrelated.ChangeID), []byte("{"), 0o600))
 
@@ -342,7 +398,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 	t.Run("unknown blocked worker during failed verification surfaces across all endpoints", func(t *testing.T) {
 		t.Parallel()
 		role := &genhighbay.TeamRoleState{
-			Role: "builder", Handle: "builder-loans", ServiceKey: new("loans"),
+			Role: "builder", Handle: "builder-shop", ServiceKey: new("shop"),
 			HasTerminal: true, TerminalManaged: true,
 			State: "needs_you", Attention: "unknown", Assignment: "unread",
 		}
@@ -359,6 +415,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}}
 		card := buildableChange(t, cp, "loans")
 		build := numberedTargetFixture(t, cp, card, 1)
+		build.WorkerSlots[0].Handle, build.Slices[0].WorkerHandle = role.Handle, role.Handle
 		build.Roles = buildRolesBuilderOnly
 		build.TargetSetup = buildTargetSetup{State: "ready"}
 		build.AssembledCommit = strings.Repeat("a", 40)
@@ -395,7 +452,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 		require.Len(t, agentReqs, 1)
 		assert.Equal(t, "unknown", agentReqs[0].Kind)
-		assert.Equal(t, "builder-loans", agentReqs[0].Handle)
+		assert.Equal(t, role.Handle, agentReqs[0].Handle)
 
 		status, err := cp.ProjectStatus(t.Context())
 		require.NoError(t, err)
@@ -403,8 +460,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		assert.Equal(t, "check", status.Stage)
 		assert.NotEmpty(t, status.Attention)
 		require.Len(t, status.Roles, 1)
-		assert.Equal(t, "needs_you", status.Roles[0].State)
-		assert.Equal(t, "unknown", status.Roles[0].Attention)
+		assert.Equal(t, "needs_terminal_input", status.Roles[0].State)
 	})
 }
 
@@ -721,8 +777,8 @@ func TestTesterAbsenceWorkerBlockersFollowActionableWork(t *testing.T) {
 				},
 			},
 			{
-				name: "builder absence stays blocked during could_not_run", wantKind: "unavailable", wantHandle: "b1",
-				roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended"), stoppedRole("builder", "b1", "ended")},
+				name: "builder absence stays blocked during could_not_run", wantKind: "unavailable", wantHandle: "builder",
+				roles: []*genhighbay.TeamRoleState{stoppedRole("test_writer", "t1", "ended"), stoppedRole("builder", "builder", "ended")},
 				mutate: func(_ *ControlPlane, _ *genhighbay.ChangeCard, s *projectBuilds) {
 					setStopped(s, testsCouldNotRun, stepAskTesterReportAgain)
 				},

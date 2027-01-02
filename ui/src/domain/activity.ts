@@ -1,5 +1,5 @@
 // The workspace uses the same ordered subject rows for its headline and lists.
-import { agentActivityIsWorking, canRestartErroredRole, formatShortDateTime, hasCompetingManagedTerminals, type ChangeTitle } from "./roles";
+import { canRestartErroredRole, formatShortDateTime, hasCompetingManagedTerminals, type ChangeTitle } from "./roles";
 import type {
   AgentReport, CurrentAgentActivity, PersonQuestionRequest, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity,
 } from "../types";
@@ -60,15 +60,18 @@ export function selectActivityRows(
   });
 }
 
-// agentActivityTone classifies the observed state for ordering and presentation.
-export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "working" | "queued" | "stopped" | "you" | "done" {
-  if (state.type === "stopped") return "stopped";
-  if (state.type === "idle") return "done";
-  if (state.type === "reported") return "queued";
-  if (agentActivityIsWorking(state)) return "working";
-  switch (state.value.status) {
-    case "waiting_to_open": case "between_steps": return "queued";
-    default: return "you";
+// agentActivityTone presents the server's current state and treats a dated report as history.
+export function agentActivityTone(
+  role: TeamRoleState, evidence: WorkspaceAgentActivity["state"],
+): "working" | "queued" | "stopped" | "you" | "done" {
+  switch (role.agent_state.type) {
+    case "working": return "working";
+    case "needs_terminal_input": return "you";
+    case "recovery": return evidence.type === "stopped" ? "stopped" : "you";
+    case "idle":
+      if (evidence.type === "idle") return "done";
+      return evidence.type === "stopped" ? "stopped" : "queued";
+    default: return "queued";
   }
 }
 
@@ -76,27 +79,15 @@ export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "work
 // offered by the activity. A running agent that skipped Highbay gets a
 // role-specific action so the user knows which live terminal will change.
 export function agentActivityRestartLabel(
-  role: Pick<TeamRoleState, "role" | "state" | "availability" | "managed_terminal_ids">,
-  state: WorkspaceAgentActivity["state"], name: string,
+  role: Pick<TeamRoleState, "agent_state" | "launch_action" | "managed_terminal_ids">,
+  name: string,
 ): string | undefined {
   if (hasCompetingManagedTerminals(role)) return "Restart";
-  if (state.type === "current" && state.value.status === "first_turn_without_tools") {
+  if (role.agent_state.type === "recovery" && role.agent_state.value.reason === "first_turn_without_tools" &&
+      role.launch_action.type === "restart") {
     return `Restart ${name}`;
   }
-  if (canRestartErroredRole(role)) return "Restart";
-  return undefined;
-}
-
-// agentActivityRestartAction names the live Restart button Activity renders
-// for this observed agent row, or undefined when Activity does not offer Restart.
-export function agentActivityRestartAction(
-  role: Pick<TeamRoleState, "role" | "state" | "availability" | "managed_terminal_ids">,
-  state: WorkspaceAgentActivity["state"], name: string,
-): string | undefined {
-  if (hasCompetingManagedTerminals(role) || state.type === "stopped" ||
-      (state.type === "current" && (state.value.status === "error" || state.value.status === "first_turn_without_tools"))) {
-    return agentActivityRestartLabel(role, state, name);
-  }
+  if (role.agent_state.type === "recovery" && canRestartErroredRole(role)) return "Restart";
   return undefined;
 }
 
@@ -189,7 +180,7 @@ export function agentReportLabel(
 // rowPriority leaves queued updates and finished work available after live work.
 function rowPriority(row: ActivityRow): number {
   if (row.type === "agent") {
-    const tone = agentActivityTone(row.value.state);
+    const tone = agentActivityTone(row.role, row.value.state);
     return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
   }
   return row.type === "design_check" || row.type === "repository_check" ||

@@ -249,19 +249,10 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 
 // workspaceTerminalRequests selects the terminal requests shared by Needs you and activity.
 func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAgentRequest {
-	var activeTargetID genhighbay.BuildTargetID
-	if state.target != nil {
-		activeTargetID = state.target.Target.ID
-	}
-	attentionCtx := roleAttentionContext{
-		buildPaused:       state.target != nil && state.target.Paused,
-		activeTargetID:    activeTargetID,
-		restartingWorkers: state.workspaceTeam.RestartingWorkers,
-		architectOwesWork: state.architectOwesWork,
-	}
+	composeAgentStates(state.workspaceTeam, state.agentWorkContext())
 	var requests []*genhighbay.WorkspaceAgentRequest
 	for _, role := range state.workspaceTeam.Snapshot.Roles {
-		kind, summary, ok := workspaceRoleAttention(role, attentionCtx)
+		kind, summary, ok := workspaceRoleAttention(role.AgentState)
 		if !ok {
 			continue
 		}
@@ -270,6 +261,15 @@ func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAge
 		})
 	}
 	return requests
+}
+
+// agentWorkContext adds the Architect's saved requests to the work read from
+// the build, including assignments whose original brief cannot be shown.
+func (state *projectChanges) agentWorkContext() roleAttentionContext {
+	work := state.agentWork
+	work.architectOwesWork = state.architectOwesWork
+	work.pendingBriefs = state.pendingBriefs
+	return work
 }
 
 // workspaceHasCurrentDesign reports whether the project has an evaluated design
@@ -569,8 +569,7 @@ func (c *ControlPlane) proposalRequest(
 				if role == nil || role.Role != "guide" || role.Availability != "stopped" {
 					return false
 				}
-				_, _, needsAttention := workspaceRoleAttention(role, roleAttentionContext{architectOwesWork: true})
-				return !needsAttention
+				return role.LaunchAction.Kind() == genhighbay.AgentLaunchActionKindStart
 			}) {
 				request.architectureChoice = "Open the feature and start the Architect from Models."
 			}

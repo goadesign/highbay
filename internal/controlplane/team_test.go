@@ -190,6 +190,21 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 	restarting := maps.Clone(f.restartingWorkers)
 	questions := slices.Clone(f.personQuestions)
 	f.mu.Unlock()
+	if err != nil {
+		return WorkspaceTeam{}, err
+	}
+	if work == nil {
+		work = make(map[string]ObservedWorkspaceWork)
+	}
+	for _, role := range snapshot.Roles {
+		current := work[role.Handle]
+		if prompt := current.Observation.Prompt; prompt == nil {
+			current = withFixturePrompt(role, current)
+			if current.Observation.Prompt != nil {
+				work[role.Handle] = current
+			}
+		}
+	}
 	return WorkspaceTeam{
 		Snapshot:            snapshot,
 		PendingActivities:   pending,
@@ -197,7 +212,24 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 		EndedManagedWorkers: endedManaged,
 		RestartingWorkers:   restarting,
 		PersonQuestions:     questions,
-	}, err
+	}, nil
+}
+
+// withFixturePrompt records a blocked-terminal observation for fixtures that
+// describe their live terminal using the role's diagnostic fields.
+func withFixturePrompt(role *genhighbay.TeamRoleState, work ObservedWorkspaceWork) ObservedWorkspaceWork {
+	if role.State != "needs_you" || !role.HasTerminal || len(role.ManagedTerminalIDs) > 1 {
+		return work
+	}
+	prompt := &genhighbay.TerminalPrompt{Reason: role.Attention, Terminal: "attached"}
+	if role.Attention == "unknown" {
+		prompt.Reason = "unspecified"
+	}
+	if role.TerminalManaged {
+		prompt.Terminal = "managed"
+	}
+	work.Observation.Prompt = prompt
+	return work
 }
 
 // ReadConversation returns a copied conversation and records the read.
@@ -922,7 +954,7 @@ func TestTeamUserTransport(t *testing.T) {
 		{"GET", "/team/conversation", ""},
 		{"POST", "/team/messages", `{"to":"builder","text":"Please rerun the checks."}`},
 		{"POST", "/team/agents", `{}`},
-		{"POST", "/team/roles/builder/restart", `{"managed_terminal_ids":[]}`},
+		{"POST", "/team/roles/builder/restart", `{"agent_handle":"agent-1","managed_terminal_ids":[]}`},
 		{"POST", "/team/roles/builder/terminal-ticket?agent_handle=builder-fixture", ""},
 		{"GET", "/team/agent-options", ""},
 		{"GET", "/team/installed-agents", ""},
@@ -955,7 +987,7 @@ func TestTeamUserTransport(t *testing.T) {
 				assert.Empty(t, f.recorded())
 			}
 			response := httptest.NewRecorder()
-			request := httptest.NewRequest("POST", "/team/roles/other/restart", strings.NewReader(`{"managed_terminal_ids":[]}`))
+			request := httptest.NewRequest("POST", "/team/roles/other/restart", strings.NewReader(`{"agent_handle":"agent-1","managed_terminal_ids":[]}`))
 			request.Header.Set(BrowserBuildHeader, ViewsPageScriptSHA256)
 			handler.ServeHTTP(response, request)
 			assert.Equal(t, 400, response.Code)
@@ -972,7 +1004,7 @@ func TestTeamUserTransport(t *testing.T) {
 		owner                  *teamServiceFixture
 	}{
 		{
-			name: "role_not_running", path: "/team/roles/builder/restart", body: `{"managed_terminal_ids":[]}`,
+			name: "role_not_running", path: "/team/roles/builder/restart", body: `{"agent_handle":"agent-1","managed_terminal_ids":[]}`,
 			call: "restart:builder:saved", status: http.StatusConflict,
 			owner: &teamServiceFixture{restartErr: genhighbay.MakeRoleNotRunning(
 				errors.New("that role runs in a session Highbay did not start; restart it there"),

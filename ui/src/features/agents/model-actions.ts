@@ -8,7 +8,7 @@ import {
   type AgentModels, type AgentRestartFailure, type ModelAction, type ModelActionFailure, type UnconfirmedAgentLaunch,
 } from "../../domain/launch-choices";
 import {
-  isConfigurableAgentRole, terminalRestartCanStart, type ConfigurableAgentRole,
+  canStartRoleSession, isConfigurableAgentRole, type ConfigurableAgentRole,
 } from "../../domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, ListTeamInstalledAgentsResponseBody, Operations, RoleAgentModel, TeamRoleState,
@@ -222,7 +222,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
 
   // restartTerminal routes by what the page can see, under one rule: every
   // restart_team_role call comes after a yes. A stopped, startable role
-  // (terminalRestartCanStart) starts directly — start_team_role refuses if
+  // starts directly; start_team_role refuses if
   // a session is live. Anything else asks first; the confirmation's answer
   // runs performRestart unchanged, and declining saves and ends nothing. A
   // user-attached (connected) session is the person's own to restart, so
@@ -231,18 +231,20 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
   async function restartTerminal(role: TeamRoleState, choice?: RoleAgentModel) {
     if (!isConfigurableAgentRole(role.role) || state.restartRole || state.pendingRestart !== null ||
       !host.canAct()) return;
-    if (role.availability === "connected") {
+    if (role.launch_action.type === "blocked") {
       state.restartFailure = {
         handle: role.handle, role: role.role, serviceKey: role.service_key,
         source: state.modelsOpen ? "models" : "workspace",
-        message: "This agent runs in a session Highbay didn’t start. Restart it there.",
+        message: role.launch_action.value.reason === "attached_session"
+          ? "This agent runs in a session Highbay didn’t start. Restart it there."
+          : "Highbay can’t restart this agent right now. Check its current status.",
       };
       host.render();
       return;
     }
     const prior = unconfirmedLaunch(role.role, role.service_key);
     const terminalIDs = prior?.kind === "restart" ? prior.previousTerminalIDs : role.managed_terminal_ids;
-    if (terminalIDs.length > 0 || prior?.kind === "restart" || choice !== undefined || !terminalRestartCanStart(role)) {
+    if (terminalIDs.length > 0 || prior?.kind === "restart" || choice !== undefined || !canStartRoleSession(role)) {
       state.pendingRestart = { role, terminalIDs, choice };
       host.render();
       return;
@@ -285,7 +287,7 @@ export function createModelActions(state: ModelActionState, host: ModelActionHos
     // the startable set); connected roles never reach this function.
     const payload = { role: roleKind, service_key: role.service_key };
     const restarted = intent === "start" ? undefined : await host.request("restart_team_role", {
-      ...payload, managed_terminal_ids: [...intent.terminalIDs], choice: intent.choice,
+      ...payload, agent_handle: intent.role.handle, managed_terminal_ids: [...intent.terminalIDs], choice: intent.choice,
     });
     const out = restarted ?? await host.request("start_team_role", payload);
     const unconfirmed = !out.ok && replyUnconfirmed(out);

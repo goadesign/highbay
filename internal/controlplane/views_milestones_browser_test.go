@@ -73,7 +73,6 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	cp.changesPoll = 20 * time.Millisecond
 
 	card := buildableChange(t, cp, "chg")
-	builderActivity := "Building the shop service"
 	// The Skeptic reviewed a second change whose proposal still awaits the
 	// person's confirmation. Its last saved report predates the submission
 	// (one step still in progress); the completed review retires that
@@ -102,8 +101,10 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 			ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, ObservedActivity: new("Working"),
 			Progress: skepticProgress, ChannelReadSeq: new(1),
 		},
-		{Role: "builder", Handle: "builder-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed", Activity: &builderActivity},
-		{Role: "test_writer", Handle: "tester-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed"},
+		// The Builder's terminal is between turns. Its assignment observation
+		// can still predate the saved slice check on the first workspace read.
+		{Role: "builder", Handle: "builder-1", Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+		{Role: "test_writer", Handle: "tester-1", Availability: "stopped", State: "ended", Attention: "none", Assignment: "no_work"},
 	}
 	followUp := &genhighbay.TeamMessage{
 		ID: fixtureTeamChannel + ":1", Target: fixtureTeamChannel, Seq: 1, Sender: "you", SenderRole: "you",

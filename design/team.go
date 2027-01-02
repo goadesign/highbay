@@ -100,9 +100,9 @@ var TeamRoleProgress = Type("TeamRoleProgress", func() {
 	Required("stage", "headline", "updated_at")
 })
 
-// RoleStatus describes the activity and terminal of one registered role.
-var RoleStatus = Type("RoleStatus", func() {
-	Description("Observed activity, terminal, attention, and assignment of one registered role. This shape lets the CLI read a running server from before role availability was added.")
+// RoleDetails describes one registered role's identity and observed session.
+var RoleDetails = Type("RoleDetails", func() {
+	Description("Identity, observed terminal ownership, assignment and progress of one registered role.")
 	Attribute("role", String, "Registered role.", projectAgentRole)
 	Attribute("service_key", String, "Assigned service slice key when a multi-service builder worker is bound to one service.", func() {
 		MinLength(1)
@@ -110,14 +110,8 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("handle", String, "Registered Chorus handle.")
 	Attribute("has_terminal", Boolean, "True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.")
 	Attribute("terminal_managed", Boolean, "True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.")
-	Attribute("state", String, "Current role state; unknown means herdr-core and Chorus cannot establish it.", func() {
-		Enum("not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown")
-	})
-	Attribute("state_since", String, "UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.", func() {
+	Attribute("state_since", String, "UTC time of the latest observed session transition, when known. Highbay uses the terminal's recorded time or the time it received the transition in the live stream.", func() {
 		Format(FormatDateTime)
-	})
-	Attribute("attention", String, "Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.", func() {
-		Enum("none", "permission", "question", "auth", "silent", "unknown")
 	})
 	Attribute("assignment", String, "unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).", func() {
 		Enum("unread", "nothing_owed", "no_work", "unknown")
@@ -140,9 +134,17 @@ var RoleStatus = Type("RoleStatus", func() {
 	Attribute("channel_read_seq", Int, "Highest project-channel message sequence number Chorus reports this role has read, when known.", func() {
 		Minimum(0)
 	})
-	Attribute("progress", TeamRoleProgress, "Last checklist this role's program reported, present only while Highbay sees the role working, or waiting between turns of the build assignment the checklist belongs to. Activity shows any other report as the role's dated last report. The state field still describes the terminal's current activity.")
+	Attribute("progress", TeamRoleProgress, "Last checklist this role's program reported, present while Highbay sees the role working or waiting between turns of the assignment the checklist belongs to. Activity shows other reports as dated history.")
 	Attribute("milestones", ArrayOf(ProgressMilestone), "Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.")
-	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
+	Required("role", "handle", "has_terminal", "terminal_managed", "assignment")
+})
+
+// RoleStatus is the CLI's compact projection of the shared agent state.
+var RoleStatus = Type("RoleStatus", func() {
+	Extend(RoleDetails)
+	Description("An agent's current state for the project status command.")
+	Attribute("state", String, "Current state of this agent, derived from its observed session and saved work.", func() { MinLength(1) })
+	Required("state")
 })
 
 // RoleAvailability identifies the session that can act for a project role.
@@ -160,11 +162,19 @@ var ReviewDelivery = Type("ReviewDelivery", String, func() {
 
 // TeamRoleState adds the role's availability to its observed activity.
 var TeamRoleState = Type("TeamRoleState", func() {
-	Extend(RoleStatus)
+	Extend(RoleDetails)
+	Attribute("state", String, "Raw session observation used by Highbay to derive agent_state.", func() {
+		Enum("not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown")
+	})
+	Attribute("attention", String, "Kind of block reported by the terminal, or none when it did not report a block.", func() {
+		Enum("none", "permission", "question", "auth", "unknown")
+	})
+	agentState()
+	agentLaunchAction()
 	Attribute("managed_terminal_ids", ArrayOf(String, func() { MinLength(1) }), "Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.", func() {
 		Meta("struct:field:name", "ManagedTerminalIDs")
 	})
-	Required("managed_terminal_ids")
+	Required("state", "attention", "agent_state", "launch_action", "managed_terminal_ids")
 	Description("Current availability, terminal, activity, and assignment of one registered project role.")
 	Attribute("availability", RoleAvailability, "Current session available to act for this role, used to offer start, restart, or reconnect guidance.")
 	Attribute("review_delivery", ReviewDelivery, "Whether a registered Skeptic can receive review notices in Project channel. Absent for other roles.")
@@ -723,18 +733,19 @@ func teamMethods() {
 		Description("End the listed managed terminals still running for this role. Start one new session if no other managed terminal is live, or report that the one unlisted session was kept. Refuse when several unlisted terminals are live or the role uses a session the owner attached.")
 		Payload(func() {
 			Attribute("role", String, "Registered role whose managed herdr-core terminal is being restarted.", func() { Enum("guide", "skeptic", "builder", "test_writer") })
+			Attribute("agent_handle", String, "Exact handle the owner selected. A stale handle cannot restart a replacement agent.", func() { Pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$") })
 			Attribute("service_key", String, "Optional service slice key when restarting a specific multi-service builder worker.", func() { MinLength(1) })
 			Attribute("managed_terminal_ids", ArrayOf(String, func() { MinLength(1) }), "Exact managed terminals the owner saw and authorized Highbay to end. Use an empty list when none were shown.", func() {
 				Meta("struct:field:name", "ManagedTerminalIDs")
 			})
 			Attribute("choice", RoleAgentModel, "Optional model preference to use and save when a new terminal starts. The role's saved permission choice still applies.")
-			Required("role", "managed_terminal_ids")
+			Required("role", "agent_handle", "managed_terminal_ids")
 		})
 		Result(func() {
 			Attribute("outcome", String, "Whether Highbay launched a new session using the selected choice or kept an unlisted session without saving the choice.", func() { Enum("launched", "kept_running") })
 			Required("outcome")
 		})
-		Error("conflict", ErrorResult, "More than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.")
+		Error("conflict", ErrorResult, "The selected agent changed, more than one unlisted terminal is still live, or Highbay could not confirm the Skeptic stopped. Refresh the role before confirming another restart.")
 		Error("role_not_running", ErrorResult, "The requested role is attached to an external non-managed session rather than a managed herdr-core terminal.")
 		Error("unprocessable", ErrorResult, "The selected coding-agent client is not installed or does not support the requested options.")
 		Error("unavailable", ErrorResult, "The replacement did not start because launch options could not be read or herdr-core refused to start it. A terminal already ended stays stopped.")

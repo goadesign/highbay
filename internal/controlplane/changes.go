@@ -35,6 +35,7 @@ type projectChanges struct {
 	held               *genhighbay.StartedBuild
 	heldID             string
 	target             *genhighbay.BuildTargetProgress
+	agentWork          roleAttentionContext
 	agreements         agreementPlacements
 	checkableMerges    []*genhighbay.BuildTarget
 	mergedChanges      []*genhighbay.MergedChange
@@ -254,6 +255,8 @@ func (c *ControlPlane) readProjectChanges(
 	for _, brief := range briefs.pending {
 		submissions[brief.ChangeID] = brief.SubmittedAt
 	}
+	projectBuild, buildsErr := c.cards.loadProjectBuilds()
+	var buildWithoutBrief storedChangeCard
 	records = slices.DeleteFunc(records, func(record storedChangeCard) bool {
 		if record.owner != owner {
 			return true
@@ -261,6 +264,9 @@ func (c *ControlPlane) readProjectChanges(
 		id := record.card.ChangeID
 		brief, err := c.cards.originalBrief(record)
 		if err != nil {
+			if projectBuild.Current != nil && projectBuild.Current.ChangeID == id {
+				buildWithoutBrief = record
+			}
 			unreadable = append(unreadable, unreadableChangeFile{
 				name:     filepath.Base(c.cards.path(id)),
 				err:      fmt.Errorf("read original brief for change %q: %w", id, err),
@@ -286,7 +292,6 @@ func (c *ControlPlane) readProjectChanges(
 			return nil, err
 		}
 	}
-	projectBuild, buildsErr := c.cards.loadProjectBuilds()
 	// The project build history is one file per project, so a damaged file
 	// cannot be attributed to one Change Card. Continue with no build
 	// history and show one unattributed unreadable row below rather than
@@ -510,7 +515,7 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		team = workspaceTeam.Snapshot
 		retireSettledDesignWork(team, workspaceTeam.PendingActivities, records)
-		if principal.Kind == CallerGuide || !architectWork && architectRecoveryNeedsWork(team.Roles) {
+		if principal.Kind == CallerGuide || !architectWork && architectRecoveryNeedsWork(workspaceTeam) {
 			c.mu.RLock()
 			refreshes, err := c.pendingDrawingRefreshes(ctx, records)
 			c.mu.RUnlock()
@@ -594,8 +599,12 @@ func (c *ControlPlane) readProjectChanges(
 		}
 	}
 	var target *genhighbay.BuildTargetProgress
+	var agentWork roleAttentionContext
 	if activeFound && c.team.Owner == owner && openBuild != nil {
-		target, err = c.targetProgress(ctx, c.currentWorkspaceDir(), projectBuild, tester, heldRecord, workspaceTeam, heldRuns, held.Taking.Kind())
+		target, agentWork, err = c.targetProgress(
+			ctx, c.currentWorkspaceDir(), projectBuild, tester, heldRecord, workspaceTeam,
+			heldRuns, held.Taking.Kind(),
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -604,12 +613,28 @@ func (c *ControlPlane) readProjectChanges(
 			latestAgreement := agreements[len(agreements)-1]
 			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
 		}
+	} else if activeFound && c.team.Owner == owner && buildWithoutBrief.card != nil && c.usableBuild(saved) {
+		// Workers can still read this build even when the owner cannot open its
+		// change. Check for a landing before offering recovery for saved work.
+		runs, err := c.readBuildRuns(ctx, owner, saved)
+		if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
+			return nil, err
+		}
+		landing, err := observedBuildLanding(ctx, c.currentWorkspaceDir(), saved, runs)
+		if err != nil {
+			return nil, err
+		}
+		if landing == nil {
+			agentWork, err = c.buildAgentWork(projectBuild, buildWithoutBrief, runs, workspaceTeam)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	if team != nil {
 		facts := milestoneContext{
 			build: saved, buildFound: activeFound, runs: heldRuns,
-			records:           make(map[string]storedChangeCard, len(records)),
-			pendingActivities: workspaceTeam.PendingActivities,
+			records: make(map[string]storedChangeCard, len(records)),
 		}
 		for _, record := range records {
 			if record.card != nil {
@@ -617,7 +642,7 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 		facts.skepticRecords = facts.records
-		c.composeProgressMilestoneEntries(team, facts)
+		c.composeProgressMilestoneEntries(workspaceTeam, facts)
 	}
 	var agreements agreementPlacements
 	var checkable []*genhighbay.BuildTarget
@@ -674,7 +699,7 @@ func (c *ControlPlane) readProjectChanges(
 			InitializingPhase: initializing, DraftState: draftState, TargetBranch: targetBranch, OpenBuild: openBuild,
 		},
 		records: records, pendingBriefs: briefs.pending, briefSubmissions: submissions,
-		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
+		held: held, heldID: saved.ChangeID, target: target, agentWork: agentWork, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, currentDesign: currentDesign, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, requiredFixes: requiredFixes,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, discardedRepairs: discardedRepairs,

@@ -10,6 +10,8 @@ type (
 		address string
 		first   *assignedTurn
 		calls   uint64
+		// refused means Core confirmed that this launch started no program.
+		refused bool
 		// early holds addresses seen during the Core Run call. The launch
 		// consumes the calls for the address Herdr returns, then drops the map.
 		early map[string]uint64
@@ -28,9 +30,9 @@ type (
 const ManagedTerminalHeader = "X-Highbay-Terminal"
 
 // beginManagedLaunch starts observing a role before Herdr starts its process.
-// The caller finishes with the address from Herdr, or an empty address if
-// startup fails. Its first message delivers any work selected for the launch.
-func (o *teamObservation) beginManagedLaunch(role teamRole, tasked bool) func(string) {
+// The caller finishes with the address from Herdr and whether Herdr proved the
+// launch failed. Its first message delivers any work selected for the launch.
+func (o *teamObservation) beginManagedLaunch(role teamRole, tasked bool) func(string, bool) {
 	launch := &managedLaunch{}
 	if tasked {
 		launch.first = &assignedTurn{}
@@ -41,13 +43,14 @@ func (o *teamObservation) beginManagedLaunch(role teamRole, tasked bool) func(st
 	}
 	o.launches[role.Handle] = launch
 	o.mu.Unlock()
-	return func(address string) {
+	return func(address string, refused bool) {
 		o.mu.Lock()
 		defer o.mu.Unlock()
 		launch.address = address
 		launch.calls = launch.early[address]
 		launch.early = nil
-		if address == "" && o.launches[role.Handle] == launch {
+		launch.refused = refused
+		if address == "" && !refused && o.launches[role.Handle] == launch {
 			delete(o.launches, role.Handle)
 		}
 	}
@@ -92,7 +95,7 @@ func (o *teamObservation) managedToolAdmitted(handle, address string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	launch := o.launches[handle]
-	if launch == nil {
+	if launch == nil || launch.refused {
 		return
 	}
 	switch launch.address {

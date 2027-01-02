@@ -184,12 +184,8 @@ function checkTypeScript(file, source, classes, docs, errors) {
   if (/\bdecision_answers\s*\.\s*filter\([\s\S]{0,160}\.status\b/.test(source)) {
     errors.push(`${file}: read open questions from workspace.waiting instead of filtering decision_answers by status`);
   }
-  if (file !== "domain/launch-choices.ts" &&
-    /\.state\s*===\s*"needs_you"/.test(source)) {
-    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle/roleNeedsUserInput instead of raw .state === "needs_you"`);
-  }
-  if (/\b(?:role|roleState|agent)\.attention\b/.test(source)) {
-    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle instead of raw role.attention`);
+  if (/\.state\s*===\s*["']needs_you["']/.test(source)) {
+    errors.push(`${file}: use agent_state for a terminal block`);
   }
   const checkImport = (node, specifier) => {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
@@ -214,6 +210,13 @@ function checkTypeScript(file, source, classes, docs, errors) {
   };
   let discardLabels = 0;
   const visit = (node) => {
+    if (ts.isPropertyAccessExpression(node) && /^(state|attention|first_turn_without_tools)$/.test(node.name.text) &&
+      ts.isIdentifier(node.expression) && /^(agent|architect|builder|candidate|instance|matching|role|roleState|testerRole|worker)$/.test(node.expression.text)) {
+      // A terminal can be active while its saved assignment is complete.
+      const terminalNotice = file === "domain/roles.ts" && node.name.text === "state" &&
+        ts.findAncestor(node, ts.isFunctionDeclaration)?.name?.text === "terminalActivityNotice";
+      if (!terminalNotice) report(node, "use agent_state instead of raw agent observation");
+    }
     const copy = authoredCopy(node);
     if (copy !== undefined && discardLabel.test(copy)) {
       discardLabels++;
@@ -227,7 +230,7 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if (copy !== undefined && /\b(?:Build team|Team activity)\b/i.test(copy)) {
       report(node, 'use "Build agents" or "Activity" for these labels');
     }
-    if (copy !== undefined && /\bNeeds your input\b/i.test(copy)) {
+    if (file !== "domain/roles.ts" && copy !== undefined && /\bNeeds your input\b/i.test(copy)) {
       report(node, "use the shared \"Needs you\" label for work that requires the person to act");
     }
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&

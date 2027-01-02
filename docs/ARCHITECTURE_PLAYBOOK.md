@@ -251,7 +251,8 @@ evaluated design and its agreement inputs.
 | The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, coding agents' MCP connections, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
 | Release installation | `internal/selfupdate` | Stable release lookup, exact version verification, Homebrew dispatch, and the lock held through installation and restart |
 | The running build | `internal/selfexe` | Which build the project server and the helpers it starts run, its digest, and on macOS the server's private executable copies in the `executables/` state folder and their cleanup |
-| The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and observed role state |
+| The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and session observations |
+| Agent state | `internal/agentstate` | The shared decision from session observations and saved work, and admission for start or restart from those facts |
 | Repository classification | `internal/repoclass` | Read-only, bounded, symlink-safe classification of existing folders (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, `goa_golden_path`), enclosing Go module discovery, and readiness findings |
 | The control plane | `internal/controlplane` | Briefs, first-use repository adoption and baseline checks, Change Cards, agreements, build targets and assignments, test reports, verification plans, merging, live targets and diagnostics |
 | The design evaluator | `internal/designeval`, `internal/designeval/designdoc` | Evaluating the four design parts together, naming the tests a Story requires, and generating a system's code and its evaluation suite |
@@ -438,7 +439,11 @@ the opening result and the Chorus team, channel, and Architect handle.
 server's identity using the management credential. The project server
 delegates the status read to the control plane, which selects the change and
 derives the stage from the saved build and verification evidence. It may
-read Git to detect a manual merge. It reads role state from the team cache.
+read Git to detect a manual merge. The control plane combines the project
+server's latest session observations with saved work to determine each agent's
+state. The workspace, Build, and CLI use the same decision. The browser uses
+it to choose labels, counts, and action placement. A start or restart checks
+the fresh session inventory before it changes a terminal.
 
 When a user reopens an existing repository, the control plane reuses saved
 checks and approvals only for their recorded module and commit. On APFS,

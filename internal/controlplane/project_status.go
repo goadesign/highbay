@@ -24,25 +24,26 @@ import (
 // readiness against, and provenance is the made-from record of the same read.
 // readable are the owned cards whose original brief can be read, the cards
 // GetWorkspace shows; shown reports whether the selected card is among them.
-// Every status step or role recovery is named from readable cards, so the
-// status names it only when the workspace can show it.
+// Card steps require a readable brief. Worker recovery uses the saved build,
+// which can still give them work when the original brief cannot be opened.
 // builds is the project build record as Highbay saves it once it records a
 // merge Git already shows. history is the open build's verification history
 // as readBuildRuns returns it, and historyUnknown reports that its newest
 // target's latest result could not be read.
 type projectStatusSelection struct {
-	record         storedChangeCard
-	newest         storedChangeCard
-	owned          []storedChangeCard
-	provenance     madeFromRecord
-	readable       []storedChangeCard
-	shown          bool
-	builds         projectBuilds
-	build          *buildFile
-	history        []verifyrun.Run
-	historyUnknown bool
-	merged         bool
-	work           roleAttentionContext
+	record            storedChangeCard
+	newest            storedChangeCard
+	owned             []storedChangeCard
+	provenance        madeFromRecord
+	readable          []storedChangeCard
+	shown             bool
+	builds            projectBuilds
+	build             *buildFile
+	history           []verifyrun.Run
+	historyUnknown    bool
+	merged            bool
+	architectOwesWork bool
+	pendingBriefs     []briefRecord
 }
 
 // ProjectStatus supplies the management service with the current project's
@@ -67,17 +68,9 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	}
 	team := wt.Snapshot
 	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
-	if !selected.work.architectOwesWork && architectRecoveryNeedsWork(team.Roles) {
-		c.mu.RLock()
-		refreshes, err := c.pendingDrawingRefreshes(ctx, selected.readable)
-		c.mu.RUnlock()
-		if err != nil {
-			return nil, err
-		}
-		selected.work.architectOwesWork = slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+	if err := c.composeStatusAgentStates(ctx, selected, wt); err != nil {
+		return nil, err
 	}
-
-	selected.work.restartingWorkers = wt.RestartingWorkers
 	status := &genproject.ProjectStatus{
 		ProjectName: filepath.Base(c.initialWorkspaceRoot),
 		Directory:   c.initialWorkspaceRoot,
@@ -104,8 +97,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			ServiceKey:      role.ServiceKey,
 			HasTerminal:     role.HasTerminal,
 			TerminalManaged: role.TerminalManaged,
-			State:           role.State,
-			Attention:       role.Attention,
+			State:           string(role.AgentState.Kind()),
 			Assignment:      role.Assignment,
 			Choice:          projectSavedChoice(role.Choice),
 			AttachedClient:  role.AttachedClient,
@@ -114,13 +106,42 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			Activity:        role.Activity,
 		})
 		if status.Attention == "" {
-			status.Attention = projectStatusRoleAttention(role, selected.work)
+			status.Attention = projectStatusRoleAttention(role.Role, role.AgentState)
 		}
 	}
 	if status.Attention == "" {
 		status.Attention = projectStatusPersonQuestionAttention(wt.PersonQuestions)
 	}
 	return status, nil
+}
+
+// composeStatusAgentStates enriches a team read with the work already selected
+// for the project. A failed verification can give a checked Builder new work,
+// and a saved drawing refresh can still be owed by an Architect.
+func (c *ControlPlane) composeStatusAgentStates(
+	ctx context.Context, selected projectStatusSelection, team WorkspaceTeam,
+) error {
+	var work roleAttentionContext
+	if selected.build != nil {
+		var err error
+		work, err = c.buildAgentWork(selected.builds, selected.record, selected.history, team)
+		if err != nil {
+			return err
+		}
+	}
+	work.architectOwesWork = selected.architectOwesWork
+	work.pendingBriefs = selected.pendingBriefs
+	if !work.architectOwesWork && architectRecoveryNeedsWork(team) {
+		c.mu.RLock()
+		refreshes, err := c.pendingDrawingRefreshes(ctx, selected.readable)
+		c.mu.RUnlock()
+		if err != nil {
+			return err
+		}
+		work.architectOwesWork = slices.ContainsFunc(refreshes, drawingRefreshOwesArchitect)
+	}
+	composeAgentStates(team, work)
+	return nil
 }
 
 // projectSavedChoice copies a role's saved choice from the team snapshot into
@@ -215,7 +236,8 @@ func (c *ControlPlane) projectStatusCard() (projectStatusSelection, error) {
 	if err != nil {
 		return projectStatusSelection{}, err
 	}
-	selected.work.architectOwesWork = architectOwesWork(briefs.pending, selected.readable, starts)
+	selected.architectOwesWork = architectOwesWork(briefs.pending, selected.readable, starts)
+	selected.pendingBriefs = briefs.pending
 	return selected, nil
 }
 
@@ -261,19 +283,11 @@ func (c *ControlPlane) observeProjectStatusBuild(
 		return nil
 	}
 	selected.shown = selected.shows(record.card.ChangeID)
-	build := selected.build
-	if build == nil {
+	if selected.build == nil {
 		// The card is merged only when a landing holds its agreed revision,
 		// as the workspace lists merges; a take of an earlier target or
 		// revision never labels the newer agreement merged.
 		selected.merged = selected.agreedRevisionLanded()
-		return nil
-	}
-	// GetWorkspace shows the pause and target of an open build only for a
-	// card whose brief reads, and only once the build has a target.
-	if target := build.newestAcceptedTarget(); target != nil && selected.shown {
-		selected.work.buildPaused = build.Paused
-		selected.work.activeTargetID = genhighbay.BuildTargetID(target.ID)
 	}
 	return nil
 }

@@ -353,6 +353,9 @@ type SetTeamAgentChoiceRequestBody struct {
 // RestartTeamRoleRequestBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP request body.
 type RestartTeamRoleRequestBody struct {
+	// Exact handle the owner selected. A stale handle cannot restart a replacement
+	// agent.
+	AgentHandle string `form:"agent_handle" json:"agent_handle" xml:"agent_handle"`
 	// Exact managed terminals the owner saw and authorized Highbay to end. Use an
 	// empty list when none were shown.
 	ManagedTerminalIDs []string `form:"managed_terminal_ids" json:"managed_terminal_ids" xml:"managed_terminal_ids"`
@@ -3468,6 +3471,12 @@ type AddToBuildResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -3503,6 +3512,12 @@ type PauseBuildResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -3538,6 +3553,12 @@ type ResumeBuildResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -3573,6 +3594,12 @@ type FinishBuildSetupResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -3608,6 +3635,12 @@ type StartBuildWorkersResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -3643,6 +3676,12 @@ type CheckBuildWorkingCopyResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -3836,6 +3875,12 @@ type RunChecksAgainResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -20008,6 +20053,17 @@ type DraftCorrectionResponseBody struct {
 
 // TeamRoleStateResponseBody is used to define fields on response body types.
 type TeamRoleStateResponseBody struct {
+	// Raw session observation used by Highbay to derive agent_state.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Kind of block reported by the terminal, or none when it did not report a
+	// block.
+	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
+	// The agent's current state, derived by Highbay from its work and the observed
+	// session.
+	AgentState *AgentStateResponseBody `form:"agent_state,omitempty" json:"agent_state,omitempty" xml:"agent_state,omitempty"`
+	// Action available to the owner for the exact agent and the currently observed
+	// managed terminal set.
+	LaunchAction *AgentLaunchActionResponseBody `form:"launch_action,omitempty" json:"launch_action,omitempty" xml:"launch_action,omitempty"`
 	// Observed terminals Highbay started that still hold this role. The page sends
 	// this list back to authorize ending those sessions. Empty when none hold the
 	// role.
@@ -20036,17 +20092,10 @@ type TeamRoleStateResponseBody struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged *bool `form:"terminal_managed,omitempty" json:"terminal_managed,omitempty" xml:"terminal_managed,omitempty"`
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -20072,15 +20121,138 @@ type TeamRoleStateResponseBody struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
 	// progress. Empty when no milestone binds to the assignment.
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
+}
+
+// TerminalPromptResponseBody is used to define fields on response body types.
+type TerminalPromptResponseBody struct {
+	// The reported kind of block. Unspecified means the terminal reported a block
+	// without identifying what it asks for.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// Managed terminals accept input in the workspace. Attached terminals accept
+	// input in the owner's own terminal window.
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
+	// The program's reported prompt title, for the project owner.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// The program's reported prompt message, for the project owner.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// When Herdr reports the terminal entered the blocked state. Optional while
+	// Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.
+	Since *string `form:"since,omitempty" json:"since,omitempty" xml:"since,omitempty"`
+}
+
+// AgentRecoveryResponseBody is used to define fields on response body types.
+type AgentRecoveryResponseBody struct {
+	// Work needs an agent that did not start, failed to launch, stopped, or missed
+	// Highbay's tools on its first turn.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AgentStartingResponseBody is used to define fields on response body types.
+type AgentStartingResponseBody struct {
+}
+
+// AgentWorkingResponseBody is used to define fields on response body types.
+type AgentWorkingResponseBody struct {
+}
+
+// QueuedServiceWorkResponseBody is used to define fields on response body
+// types.
+type QueuedServiceWorkResponseBody struct {
+	// Build target the saved service work belongs to.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Service the Builder will work on once it can start.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// The prerequisite holding the service work.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AgentStatusUnavailableResponseBody is used to define fields on response body
+// types.
+type AgentStatusUnavailableResponseBody struct {
+	// Whether Highbay cannot read the session, the live terminal gave no status,
+	// or competing terminals prevent it from identifying the session.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// Last accepted progress report, with its original time and subject, when the
+	// agent has reported before. It is dated evidence of previous work.
+	LastReport *AgentReportResponseBody `form:"last_report,omitempty" json:"last_report,omitempty" xml:"last_report,omitempty"`
+}
+
+// AgentReportResponseBody is used to define fields on response body types.
+type AgentReportResponseBody struct {
+	// Headline the agent reported.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// UTC time when Highbay accepted this report.
+	ReportedAt *string `form:"reported_at,omitempty" json:"reported_at,omitempty" xml:"reported_at,omitempty"`
+	// Checklist the agent reported, in its original order.
+	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// The project, saved request, or build assignment to which the report belongs.
+	Subject *AgentReportSubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+}
+
+// ProgressStepResponseBody is used to define fields on response body types.
+type ProgressStepResponseBody struct {
+	// Short plain-English description of this step.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Current step status.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// ProjectActivitySubjectResponseBody is used to define fields on response body
+// types.
+type ProjectActivitySubjectResponseBody struct {
+}
+
+// AgentBuildReportSubjectResponseBody is used to define fields on response
+// body types.
+type AgentBuildReportSubjectResponseBody struct {
+	// Exact build target the report describes.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Service this Builder was assigned when it reported.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// How the reported assignment relates to the agent's assignment now: current
+	// when it is the same, earlier when Highbay has read a different or ended
+	// assignment, and unknown while Highbay has not read the build's assignments.
+	Assignment *string `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
+}
+
+// PausedAgentWorkResponseBody is used to define fields on response body types.
+type PausedAgentWorkResponseBody struct {
+	// The paused target the owner can resume to continue this work.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+}
+
+// AgentIdleResponseBody is used to define fields on response body types.
+type AgentIdleResponseBody struct {
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
+}
+
+// AgentStartResponseBody is used to define fields on response body types.
+type AgentStartResponseBody struct {
+}
+
+// AgentRestartResponseBody is used to define fields on response body types.
+type AgentRestartResponseBody struct {
+}
+
+// AgentLaunchBlockedResponseBody is used to define fields on response body
+// types.
+type AgentLaunchBlockedResponseBody struct {
+	// The observed assignment, terminal ownership, or launch condition that
+	// prevents the action.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // SavedAgentChoiceResponseBody is used to define fields on response body types.
@@ -20148,17 +20320,6 @@ type TeamRoleProgressResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
-}
-
-// ProgressStepResponseBody is used to define fields on response body types.
-type ProgressStepResponseBody struct {
-	// Short plain-English description of this step.
-	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
-	// Current step status.
-	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// Optional short note describing the current observation or what this step is
-	// waiting on.
-	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
 // ProgressMilestoneResponseBody is used to define fields on response body
@@ -20586,11 +20747,6 @@ type WorkspaceActivityResponseBody struct {
 	Work []*WorkspaceActivityWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 }
 
-// ProjectActivitySubjectResponseBody is used to define fields on response body
-// types.
-type ProjectActivitySubjectResponseBody struct {
-}
-
 // VerificationActivitySubjectResponseBody is used to define fields on response
 // body types.
 type VerificationActivitySubjectResponseBody struct {
@@ -20639,31 +20795,6 @@ type IdleAgentActivityResponseBody struct {
 // types.
 type ReportedAgentActivityResponseBody struct {
 	LastReport *AgentReportResponseBody `form:"last_report,omitempty" json:"last_report,omitempty" xml:"last_report,omitempty"`
-}
-
-// AgentReportResponseBody is used to define fields on response body types.
-type AgentReportResponseBody struct {
-	// Headline the agent reported.
-	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
-	// UTC time when Highbay accepted this report.
-	ReportedAt *string `form:"reported_at,omitempty" json:"reported_at,omitempty" xml:"reported_at,omitempty"`
-	// Checklist the agent reported, in its original order.
-	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
-	// The project, saved request, or build assignment to which the report belongs.
-	Subject *AgentReportSubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
-}
-
-// AgentBuildReportSubjectResponseBody is used to define fields on response
-// body types.
-type AgentBuildReportSubjectResponseBody struct {
-	// Exact build target the report describes.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
-	// Service this Builder was assigned when it reported.
-	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// How the reported assignment relates to the agent's assignment now: current
-	// when it is the same, earlier when Highbay has read a different or ended
-	// assignment, and unknown while Highbay has not read the build's assignments.
-	Assignment *string `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
 }
 
 // StoppedAgentActivityResponseBody is used to define fields on response body
@@ -21229,6 +21360,12 @@ type BuildTargetProgressResponseBody struct {
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWorkResponseBody `form:"queued_services,omitempty" json:"queued_services,omitempty" xml:"queued_services,omitempty"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorkerResponseBody `form:"assigned_workers,omitempty" json:"assigned_workers,omitempty" xml:"assigned_workers,omitempty"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
@@ -27176,6 +27313,205 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// AgentLaunchActionResponseBody holds exactly one of its branch values.
+type AgentLaunchActionResponseBody struct {
+	kind    AgentLaunchActionResponseBodyKind
+	start   *AgentStartResponseBody
+	restart *AgentRestartResponseBody
+	blocked *AgentLaunchBlockedResponseBody
+}
+
+// AgentLaunchActionResponseBodyKind records which AgentLaunchActionResponseBody branch is selected.
+type AgentLaunchActionResponseBodyKind string
+
+const (
+	// AgentLaunchActionResponseBodyKindStart identifies the start branch.
+	AgentLaunchActionResponseBodyKindStart AgentLaunchActionResponseBodyKind = "start"
+	// AgentLaunchActionResponseBodyKindRestart identifies the restart branch.
+	AgentLaunchActionResponseBodyKindRestart AgentLaunchActionResponseBodyKind = "restart"
+	// AgentLaunchActionResponseBodyKindBlocked identifies the blocked branch.
+	AgentLaunchActionResponseBodyKindBlocked AgentLaunchActionResponseBodyKind = "blocked"
+)
+
+// Kind returns the selected branch.
+func (u AgentLaunchActionResponseBody) Kind() AgentLaunchActionResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentLaunchActionResponseBodyStart constructs AgentLaunchActionResponseBody with the start branch set.
+func NewAgentLaunchActionResponseBodyStart(v *AgentStartResponseBody) AgentLaunchActionResponseBody {
+	return AgentLaunchActionResponseBody{
+		kind:  AgentLaunchActionResponseBodyKindStart,
+		start: v,
+	}
+}
+
+// AsStart returns the value when the start branch is selected.
+func (u AgentLaunchActionResponseBody) AsStart() (_ *AgentStartResponseBody, ok bool) {
+	if u.kind != AgentLaunchActionResponseBodyKindStart {
+		return
+	}
+	return u.start, true
+}
+
+// SetStart selects the start branch and stores v.
+func (u *AgentLaunchActionResponseBody) SetStart(v *AgentStartResponseBody) {
+	*u = AgentLaunchActionResponseBody{
+		kind:  AgentLaunchActionResponseBodyKindStart,
+		start: v,
+	}
+}
+
+// NewAgentLaunchActionResponseBodyRestart constructs AgentLaunchActionResponseBody with the restart branch set.
+func NewAgentLaunchActionResponseBodyRestart(v *AgentRestartResponseBody) AgentLaunchActionResponseBody {
+	return AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindRestart,
+		restart: v,
+	}
+}
+
+// AsRestart returns the value when the restart branch is selected.
+func (u AgentLaunchActionResponseBody) AsRestart() (_ *AgentRestartResponseBody, ok bool) {
+	if u.kind != AgentLaunchActionResponseBodyKindRestart {
+		return
+	}
+	return u.restart, true
+}
+
+// SetRestart selects the restart branch and stores v.
+func (u *AgentLaunchActionResponseBody) SetRestart(v *AgentRestartResponseBody) {
+	*u = AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindRestart,
+		restart: v,
+	}
+}
+
+// NewAgentLaunchActionResponseBodyBlocked constructs AgentLaunchActionResponseBody with the blocked branch set.
+func NewAgentLaunchActionResponseBodyBlocked(v *AgentLaunchBlockedResponseBody) AgentLaunchActionResponseBody {
+	return AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// AsBlocked returns the value when the blocked branch is selected.
+func (u AgentLaunchActionResponseBody) AsBlocked() (_ *AgentLaunchBlockedResponseBody, ok bool) {
+	if u.kind != AgentLaunchActionResponseBodyKindBlocked {
+		return
+	}
+	return u.blocked, true
+}
+
+// SetBlocked selects the blocked branch and stores v.
+func (u *AgentLaunchActionResponseBody) SetBlocked(v *AgentLaunchBlockedResponseBody) {
+	*u = AgentLaunchActionResponseBody{
+		kind:    AgentLaunchActionResponseBodyKindBlocked,
+		blocked: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentLaunchActionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentLaunchActionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentLaunchActionResponseBodyKindStart),
+			string(AgentLaunchActionResponseBodyKindRestart),
+			string(AgentLaunchActionResponseBodyKindBlocked),
+		})
+	case AgentLaunchActionResponseBodyKindStart:
+		if u.start == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+		}
+		return u.start, nil
+	case AgentLaunchActionResponseBodyKindRestart:
+		if u.restart == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+		}
+		return u.restart, nil
+	case AgentLaunchActionResponseBodyKindBlocked:
+		if u.blocked == nil {
+			return nil, goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+		}
+		return u.blocked, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentLaunchActionResponseBodyKindStart),
+			string(AgentLaunchActionResponseBodyKindRestart),
+			string(AgentLaunchActionResponseBodyKindBlocked),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentLaunchActionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentLaunchActionResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentLaunchActionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentLaunchActionResponseBodyKindStart):
+		var v *AgentStartResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStart(v)
+	case string(AgentLaunchActionResponseBodyKindRestart):
+		var v *AgentRestartResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestart(v)
+	case string(AgentLaunchActionResponseBodyKindBlocked):
+		var v *AgentLaunchBlockedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBlocked(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentLaunchActionResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentLaunchActionResponseBodyKindStart),
+			string(AgentLaunchActionResponseBodyKindRestart),
+			string(AgentLaunchActionResponseBodyKindBlocked),
+		})
+	}
+	return nil
+}
+
 // AgentReportSubjectResponseBody holds exactly one of its branch values.
 type AgentReportSubjectResponseBody struct {
 	kind    AgentReportSubjectResponseBodyKind
@@ -27367,6 +27703,410 @@ func (u *AgentReportSubjectResponseBody) UnmarshalJSON(data []byte) error {
 			string(AgentReportSubjectResponseBodyKindProject),
 			string(AgentReportSubjectResponseBodyKindRequest),
 			string(AgentReportSubjectResponseBodyKindBuild),
+		})
+	}
+	return nil
+}
+
+// AgentStateResponseBody holds exactly one of its branch values.
+type AgentStateResponseBody struct {
+	kind               AgentStateResponseBodyKind
+	needsTerminalInput *TerminalPromptResponseBody
+	recovery           *AgentRecoveryResponseBody
+	starting           *AgentStartingResponseBody
+	working            *AgentWorkingResponseBody
+	queued             *QueuedServiceWorkResponseBody
+	statusUnavailable  *AgentStatusUnavailableResponseBody
+	paused             *PausedAgentWorkResponseBody
+	idle               *AgentIdleResponseBody
+}
+
+// AgentStateResponseBodyKind records which AgentStateResponseBody branch is selected.
+type AgentStateResponseBodyKind string
+
+const (
+	// AgentStateResponseBodyKindNeedsTerminalInput identifies the needs_terminal_input branch.
+	AgentStateResponseBodyKindNeedsTerminalInput AgentStateResponseBodyKind = "needs_terminal_input"
+	// AgentStateResponseBodyKindRecovery identifies the recovery branch.
+	AgentStateResponseBodyKindRecovery AgentStateResponseBodyKind = "recovery"
+	// AgentStateResponseBodyKindStarting identifies the starting branch.
+	AgentStateResponseBodyKindStarting AgentStateResponseBodyKind = "starting"
+	// AgentStateResponseBodyKindWorking identifies the working branch.
+	AgentStateResponseBodyKindWorking AgentStateResponseBodyKind = "working"
+	// AgentStateResponseBodyKindQueued identifies the queued branch.
+	AgentStateResponseBodyKindQueued AgentStateResponseBodyKind = "queued"
+	// AgentStateResponseBodyKindStatusUnavailable identifies the status_unavailable branch.
+	AgentStateResponseBodyKindStatusUnavailable AgentStateResponseBodyKind = "status_unavailable"
+	// AgentStateResponseBodyKindPaused identifies the paused branch.
+	AgentStateResponseBodyKindPaused AgentStateResponseBodyKind = "paused"
+	// AgentStateResponseBodyKindIdle identifies the idle branch.
+	AgentStateResponseBodyKindIdle AgentStateResponseBodyKind = "idle"
+)
+
+// Kind returns the selected branch.
+func (u AgentStateResponseBody) Kind() AgentStateResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentStateResponseBodyNeedsTerminalInput constructs AgentStateResponseBody with the needs_terminal_input branch set.
+func NewAgentStateResponseBodyNeedsTerminalInput(v *TerminalPromptResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
+		needsTerminalInput: v,
+	}
+}
+
+// AsNeedsTerminalInput returns the value when the needs_terminal_input branch is selected.
+func (u AgentStateResponseBody) AsNeedsTerminalInput() (_ *TerminalPromptResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindNeedsTerminalInput {
+		return
+	}
+	return u.needsTerminalInput, true
+}
+
+// SetNeedsTerminalInput selects the needs_terminal_input branch and stores v.
+func (u *AgentStateResponseBody) SetNeedsTerminalInput(v *TerminalPromptResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:               AgentStateResponseBodyKindNeedsTerminalInput,
+		needsTerminalInput: v,
+	}
+}
+
+// NewAgentStateResponseBodyRecovery constructs AgentStateResponseBody with the recovery branch set.
+func NewAgentStateResponseBodyRecovery(v *AgentRecoveryResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindRecovery,
+		recovery: v,
+	}
+}
+
+// AsRecovery returns the value when the recovery branch is selected.
+func (u AgentStateResponseBody) AsRecovery() (_ *AgentRecoveryResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindRecovery {
+		return
+	}
+	return u.recovery, true
+}
+
+// SetRecovery selects the recovery branch and stores v.
+func (u *AgentStateResponseBody) SetRecovery(v *AgentRecoveryResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindRecovery,
+		recovery: v,
+	}
+}
+
+// NewAgentStateResponseBodyStarting constructs AgentStateResponseBody with the starting branch set.
+func NewAgentStateResponseBodyStarting(v *AgentStartingResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindStarting,
+		starting: v,
+	}
+}
+
+// AsStarting returns the value when the starting branch is selected.
+func (u AgentStateResponseBody) AsStarting() (_ *AgentStartingResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindStarting {
+		return
+	}
+	return u.starting, true
+}
+
+// SetStarting selects the starting branch and stores v.
+func (u *AgentStateResponseBody) SetStarting(v *AgentStartingResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:     AgentStateResponseBodyKindStarting,
+		starting: v,
+	}
+}
+
+// NewAgentStateResponseBodyWorking constructs AgentStateResponseBody with the working branch set.
+func NewAgentStateResponseBodyWorking(v *AgentWorkingResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:    AgentStateResponseBodyKindWorking,
+		working: v,
+	}
+}
+
+// AsWorking returns the value when the working branch is selected.
+func (u AgentStateResponseBody) AsWorking() (_ *AgentWorkingResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindWorking {
+		return
+	}
+	return u.working, true
+}
+
+// SetWorking selects the working branch and stores v.
+func (u *AgentStateResponseBody) SetWorking(v *AgentWorkingResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:    AgentStateResponseBodyKindWorking,
+		working: v,
+	}
+}
+
+// NewAgentStateResponseBodyQueued constructs AgentStateResponseBody with the queued branch set.
+func NewAgentStateResponseBodyQueued(v *QueuedServiceWorkResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindQueued,
+		queued: v,
+	}
+}
+
+// AsQueued returns the value when the queued branch is selected.
+func (u AgentStateResponseBody) AsQueued() (_ *QueuedServiceWorkResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindQueued {
+		return
+	}
+	return u.queued, true
+}
+
+// SetQueued selects the queued branch and stores v.
+func (u *AgentStateResponseBody) SetQueued(v *QueuedServiceWorkResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindQueued,
+		queued: v,
+	}
+}
+
+// NewAgentStateResponseBodyStatusUnavailable constructs AgentStateResponseBody with the status_unavailable branch set.
+func NewAgentStateResponseBodyStatusUnavailable(v *AgentStatusUnavailableResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:              AgentStateResponseBodyKindStatusUnavailable,
+		statusUnavailable: v,
+	}
+}
+
+// AsStatusUnavailable returns the value when the status_unavailable branch is selected.
+func (u AgentStateResponseBody) AsStatusUnavailable() (_ *AgentStatusUnavailableResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindStatusUnavailable {
+		return
+	}
+	return u.statusUnavailable, true
+}
+
+// SetStatusUnavailable selects the status_unavailable branch and stores v.
+func (u *AgentStateResponseBody) SetStatusUnavailable(v *AgentStatusUnavailableResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:              AgentStateResponseBodyKindStatusUnavailable,
+		statusUnavailable: v,
+	}
+}
+
+// NewAgentStateResponseBodyPaused constructs AgentStateResponseBody with the paused branch set.
+func NewAgentStateResponseBodyPaused(v *PausedAgentWorkResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindPaused,
+		paused: v,
+	}
+}
+
+// AsPaused returns the value when the paused branch is selected.
+func (u AgentStateResponseBody) AsPaused() (_ *PausedAgentWorkResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindPaused {
+		return
+	}
+	return u.paused, true
+}
+
+// SetPaused selects the paused branch and stores v.
+func (u *AgentStateResponseBody) SetPaused(v *PausedAgentWorkResponseBody) {
+	*u = AgentStateResponseBody{
+		kind:   AgentStateResponseBodyKindPaused,
+		paused: v,
+	}
+}
+
+// NewAgentStateResponseBodyIdle constructs AgentStateResponseBody with the idle branch set.
+func NewAgentStateResponseBodyIdle(v *AgentIdleResponseBody) AgentStateResponseBody {
+	return AgentStateResponseBody{
+		kind: AgentStateResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u AgentStateResponseBody) AsIdle() (_ *AgentIdleResponseBody, ok bool) {
+	if u.kind != AgentStateResponseBodyKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *AgentStateResponseBody) SetIdle(v *AgentIdleResponseBody) {
+	*u = AgentStateResponseBody{
+		kind: AgentStateResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentStateResponseBodyKindNeedsTerminalInput),
+			string(AgentStateResponseBodyKindRecovery),
+			string(AgentStateResponseBodyKindStarting),
+			string(AgentStateResponseBodyKindWorking),
+			string(AgentStateResponseBodyKindQueued),
+			string(AgentStateResponseBodyKindStatusUnavailable),
+			string(AgentStateResponseBodyKindPaused),
+			string(AgentStateResponseBodyKindIdle),
+		})
+	case AgentStateResponseBodyKindNeedsTerminalInput:
+		if u.needsTerminalInput == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.needsTerminalInput, nil
+	case AgentStateResponseBodyKindRecovery:
+		if u.recovery == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.recovery, nil
+	case AgentStateResponseBodyKindStarting:
+		if u.starting == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.starting, nil
+	case AgentStateResponseBodyKindWorking:
+		if u.working == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.working, nil
+	case AgentStateResponseBodyKindQueued:
+		if u.queued == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.queued, nil
+	case AgentStateResponseBodyKindStatusUnavailable:
+		if u.statusUnavailable == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.statusUnavailable, nil
+	case AgentStateResponseBodyKindPaused:
+		if u.paused == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.paused, nil
+	case AgentStateResponseBodyKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "AgentStateResponseBody")
+		}
+		return u.idle, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentStateResponseBodyKindNeedsTerminalInput),
+			string(AgentStateResponseBodyKindRecovery),
+			string(AgentStateResponseBodyKindStarting),
+			string(AgentStateResponseBodyKindWorking),
+			string(AgentStateResponseBodyKindQueued),
+			string(AgentStateResponseBodyKindStatusUnavailable),
+			string(AgentStateResponseBodyKindPaused),
+			string(AgentStateResponseBodyKindIdle),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentStateResponseBodyKindNeedsTerminalInput):
+		var v *TerminalPromptResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsTerminalInput(v)
+	case string(AgentStateResponseBodyKindRecovery):
+		var v *AgentRecoveryResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecovery(v)
+	case string(AgentStateResponseBodyKindStarting):
+		var v *AgentStartingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStarting(v)
+	case string(AgentStateResponseBodyKindWorking):
+		var v *AgentWorkingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorking(v)
+	case string(AgentStateResponseBodyKindQueued):
+		var v *QueuedServiceWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQueued(v)
+	case string(AgentStateResponseBodyKindStatusUnavailable):
+		var v *AgentStatusUnavailableResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStatusUnavailable(v)
+	case string(AgentStateResponseBodyKindPaused):
+		var v *PausedAgentWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPaused(v)
+	case string(AgentStateResponseBodyKindIdle):
+		var v *AgentIdleResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentStateResponseBodyKindNeedsTerminalInput),
+			string(AgentStateResponseBodyKindRecovery),
+			string(AgentStateResponseBodyKindStarting),
+			string(AgentStateResponseBodyKindWorking),
+			string(AgentStateResponseBodyKindQueued),
+			string(AgentStateResponseBodyKindStatusUnavailable),
+			string(AgentStateResponseBodyKindPaused),
+			string(AgentStateResponseBodyKindIdle),
 		})
 	}
 	return nil
@@ -50224,7 +50964,9 @@ func NewSetTeamAgentChoiceRequestBody(p *highbay.SetTeamAgentChoicePayload) *Set
 // NewRestartTeamRoleRequestBody builds the HTTP request body from the payload
 // of the "restart_team_role" endpoint of the "highbay" service.
 func NewRestartTeamRoleRequestBody(p *highbay.RestartTeamRolePayload) *RestartTeamRoleRequestBody {
-	body := &RestartTeamRoleRequestBody{}
+	body := &RestartTeamRoleRequestBody{
+		AgentHandle: p.AgentHandle,
+	}
 	if p.ManagedTerminalIDs != nil {
 		body.ManagedTerminalIDs = make([]string, len(p.ManagedTerminalIDs))
 		for i, val := range p.ManagedTerminalIDs {
@@ -62446,6 +63188,22 @@ func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.B
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	v.QueuedServices = make([]*highbay.QueuedServiceWork, len(body.QueuedServices))
+	for i, val := range body.QueuedServices {
+		if val == nil {
+			v.QueuedServices[i] = nil
+			continue
+		}
+		v.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	v.AssignedWorkers = make([]*highbay.BuildWorker, len(body.AssignedWorkers))
+	for i, val := range body.AssignedWorkers {
+		if val == nil {
+			v.AssignedWorkers[i] = nil
+			continue
+		}
+		v.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
 	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
 	for i, val := range body.WorkerBlockers {
 		if val == nil {
@@ -62727,6 +63485,22 @@ func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.B
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	v.QueuedServices = make([]*highbay.QueuedServiceWork, len(body.QueuedServices))
+	for i, val := range body.QueuedServices {
+		if val == nil {
+			v.QueuedServices[i] = nil
+			continue
+		}
+		v.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	v.AssignedWorkers = make([]*highbay.BuildWorker, len(body.AssignedWorkers))
+	for i, val := range body.AssignedWorkers {
+		if val == nil {
+			v.AssignedWorkers[i] = nil
+			continue
+		}
+		v.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
 	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
 	for i, val := range body.WorkerBlockers {
 		if val == nil {
@@ -62812,6 +63586,22 @@ func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay
 			continue
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	v.QueuedServices = make([]*highbay.QueuedServiceWork, len(body.QueuedServices))
+	for i, val := range body.QueuedServices {
+		if val == nil {
+			v.QueuedServices[i] = nil
+			continue
+		}
+		v.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	v.AssignedWorkers = make([]*highbay.BuildWorker, len(body.AssignedWorkers))
+	for i, val := range body.AssignedWorkers {
+		if val == nil {
+			v.AssignedWorkers[i] = nil
+			continue
+		}
+		v.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
 	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
 	for i, val := range body.WorkerBlockers {
@@ -62914,6 +63704,22 @@ func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	v.QueuedServices = make([]*highbay.QueuedServiceWork, len(body.QueuedServices))
+	for i, val := range body.QueuedServices {
+		if val == nil {
+			v.QueuedServices[i] = nil
+			continue
+		}
+		v.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	v.AssignedWorkers = make([]*highbay.BuildWorker, len(body.AssignedWorkers))
+	for i, val := range body.AssignedWorkers {
+		if val == nil {
+			v.AssignedWorkers[i] = nil
+			continue
+		}
+		v.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
 	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
 	for i, val := range body.WorkerBlockers {
 		if val == nil {
@@ -63014,6 +63820,22 @@ func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBo
 			continue
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	v.QueuedServices = make([]*highbay.QueuedServiceWork, len(body.QueuedServices))
+	for i, val := range body.QueuedServices {
+		if val == nil {
+			v.QueuedServices[i] = nil
+			continue
+		}
+		v.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	v.AssignedWorkers = make([]*highbay.BuildWorker, len(body.AssignedWorkers))
+	for i, val := range body.AssignedWorkers {
+		if val == nil {
+			v.AssignedWorkers[i] = nil
+			continue
+		}
+		v.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
 	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
 	for i, val := range body.WorkerBlockers {
@@ -63130,6 +63952,22 @@ func NewCheckBuildWorkingCopyBuildTargetProgressOK(body *CheckBuildWorkingCopyRe
 			continue
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	v.QueuedServices = make([]*highbay.QueuedServiceWork, len(body.QueuedServices))
+	for i, val := range body.QueuedServices {
+		if val == nil {
+			v.QueuedServices[i] = nil
+			continue
+		}
+		v.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	v.AssignedWorkers = make([]*highbay.BuildWorker, len(body.AssignedWorkers))
+	for i, val := range body.AssignedWorkers {
+		if val == nil {
+			v.AssignedWorkers[i] = nil
+			continue
+		}
+		v.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
 	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
 	for i, val := range body.WorkerBlockers {
@@ -64315,6 +65153,22 @@ func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *h
 			continue
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	v.QueuedServices = make([]*highbay.QueuedServiceWork, len(body.QueuedServices))
+	for i, val := range body.QueuedServices {
+		if val == nil {
+			v.QueuedServices[i] = nil
+			continue
+		}
+		v.QueuedServices[i] = unmarshalQueuedServiceWorkResponseBodyToHighbayQueuedServiceWork(val)
+	}
+	v.AssignedWorkers = make([]*highbay.BuildWorker, len(body.AssignedWorkers))
+	for i, val := range body.AssignedWorkers {
+		if val == nil {
+			v.AssignedWorkers[i] = nil
+			continue
+		}
+		v.AssignedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
 	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
 	for i, val := range body.WorkerBlockers {
@@ -74024,6 +74878,12 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -74050,6 +74910,20 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -74100,6 +74974,12 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -74126,6 +75006,20 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -74176,6 +75070,12 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -74202,6 +75102,20 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -74252,6 +75166,12 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -74278,6 +75198,20 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -74328,6 +75262,12 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -74354,6 +75294,20 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -74404,6 +75358,12 @@ func ValidateCheckBuildWorkingCopyResponseBody(body *CheckBuildWorkingCopyRespon
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -74430,6 +75390,20 @@ func ValidateCheckBuildWorkingCopyResponseBody(body *CheckBuildWorkingCopyRespon
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -74881,6 +75855,12 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -74907,6 +75887,20 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -102015,6 +103009,18 @@ func validateDraftCorrectionResponseBody(body *DraftCorrectionResponseBody, path
 // ValidateTeamRoleStateResponseBody runs the validations defined on
 // TeamRoleState
 func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if body.AgentState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_state", "body"))
+	}
+	if body.LaunchAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("launch_action", "body"))
+	}
 	if body.ManagedTerminalIDs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
 	}
@@ -102036,14 +103042,87 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 	if body.TerminalManaged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", "body"))
 	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
-	}
-	if body.Attention == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
-	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "not_started" || *body.State == "ended" || *body.State == "starting" || *body.State == "needs_you" || *body.State == "working" || *body.State == "waiting" || *body.State == "error" || *body.State == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
+		}
+	}
+	if body.Attention != nil {
+		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
+		}
+	}
+	if body.AgentState != nil {
+
+		if err2 := body.AgentState.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.AgentState.Kind()) {
+			case "needs_terminal_input":
+				actual, _ := body.AgentState.AsNeedsTerminalInput()
+				if actual != nil {
+					if err2 := validateTerminalPromptResponseBody(actual, "body.agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recovery":
+				actual, _ := body.AgentState.AsRecovery()
+				if actual != nil {
+					if err2 := validateAgentRecoveryResponseBody(actual, "body.agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "queued":
+				actual, _ := body.AgentState.AsQueued()
+				if actual != nil {
+					if err2 := validateQueuedServiceWorkResponseBody(actual, "body.agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "status_unavailable":
+				actual, _ := body.AgentState.AsStatusUnavailable()
+				if actual != nil {
+					if err2 := validateAgentStatusUnavailableResponseBody(actual, "body.agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "paused":
+				actual, _ := body.AgentState.AsPaused()
+				if actual != nil {
+					if err2 := validatePausedAgentWorkResponseBody(actual, "body.agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "idle":
+				actual, _ := body.AgentState.AsIdle()
+				if actual != nil {
+					if err2 := validateAgentIdleResponseBody(actual, "body.agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.LaunchAction != nil {
+
+		if err2 := body.LaunchAction.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.LaunchAction.Kind()) {
+			case "blocked":
+				actual, _ := body.LaunchAction.AsBlocked()
+				if actual != nil {
+					if err2 := validateAgentLaunchBlockedResponseBody(actual, "body.launch_action.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	for _, e := range body.ManagedTerminalIDs {
 		if utf8.RuneCountInString(e) < 1 {
@@ -102070,18 +103149,8 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
-	if body.State != nil {
-		if !(*body.State == "not_started" || *body.State == "ended" || *body.State == "starting" || *body.State == "needs_you" || *body.State == "working" || *body.State == "waiting" || *body.State == "error" || *body.State == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-		}
-	}
 	if body.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *body.StateSince, goa.FormatDateTime))
-	}
-	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
-		}
 	}
 	if body.Assignment != nil {
 		if !(*body.Assignment == "unread" || *body.Assignment == "nothing_owed" || *body.Assignment == "no_work" || *body.Assignment == "unknown") {
@@ -102138,6 +103207,18 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 // validateTeamRoleStateResponseBody checks TeamRoleState and reports errors
 // using the path supplied by its caller
 func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path string) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", path))
+	}
+	if body.AgentState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_state", path))
+	}
+	if body.LaunchAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("launch_action", path))
+	}
 	if body.ManagedTerminalIDs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", path))
 	}
@@ -102159,14 +103240,87 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	if body.TerminalManaged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", path))
 	}
-	if body.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
-	}
-	if body.Attention == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("attention", path))
-	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "not_started" || *body.State == "ended" || *body.State == "starting" || *body.State == "needs_you" || *body.State == "working" || *body.State == "waiting" || *body.State == "error" || *body.State == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
+		}
+	}
+	if body.Attention != nil {
+		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
+		}
+	}
+	if body.AgentState != nil {
+
+		if err2 := body.AgentState.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.AgentState.Kind()) {
+			case "needs_terminal_input":
+				actual, _ := body.AgentState.AsNeedsTerminalInput()
+				if actual != nil {
+					if err2 := validateTerminalPromptResponseBody(actual, path+".agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recovery":
+				actual, _ := body.AgentState.AsRecovery()
+				if actual != nil {
+					if err2 := validateAgentRecoveryResponseBody(actual, path+".agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "queued":
+				actual, _ := body.AgentState.AsQueued()
+				if actual != nil {
+					if err2 := validateQueuedServiceWorkResponseBody(actual, path+".agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "status_unavailable":
+				actual, _ := body.AgentState.AsStatusUnavailable()
+				if actual != nil {
+					if err2 := validateAgentStatusUnavailableResponseBody(actual, path+".agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "paused":
+				actual, _ := body.AgentState.AsPaused()
+				if actual != nil {
+					if err2 := validatePausedAgentWorkResponseBody(actual, path+".agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "idle":
+				actual, _ := body.AgentState.AsIdle()
+				if actual != nil {
+					if err2 := validateAgentIdleResponseBody(actual, path+".agent_state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if body.LaunchAction != nil {
+
+		if err2 := body.LaunchAction.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.LaunchAction.Kind()) {
+			case "blocked":
+				actual, _ := body.LaunchAction.AsBlocked()
+				if actual != nil {
+					if err2 := validateAgentLaunchBlockedResponseBody(actual, path+".launch_action.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	for _, e := range body.ManagedTerminalIDs {
 		if utf8.RuneCountInString(e) < 1 {
@@ -102193,18 +103347,8 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
-	if body.State != nil {
-		if !(*body.State == "not_started" || *body.State == "ended" || *body.State == "starting" || *body.State == "needs_you" || *body.State == "working" || *body.State == "waiting" || *body.State == "error" || *body.State == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-		}
-	}
 	if body.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".state_since", *body.StateSince, goa.FormatDateTime))
-	}
-	if body.Attention != nil {
-		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
-		}
 	}
 	if body.Assignment != nil {
 		if !(*body.Assignment == "unread" || *body.Assignment == "nothing_owed" || *body.Assignment == "no_work" || *body.Assignment == "unknown") {
@@ -102253,6 +103397,505 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 			if err2 := validateProgressMilestoneResponseBody(e, path+".milestones[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateTerminalPromptResponseBody runs the validations defined on
+// TerminalPrompt
+func ValidateTerminalPromptResponseBody(body *TerminalPromptResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Terminal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "permission" || *body.Reason == "auth" || *body.Reason == "question" || *body.Reason == "unspecified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"permission", "auth", "question", "unspecified"}))
+		}
+	}
+	if body.Terminal != nil {
+		if !(*body.Terminal == "managed" || *body.Terminal == "attached") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.terminal", *body.Terminal, []any{"managed", "attached"}))
+		}
+	}
+	if body.Title != nil {
+		if utf8.RuneCountInString(*body.Title) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 160, false))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 512, false))
+		}
+	}
+	if body.Since != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *body.Since, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateTerminalPromptResponseBody checks TerminalPrompt and reports errors
+// using the path supplied by its caller
+func validateTerminalPromptResponseBody(body *TerminalPromptResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Terminal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "permission" || *body.Reason == "auth" || *body.Reason == "question" || *body.Reason == "unspecified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"permission", "auth", "question", "unspecified"}))
+		}
+	}
+	if body.Terminal != nil {
+		if !(*body.Terminal == "managed" || *body.Terminal == "attached") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".terminal", *body.Terminal, []any{"managed", "attached"}))
+		}
+	}
+	if body.Title != nil {
+		if utf8.RuneCountInString(*body.Title) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 160, false))
+		}
+	}
+	if body.Message != nil {
+		if utf8.RuneCountInString(*body.Message) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 512, false))
+		}
+	}
+	if body.Since != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".since", *body.Since, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateAgentRecoveryResponseBody runs the validations defined on
+// AgentRecovery
+func ValidateAgentRecoveryResponseBody(body *AgentRecoveryResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "not_started" || *body.Reason == "session_failed" || *body.Reason == "launch_failed" || *body.Reason == "first_turn_without_tools" || *body.Reason == "stopped_while_owed" || *body.Reason == "stopped_before_open") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"not_started", "session_failed", "launch_failed", "first_turn_without_tools", "stopped_while_owed", "stopped_before_open"}))
+		}
+	}
+	return
+}
+
+// validateAgentRecoveryResponseBody checks AgentRecovery and reports errors
+// using the path supplied by its caller
+func validateAgentRecoveryResponseBody(body *AgentRecoveryResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "not_started" || *body.Reason == "session_failed" || *body.Reason == "launch_failed" || *body.Reason == "first_turn_without_tools" || *body.Reason == "stopped_while_owed" || *body.Reason == "stopped_before_open") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"not_started", "session_failed", "launch_failed", "first_turn_without_tools", "stopped_while_owed", "stopped_before_open"}))
+		}
+	}
+	return
+}
+
+// ValidateQueuedServiceWorkResponseBody runs the validations defined on
+// QueuedServiceWork
+func ValidateQueuedServiceWorkResponseBody(body *QueuedServiceWorkResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "builder_slot" || *body.Reason == "build_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"builder_slot", "build_setup"}))
+		}
+	}
+	return
+}
+
+// validateQueuedServiceWorkResponseBody checks QueuedServiceWork and reports
+// errors using the path supplied by its caller
+func validateQueuedServiceWorkResponseBody(body *QueuedServiceWorkResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "builder_slot" || *body.Reason == "build_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"builder_slot", "build_setup"}))
+		}
+	}
+	return
+}
+
+// ValidateAgentStatusUnavailableResponseBody runs the validations defined on
+// AgentStatusUnavailable
+func ValidateAgentStatusUnavailableResponseBody(body *AgentStatusUnavailableResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "observation_unavailable" || *body.Reason == "no_terminal_status" || *body.Reason == "competing_terminals") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"observation_unavailable", "no_terminal_status", "competing_terminals"}))
+		}
+	}
+	if body.LastReport != nil {
+		if err2 := validateAgentReportResponseBody(body.LastReport, "body.last_report"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateAgentStatusUnavailableResponseBody checks AgentStatusUnavailable and
+// reports errors using the path supplied by its caller
+func validateAgentStatusUnavailableResponseBody(body *AgentStatusUnavailableResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "observation_unavailable" || *body.Reason == "no_terminal_status" || *body.Reason == "competing_terminals") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"observation_unavailable", "no_terminal_status", "competing_terminals"}))
+		}
+	}
+	if body.LastReport != nil {
+		if err2 := validateAgentReportResponseBody(body.LastReport, path+".last_report"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateAgentReportResponseBody runs the validations defined on AgentReport
+func ValidateAgentReportResponseBody(body *AgentReportResponseBody) (err error) {
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if body.ReportedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported_at", "body"))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
+	}
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Headline != nil {
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+	}
+	if body.ReportedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.reported_at", *body.ReportedAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, "body.steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "request":
+				actual, _ := body.Subject.AsRequest()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "build":
+				actual, _ := body.Subject.AsBuild()
+				if actual != nil {
+					if err2 := validateAgentBuildReportSubjectResponseBody(actual, "body.subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateAgentReportResponseBody checks AgentReport and reports errors using
+// the path supplied by its caller
+func validateAgentReportResponseBody(body *AgentReportResponseBody, path string) (err error) {
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", path))
+	}
+	if body.ReportedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported_at", path))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
+	}
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
+	}
+	if body.Headline != nil {
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+	}
+	if body.ReportedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".reported_at", *body.ReportedAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, path+".steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "request":
+				actual, _ := body.Subject.AsRequest()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "build":
+				actual, _ := body.Subject.AsBuild()
+				if actual != nil {
+					if err2 := validateAgentBuildReportSubjectResponseBody(actual, path+".subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateProgressStepResponseBody runs the validations defined on ProgressStep
+func ValidateProgressStepResponseBody(body *ProgressStepResponseBody) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
+		}
+	}
+	return
+}
+
+// validateProgressStepResponseBody checks ProgressStep and reports errors
+// using the path supplied by its caller
+func validateProgressStepResponseBody(body *ProgressStepResponseBody, path string) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
+		}
+	}
+	return
+}
+
+// ValidateAgentBuildReportSubjectResponseBody runs the validations defined on
+// AgentBuildReportSubject
+func ValidateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Assignment != nil {
+		if !(*body.Assignment == "current" || *body.Assignment == "earlier" || *body.Assignment == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.assignment", *body.Assignment, []any{"current", "earlier", "unknown"}))
+		}
+	}
+	return
+}
+
+// validateAgentBuildReportSubjectResponseBody checks AgentBuildReportSubject
+// and reports errors using the path supplied by its caller
+func validateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	if body.Assignment != nil {
+		if !(*body.Assignment == "current" || *body.Assignment == "earlier" || *body.Assignment == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".assignment", *body.Assignment, []any{"current", "earlier", "unknown"}))
+		}
+	}
+	return
+}
+
+// ValidatePausedAgentWorkResponseBody runs the validations defined on
+// PausedAgentWork
+func ValidatePausedAgentWorkResponseBody(body *PausedAgentWorkResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// validatePausedAgentWorkResponseBody checks PausedAgentWork and reports
+// errors using the path supplied by its caller
+func validatePausedAgentWorkResponseBody(body *PausedAgentWorkResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// ValidateAgentIdleResponseBody runs the validations defined on AgentIdle
+func ValidateAgentIdleResponseBody(body *AgentIdleResponseBody) (err error) {
+	if body.Session == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("session", "body"))
+	}
+	if body.Session != nil {
+		if !(*body.Session == "not_started" || *body.Session == "waiting" || *body.Session == "failed" || *body.Session == "stopped" || *body.Session == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.session", *body.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
+		}
+	}
+	return
+}
+
+// validateAgentIdleResponseBody checks AgentIdle and reports errors using the
+// path supplied by its caller
+func validateAgentIdleResponseBody(body *AgentIdleResponseBody, path string) (err error) {
+	if body.Session == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("session", path))
+	}
+	if body.Session != nil {
+		if !(*body.Session == "not_started" || *body.Session == "waiting" || *body.Session == "failed" || *body.Session == "stopped" || *body.Session == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".session", *body.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
+		}
+	}
+	return
+}
+
+// ValidateAgentLaunchBlockedResponseBody runs the validations defined on
+// AgentLaunchBlocked
+func ValidateAgentLaunchBlockedResponseBody(body *AgentLaunchBlockedResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "attached_session" || *body.Reason == "observation_unavailable" || *body.Reason == "launch_in_progress" || *body.Reason == "no_assignment" || *body.Reason == "operation_owned") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"attached_session", "observation_unavailable", "launch_in_progress", "no_assignment", "operation_owned"}))
+		}
+	}
+	return
+}
+
+// validateAgentLaunchBlockedResponseBody checks AgentLaunchBlocked and reports
+// errors using the path supplied by its caller
+func validateAgentLaunchBlockedResponseBody(body *AgentLaunchBlockedResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "attached_session" || *body.Reason == "observation_unavailable" || *body.Reason == "launch_in_progress" || *body.Reason == "no_assignment" || *body.Reason == "operation_owned") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"attached_session", "observation_unavailable", "launch_in_progress", "no_assignment", "operation_owned"}))
 		}
 	}
 	return
@@ -102562,75 +104205,6 @@ func validateTeamRoleProgressResponseBody(body *TeamRoleProgressResponseBody, pa
 	}
 	if body.UpdatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".updated_at", *body.UpdatedAt, goa.FormatDateTime))
-	}
-	return
-}
-
-// ValidateProgressStepResponseBody runs the validations defined on ProgressStep
-func ValidateProgressStepResponseBody(body *ProgressStepResponseBody) (err error) {
-	if body.Title == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
-	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if body.Title != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Title) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Title) > 120 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
-		}
-	}
-	if body.Status != nil {
-		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done"}))
-		}
-	}
-	if body.Detail != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Detail) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Detail) > 160 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
-		}
-	}
-	return
-}
-
-// validateProgressStepResponseBody checks ProgressStep and reports errors
-// using the path supplied by its caller
-func validateProgressStepResponseBody(body *ProgressStepResponseBody, path string) (err error) {
-	if body.Title == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
-	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
-	}
-	if body.Title != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Title) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Title) > 120 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
-		}
-	}
-	if body.Status != nil {
-		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done"}))
-		}
-	}
-	if body.Detail != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Detail) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Detail) > 160 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
-		}
 	}
 	return
 }
@@ -104718,8 +106292,8 @@ func ValidateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools" || *body.Status == "queued" || *body.Status == "paused" || *body.Status == "status_unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools", "queued", "paused", "status_unavailable"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -104742,8 +106316,8 @@ func validateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "error" || *body.Status == "input" || *body.Status == "first_turn_without_tools" || *body.Status == "queued" || *body.Status == "paused" || *body.Status == "status_unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools", "queued", "paused", "status_unavailable"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -104779,165 +106353,6 @@ func validateReportedAgentActivityResponseBody(body *ReportedAgentActivityRespon
 	if body.LastReport != nil {
 		if err2 := validateAgentReportResponseBody(body.LastReport, path+".last_report"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateAgentReportResponseBody runs the validations defined on AgentReport
-func ValidateAgentReportResponseBody(body *AgentReportResponseBody) (err error) {
-	if body.Headline == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
-	}
-	if body.ReportedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reported_at", "body"))
-	}
-	if body.Steps == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
-	}
-	if body.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
-	}
-	if body.Headline != nil {
-		if utf8.RuneCountInString(*body.Headline) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
-		}
-	}
-	if body.ReportedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.reported_at", *body.ReportedAt, goa.FormatDateTime))
-	}
-	for _, e := range body.Steps {
-		if e != nil {
-			if err2 := validateProgressStepResponseBody(e, "body.steps[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.Subject != nil {
-
-		if err2 := body.Subject.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Subject.Kind()) {
-			case "request":
-				actual, _ := body.Subject.AsRequest()
-				if utf8.RuneCountInString(actual) < 1 {
-					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", actual, utf8.RuneCountInString(actual), 1, true))
-				}
-			case "build":
-				actual, _ := body.Subject.AsBuild()
-				if actual != nil {
-					if err2 := validateAgentBuildReportSubjectResponseBody(actual, "body.subject.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
-// validateAgentReportResponseBody checks AgentReport and reports errors using
-// the path supplied by its caller
-func validateAgentReportResponseBody(body *AgentReportResponseBody, path string) (err error) {
-	if body.Headline == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("headline", path))
-	}
-	if body.ReportedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reported_at", path))
-	}
-	if body.Steps == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
-	}
-	if body.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
-	}
-	if body.Headline != nil {
-		if utf8.RuneCountInString(*body.Headline) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
-		}
-	}
-	if body.ReportedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat(path+".reported_at", *body.ReportedAt, goa.FormatDateTime))
-	}
-	for _, e := range body.Steps {
-		if e != nil {
-			if err2 := validateProgressStepResponseBody(e, path+".steps[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	if body.Subject != nil {
-
-		if err2 := body.Subject.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Subject.Kind()) {
-			case "request":
-				actual, _ := body.Subject.AsRequest()
-				if utf8.RuneCountInString(actual) < 1 {
-					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".subject.value", actual, utf8.RuneCountInString(actual), 1, true))
-				}
-			case "build":
-				actual, _ := body.Subject.AsBuild()
-				if actual != nil {
-					if err2 := validateAgentBuildReportSubjectResponseBody(actual, path+".subject.value"); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	return
-}
-
-// ValidateAgentBuildReportSubjectResponseBody runs the validations defined on
-// AgentBuildReportSubject
-func ValidateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectResponseBody) (err error) {
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
-	if body.Assignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	if body.ServiceKey != nil {
-		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
-	}
-	if body.Assignment != nil {
-		if !(*body.Assignment == "current" || *body.Assignment == "earlier" || *body.Assignment == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.assignment", *body.Assignment, []any{"current", "earlier", "unknown"}))
-		}
-	}
-	return
-}
-
-// validateAgentBuildReportSubjectResponseBody checks AgentBuildReportSubject
-// and reports errors using the path supplied by its caller
-func validateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectResponseBody, path string) (err error) {
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
-	}
-	if body.Assignment == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	if body.ServiceKey != nil {
-		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
-	}
-	if body.Assignment != nil {
-		if !(*body.Assignment == "current" || *body.Assignment == "earlier" || *body.Assignment == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".assignment", *body.Assignment, []any{"current", "earlier", "unknown"}))
 		}
 	}
 	return
@@ -107336,6 +108751,12 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -107362,6 +108783,20 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, "body.queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -107412,6 +108847,12 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", path))
 	}
+	if body.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", path))
+	}
+	if body.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", path))
+	}
 	if body.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", path))
 	}
@@ -107438,6 +108879,20 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, path+".running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkResponseBody(e, path+".queued_services[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssignedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, path+".assigned_workers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}

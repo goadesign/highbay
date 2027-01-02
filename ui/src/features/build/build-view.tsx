@@ -458,7 +458,7 @@ export function BuildView({
     const isChecked = service.checked && !isAttention;
     const isActive = !isChecked && !isAttention && !paused && (service.active ?? true);
     const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const currentStep = isActive ? buildWorkerStep(service.report) : undefined;
+    const currentStep = isActive ? buildWorkerStep(service.report, service.builder) : undefined;
     rows.push({
       key: `service:${service.id}`,
       kind: "service",
@@ -477,7 +477,7 @@ export function BuildView({
     // assigned; an assigned row is active only while the Tester reports a step.
     const followsWork = !testerStatus.ready && !isAttention && !paused &&
       (testerStatus.active || testerStatus.state === "assigned");
-    const currentStep = followsWork ? buildWorkerStep(testerReport) : undefined;
+    const currentStep = followsWork ? buildWorkerStep(testerReport, testerRole) : undefined;
     const isActive = followsWork && (testerStatus.active || currentStep !== undefined);
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
     rows.push({

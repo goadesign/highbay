@@ -1686,6 +1686,8 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'const view = <Button>New change</Button>;', /use "request" for the person's work/],
     [feature, 'const view = <Button aria-disabled={state === "reconnecting" || undefined} />;', /pass availability to Button/],
     [feature, 'const view = <Button onClick={availability === "available" ? run : undefined} />;', /pass availability to Button/],
+    [feature, 'const working = role?.state === "working";', /use agent_state instead of raw agent observation/],
+    [feature, 'const firstTurn = architect?.first_turn_without_tools;', /use agent_state instead of raw agent observation/],
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
     [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
     ["src/styles/invalid.css", "#highbay-checkpoint-view {}", /use a highbay-workspace- ID/],
@@ -1955,10 +1957,13 @@ test("Activity keeps the Tester's recovery after acceptance tests are submitted"
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
   const { selectStageActivity } = module.exports;
   const role = {
+    agent_state: { type: "needs_terminal_input", value: { reason: "question", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
     role: "test_writer", handle: "tester", assignment: "active", active_change_id: "change",
     state: "needs_you", attention: "question", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const target = {
+    queued_services: [], assigned_workers: [],
     target: { id: "build", agreements: [{ change_id: "change" }] },
     setup: { progress: { state: "ready" } }, worker_blockers: [], running_attached_workers: [],
   };
@@ -2875,7 +2880,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
   const renderWithArchitect = (steps, headline) => renderToStaticMarkup(React.createElement(BriefView, {
     ...attachedBrief,
     guideWork: {
-      role: { role: "guide", handle: "guide-1" },
+      role: { role: "guide", handle: "guide-1", agent_state: { type: "idle", value: { session: "waiting" } } },
       subject: { type: "change", value: sentBrief.change_id },
       state: agentActivityFixture("guide-1", "waiting_to_open", steps, headline).actor.value.state,
     },
@@ -2889,6 +2894,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
     ...baseBriefProps,
     brief: sentBrief,
     team: { ...idleTeam, roles: [{
+      agent_state: { type: "starting", value: {} },
+      launch_action: { type: "blocked", value: { reason: "launch_in_progress" } },
       role: "guide", handle: "guide-1", state: "starting", availability: "running",
       attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
     }] },
@@ -2898,6 +2905,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
     ...baseBriefProps,
     brief: sentBrief,
     team: { ...idleTeam, roles: [{
+      agent_state: { type: "recovery", value: { reason: "stopped_while_owed" } },
+      launch_action: { type: "start", value: {} },
       role: "guide", handle: "guide-1", state: "ended", availability: "stopped",
       attention: "none", assignment: "nothing_owed", has_terminal: false, managed_terminal_ids: [], terminal_managed: true,
     }] },
@@ -2910,6 +2919,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
     adoption: undefined,
     brief: { ...sentBrief, actions: { start: false, plan: false, notice: "retry" }, delivery: undefined },
     team: { ...idleTeam, roles: [{
+      agent_state: { type: "idle", value: { session: "waiting" } },
+      launch_action: { type: "restart", value: {} },
       role: "guide", handle: "guide-1", state: "waiting", availability: "running",
       attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
     }] },
@@ -2984,6 +2995,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
 
   const earlyRead = { ...sentBrief, architect_read_at: sentBrief.submitted_at, outcomes: earlyDirection };
   const runningArchitect = { ...idleTeam, roles: [{
+    agent_state: { type: "idle", value: { session: "waiting" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "guide-1", state: "waiting", availability: "running",
     attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
   }] };
@@ -3214,7 +3227,7 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: recheckBrief,
     guideWork: {
       state: { type: "current", value: { status: "working", headline: "Checking plan against commit bbbbbbb", steps: [] } },
-      role: { role: "guide", label: "Architect", availability: "connected", state: "working", can_open_terminal: false },
+      role: { role: "guide", label: "Architect", availability: "connected", state: "working", can_open_terminal: false, agent_state: { type: "working", value: {} } },
     },
   }));
   assert.match(recheckWithLiveWork, /Checking plan against commit bbbbbbb/);
@@ -3224,7 +3237,8 @@ test("Discover views derive manual actions strictly from server brief.actions an
     brief: recheckBrief,
     team: {
       chorus_status: "connected",
-      roles: [{ role: "guide", label: "Architect", availability: "stopped", state: "ended", can_open_terminal: false, session_start: { mode: "start" } }],
+      roles: [{ role: "guide", availability: "stopped", agent_state: { type: "idle", value: { session: "stopped" } },
+        launch_action: { type: "start", value: {} } }],
     },
   }));
   assert.match(recheckStoppedArchitect, /Open Models, then choose Start Architect\./);
@@ -5448,6 +5462,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   });
   const minted = await agentsCtrl.createTerminalTicket(
     {
+      agent_state: { type: "working", value: {} },
+      launch_action: { type: "blocked", value: { reason: "operation_owned" } },
       role: "test_repair",
       handle: "repair-111111111111111111111111",
       state: "working",
@@ -7575,7 +7591,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       ...kept.brief, actions: { start: true, plan: false, notice: "none" }, architect_read_at: "2026-01-01T00:00:00Z",
       delivery: { ...kept.brief.delivery, service: briefStageProps.brief.delivery.service, kept_service_imports: 1 },
     },
-    team: { ...kept.team, roles: [{ role: "guide", availability: "stopped" }] },
+    team: { ...kept.team, roles: [{ role: "guide", availability: "stopped",
+      agent_state: { type: "idle", value: { session: "stopped" } }, launch_action: { type: "start", value: {} } }] },
   });
   const renewedReviewHtml = renderToStaticMarkup(needsRenewedReview);
   assert.match(renewedReviewHtml, />Keep existing exceptions</);
@@ -10066,6 +10083,8 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   });
   const minted = await agentsCtrl.createTerminalTicket(
     {
+      agent_state: { type: "working", value: {} },
+      launch_action: { type: "blocked", value: { reason: "operation_owned" } },
       role: "legacy_cleanup",
       handle: "cleanup-111111111111111111111111",
       state: "working",
@@ -10384,7 +10403,7 @@ test("a reply to Run checks again, Retry build setup or Check again that settles
     setup = { state: "stopped", step: "prepare_workers", reason: "Registration stopped." }, blockers = [review("10:00")] } = {}) => ({
     checkable_merges: merges,
     open_build: open === undefined ? undefined : { change_id: open, started_at: "09:00",
-      target_progress: { target: { id: "target-2", agreements }, setup: { progress: setup }, worker_blockers: blockers } },
+      target_progress: { target: { id: "target-2", agreements }, setup: { progress: setup }, worker_blockers: blockers, queued_services: [], assigned_workers: [], } },
   });
   const titles = { caps: "Add instant refund caps", limits: "Limit refunds per day" };
   const said = (notice) => notice === undefined ? undefined : pressNoticeText(notice, (agreement) => ({ title: titles[agreement.change_id] }));
@@ -11173,6 +11192,7 @@ test("Check again and Validate's next steps follow the current build's latest at
             accepted_at: "2026-12-27T12:05:00Z", failure_reasons: latest.state.value.report.passed ? [] : [{ reason: "Cap exceeded." }],
             missing_required_test_count: 1,
           } },
+          queued_services: [], assigned_workers: [],
         },
       },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
@@ -11281,6 +11301,7 @@ test("a failed verdict keeps Set aside, named by its run, while a request title 
       target_progress: {
         target: { id: "tgt-1", agreements: [refunds, cap] }, paused: false, phase: "implementing",
         setup: { progress: { state: "ready" } }, worker_blockers: [],
+        queued_services: [], assigned_workers: [],
       },
     },
     designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
@@ -12943,7 +12964,7 @@ test("live check contact transitions update Activity once without heartbeat chur
       observer.disconnect();
 
       // Stale check updates collapsed bar (without clipped detail), status region, badge, and tone without demoting rank.
-      const guide = { role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "running" };
+      const guide = { agent_state: { type: "working", value: {} }, launch_action: { type: "restart", value: {} }, role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "active", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "running" };
       const teamWithGuide = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [guide], recent_messages: [] };
       const mixedWs = wsFor([{ subject: { type: "project", value: {} }, work: [...depWork[0].work, agentActivityFixture("guide-1", "working")] }], { team: teamWithGuide });
       await React.act(async () => { confirmServerContact(mixedWs, "v1"); });
@@ -13268,6 +13289,8 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
   const target = "#team";
   const role = {
+    agent_state: { type: "idle", value: { session: "waiting" } },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-1", state: "waiting", attention: "none",
     assignment: "no_work", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
@@ -13608,6 +13631,8 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   // Reassigned Builder slot currently works on billing, while an older channel message came from orders.
   const activeRoles = [
     {
+      agent_state: { type: "working", value: {} },
+      launch_action: { type: "restart", value: {} },
       role: "builder",
       handle: "builder-1-0123456789ab",
       service_key: "billing",
@@ -13618,6 +13643,8 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       terminal_managed: true, availability: "running",
     },
     {
+      agent_state: { type: "idle", value: { session: "waiting" } },
+      launch_action: { type: "restart", value: {} },
       role: "guide",
       handle: "guide-0123456789ab",
       state: "waiting",
@@ -13757,6 +13784,8 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   const twoBuilders = [
     ...activeRoles,
     {
+      agent_state: { type: "idle", value: { session: "waiting" } },
+      launch_action: { type: "restart", value: {} },
       role: "builder",
       handle: "builder-2-0123456789ab",
       state: "waiting",
@@ -14720,6 +14749,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const termHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
     role: "guide",
     roleState: {
+      agent_state: { type: "working", value: {} },
+      launch_action: { type: "restart", value: {} },
       role: "guide",
       handle: "guide-1",
       state: "working",
@@ -14748,6 +14779,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const emptyTermHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
     role: "builder",
     roleState: {
+      agent_state: { type: "idle", value: { session: "stopped" } },
+      launch_action: { type: "restart", value: {} },
       role: "builder",
       handle: "builder-1",
       state: "ended",
@@ -15491,6 +15524,7 @@ test("build preparation steps stream live progress across initial and successor 
   const { buildPreparationSteps, buildHeading, BuildView, React, renderToStaticMarkup } = module.exports;
 
   const baseTarget = {
+    queued_services: [], assigned_workers: [],
     target: { id: "t-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "preparing", step: "prepare_workers" } },
@@ -15615,6 +15649,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const ov = bundleModule("src/workspace-overlays.tsx", { document: undefined });
 
   const baseRole = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "guide",
     handle: "guide-1",
     state: "working",
@@ -15668,23 +15704,25 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(working?.terminalActivity, undefined, "the receipt shows one activity fact");
 
   // 3. Read watermark advances and role goes idle without replying -> calm "read" (no infinite spinner).
-  const read = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, state: "waiting", channel_read_seq: 6, progress: undefined }], "#team");
+  const read = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, state: "waiting", channel_read_seq: 6, progress: undefined, agent_state: { type: "idle", value: { session: "waiting" } }, }], "#team");
   assert.equal(read?.phase, "read");
 
   // 4. A role with unavailable status can still receive and read a message.
-  const guidePermissionAttention = new Map([[baseRole.handle, "permission"]]);
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4, agent_state: { type: "starting", value: {} }, launch_action: { type: "blocked", value: { reason: "launch_in_progress" } }, }], "#team")?.phase, "waking");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{
-    ...baseRole, availability: "unknown", state: "starting", has_terminal: false, managed_terminal_ids: [], channel_read_seq: 4,
+    ...baseRole,
+    agent_state: { type: "starting", value: {} },
+    launch_action: { type: "blocked", value: { reason: "launch_in_progress" } },
+    availability: "unknown", state: "starting", has_terminal: false, managed_terminal_ids: [], channel_read_seq: 4,
   }], "#team")?.phase, "waking", "a confirmed launch can precede the terminal observation");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "unread");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4 }], "#team")?.phase, "unread");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4, agent_state: { type: "idle", value: { session: "waiting" } }, }], "#team")?.phase, "unread");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4, agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } }, }], "#team")?.phase, "blocked");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 4, agent_state: { type: "idle", value: { session: "unknown" } }, }], "#team")?.phase, "unread");
   // Without a read position from Chorus, Highbay cannot say whether it was read.
   const readUnknown = conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, channel_read_seq: undefined }], "#team");
   assert.equal(readUnknown?.phase, "read_unknown");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 5 }], "#team")?.phase, "read");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", availability: "stopped", channel_read_seq: 4 }], "#team")?.phase, "offline");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "unknown", attention: "none", channel_read_seq: 5, agent_state: { type: "idle", value: { session: "unknown" } }, }], "#team")?.phase, "read");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", availability: "stopped", channel_read_seq: 4, agent_state: { type: "idle", value: { session: "stopped" } }, launch_action: { type: "blocked", value: { reason: "no_assignment" } }, }], "#team")?.phase, "offline");
 
   // 5. Direct reply_to clears delivery tracking cleanly.
   const directReply = {
@@ -15697,7 +15735,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // 5a. A receipt belongs to the exact agent the message was for. A new
   // Architect neither reads nor answers its predecessor's message, and
   // another Architect's reply does not answer guide-1's.
-  const replacement = { ...baseRole, handle: "guide-2", state: "waiting", channel_read_seq: 9, progress: undefined };
+  const replacement = { ...baseRole, handle: "guide-2", state: "waiting", channel_read_seq: 9, progress: undefined, agent_state: { type: "idle", value: { session: "waiting" } }, };
   assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2], [replacement], "#team"), undefined,
     "the replacement's read position says nothing about the retired Architect");
   const otherReply = { ...directReply, sender: "guide-0" };
@@ -15710,6 +15748,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // A reply goes to the author of the message it answers, which the server
   // names even when that message is outside the loaded page.
   const builderRole = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-1", service_key: "orders", state: "working", assignment: "active",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running", attention: "none", channel_read_seq: 2,
   };
@@ -15731,6 +15771,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "a post that addresses no one is not the Architect's");
 
   const blockedBuilder = {
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-2", service_key: "billing",
     state: "needs_you", attention: "permission", assignment: "active",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
@@ -15743,6 +15785,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const idleActivity = { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null };
   const stoppedArchitect = {
     ...baseRole, state: "ended", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
+    agent_state: { type: "recovery", value: { reason: "not_started" } },
+    launch_action: { type: "start", value: {} },
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stoppedActivity = {
@@ -15897,31 +15941,47 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }
 
   const roster = [
-    { ...blockedBuilder, handle: "builder-catalog", service_key: "catalog" },
-    { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
+    { ...blockedBuilder, handle: "builder-catalog", service_key: "catalog", agent_state: { type: "working", value: {} } },
+    { ...blockedBuilder, handle: "builder-loans", service_key: "loans", agent_state: { type: "working", value: {} } },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
   const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
-  const renderProjectActivity = (work, roles = roster, open = false, delivery) => {
+  const renderProjectActivity = (work, roles = roster, open = false, delivery, unconfirmedLaunch = () => undefined) => {
     const observed = [{ subject: { type: "project", value: {} }, work }];
     return renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     showAgents: true,
       stageAgents: [],
-      observed, working: workingAgentHandles(observed),
+      observed, working: workingAgentHandles(roles, observed),
       workspace: {
         designing: [], merged: [], waiting: [],
         team: { roles, recent_messages: [], channel: "#team" },
       },
       address: { kind: "project" }, delivery,
       changes: [], serviceTitles: new Map(),
-      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null }, unconfirmedLaunch: () => undefined },
+      agents: { state: { ...idleActivity, open, tab: "activity", terminal: null }, unconfirmedLaunch },
       disabled: false, disconnected: false,
     }));
   };
+  const unreadableArchitect = {
+    ...baseRole, availability: "unknown", state: "unknown", has_terminal: false,
+    agent_state: { type: "status_unavailable", value: { reason: "observation_unavailable" } },
+    launch_action: { type: "blocked", value: { reason: "observation_unavailable" } },
+  };
+  const unreadableWork = [agentActivityFixture(unreadableArchitect.handle, "status_unavailable")];
+  const unconfirmedRestart = () => ({ kind: "restart", role: "guide", previousTerminalIDs: ["prior-session"] });
+  const unreadableActivity = renderProjectActivity(unreadableWork, [unreadableArchitect], true, undefined, unconfirmedRestart);
+  assert.match(unreadableActivity, /Status unavailable/);
+  assert.doesNotMatch(unreadableActivity, /[Rr]estart/,
+    "the lost Restart reply cannot offer an action blocked by the current observation");
+  const readableActivity = renderProjectActivity(unreadableWork, [{
+    ...unreadableArchitect, launch_action: { type: "restart", value: {} },
+  }], true, undefined, unconfirmedRestart);
+  assert.match(readableActivity, />Restart</);
+  assert.match(readableActivity, /may already have restarted/, "the notice returns with the admitted retry");
   const finishedSkeptic = {
     ...skepticRole, state: "waiting",
     milestones: [{ kind: "review_submitted", status: "done", title: "Review submitted" }],
-  };
+  agent_state: { type: "idle", value: { session: "waiting" } }, };
   const finishedReview = [{ actor: { type: "agent", value: {
     handle: finishedSkeptic.handle, state: { type: "idle", value: {} },
   } } }];
@@ -15945,9 +16005,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       tracker: conv.messageDeliveryStatus([question], [agent], "#team"),
     }));
     const activeReceipt = receiptMarkup(role);
-    assert.ok(activeReceipt.includes(`Read by ${name} · Terminal active`));
+    assert.ok(activeReceipt.includes(`Read by ${name}`));
+    assert.ok(activeReceipt.includes("Terminal active"));
     assert.doesNotMatch(activeReceipt, /data-animated|Working|reply in progress/);
-    const waitingReceipt = receiptMarkup({ ...role, state: "waiting" });
+    const waitingReceipt = receiptMarkup({ ...role, state: "waiting", agent_state: { type: "idle", value: { session: "waiting" } }, });
     assert.ok(waitingReceipt.includes(`Read by ${name}</strong>`));
     assert.doesNotMatch(waitingReceipt, /Terminal active/);
     assert.equal(conv.messageDeliveryStatus([question, { ...directReply, sender: role.handle }], [role], "#team"),
@@ -15971,17 +16032,23 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
   ]) {
     const work = roster.map((role, index) => agentActivityFixture(role.handle, states[index]));
-    const activity = renderProjectActivity(work);
+    const roles = roster.map((role, index) => ({ ...role, agent_state: {
+      working: { type: "working", value: {} },
+      permission: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+      between_steps: { type: "idle", value: { session: "waiting" } },
+      stopped: { type: "idle", value: { session: "stopped" } },
+    }[states[index]] }));
+    const activity = renderProjectActivity(work, roles);
     assert.ok(activity.includes(`class="activity-panel-line"><strong id="highbay-agents-subject">${first}</strong>`),
       "the headline names the first agent in the ordered activity");
-    const opened = renderProjectActivity(work, roster, true);
+    const opened = renderProjectActivity(work, roles, true);
     assert.deepEqual(Array.from(opened.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
       "the headline and rows prioritize attention, then live work, while keeping team order within each group");
   }
   const mixedRoster = [
     { ...roster[2], availability: "connected", terminal_managed: false },
-    { ...roster[0], state: "waiting" },
-    { ...roster[1], state: "waiting" },
+    { ...roster[0], state: "waiting", agent_state: { type: "idle", value: { session: "waiting" } }, },
+    { ...roster[1], state: "waiting", agent_state: { type: "idle", value: { session: "waiting" } }, },
   ];
   const mixedWork = mixedRoster.map((role, index) => agentActivityFixture(
     role.handle, index === 0 ? "working" : "between_steps",
@@ -15990,7 +16057,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const mixedActivity = renderProjectActivity(mixedWork, mixedRoster, true);
   assert.equal((mixedActivity.match(/Between steps/g) ?? []).length, 2);
   assert.match(mixedActivity, /1 working/, "one active role is not multiplied by two retained checklists");
-  const workingHandles = workingAgentHandles([{ subject: { type: "project", value: {} }, work: mixedWork }]);
+  const workingHandles = workingAgentHandles(mixedRoster, [{ subject: { type: "project", value: {} }, work: mixedWork }]);
   assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
   assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
   // The closed box names the step without its checklist position, which
@@ -16007,7 +16074,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // A running agent Highbay does not see working is shown by its last report:
   // its checklist under the report's date, claiming neither work nor a wait.
-  const reportedRole = { ...roster[2], handle: "test-repair-1", role: "test_repair", state: "unknown", progress: undefined };
+  const reportedRole = { ...roster[2], handle: "test-repair-1", role: "test_repair", state: "unknown", progress: undefined, agent_state: { type: "idle", value: { session: "unknown" } }, };
   const lastReport = {
     headline: "Updating the dependencies", reported_at: "2026-12-15T18:50:50Z", subject: { type: "project", value: {} },
     steps: [{ title: "Read the assignment", status: "done" }, { title: "Reproduce the failure", status: "in_progress" }],
@@ -16022,7 +16089,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(reportedActivity, /Last report [^<·]+ · Reproduce the failure \(2 of 2\)/, "the shelf row dates the report and names its step");
   assert.equal((reportedActivity.match(/Last report/g) ?? []).length, 2, "the shelf row and the checklist each say it once");
   assert.doesNotMatch(reportedActivity, /Stopped|Between steps|Working|data-activity-working/);
-  assert.deepEqual(Array.from(workingAgentHandles([{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
+  assert.deepEqual(Array.from(workingAgentHandles([reportedRole], [{ subject: { type: "project", value: {} }, work: reportedWork }])), []);
   // A report without a checklist is one dated line in the open card.
   const headlineWork = reportedFixture({ ...lastReport, steps: [] });
   assert.match(renderProjectActivity(headlineWork, [reportedRole], true),
@@ -16033,13 +16100,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     recipient: { type: "one", value: reportedRole.handle } };
   for (const { role, work, phase, label } of [
     { role: reportedRole, work: reportedWork, phase: "unread", label: "Message unread" },
-    { role: { ...reportedRole, state: "starting" }, work: [agentActivityFixture(reportedRole.handle, "starting")],
+    { role: { ...reportedRole, state: "starting", agent_state: { type: "starting", value: {} }, launch_action: { type: "blocked", value: { reason: "launch_in_progress" } }, }, work: [agentActivityFixture(reportedRole.handle, "starting")],
       phase: "waking", label: "Message sent" },
     { role: { ...reportedRole, channel_read_seq: undefined }, work: reportedWork,
       phase: "read_unknown", label: "No read receipt" },
     { role: { ...reportedRole, availability: "unknown" }, work: reportedWork,
       phase: "offline", label: "No read receipt" },
-    { role: { ...reportedRole, state: "ended", availability: "stopped", has_terminal: false }, work: [],
+    { role: { ...reportedRole, state: "ended", availability: "stopped", has_terminal: false, agent_state: { type: "idle", value: { session: "stopped" } }, launch_action: { type: "blocked", value: { reason: "no_assignment" } }, }, work: [],
       phase: "offline", label: "Agent not running" },
   ]) {
     const delivery = conv.messageDeliveryStatus([sentToReported], [role], "#team");
@@ -16053,6 +16120,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const { selectStageActivity } = bundleModule("src/workspace-stage-activity.ts");
   const { ArchitectWork, ArchitectWorkSummary } = bundleModule("src/features/brief/architect-work.tsx");
   const guideRole = {
+    agent_state: { type: "idle", value: { session: "unknown" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "guide-1", state: "unknown", assignment: "no_work", attention: "none",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
@@ -16205,8 +16274,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   freshCtrl.state.readConversationVersion = "v26";
   const offlineBuilder = {
+    agent_state: { type: "idle", value: { session: "stopped" } },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-intake", service_key: "intake",
-    state: "ended", attention: "none", assignment: "unread",
+    state: "ended", attention: "none", assignment: "no_work",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped", channel_read_seq: 5,
   };
   const newerBuilderMsg = {
@@ -16218,7 +16289,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     team: "orders", channel: "#team", chorus_status: "connected",
     conversation_version: "v27", max_parallel_builders: 1,
     dismissed_notices: [], saved_choices: {},
-    roles: [{ ...baseRole, state: "waiting", channel_read_seq: 5, progress: undefined }, offlineBuilder],
+    roles: [{ ...baseRole, state: "waiting", channel_read_seq: 5, progress: undefined, agent_state: { type: "idle", value: { session: "waiting" } }, }, offlineBuilder],
     recent_messages: [userMsg1, newerBuilderMsg],
   };
   const updatedTracker = freshCtrl.deliveryTracker(updatedTeam);
@@ -16309,8 +16380,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "stopped" },
+          { agent_state: { type: "working", value: {} }, launch_action: { type: "restart", value: {} }, role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
+          { agent_state: { type: "idle", value: { session: "not_started" } }, launch_action: { type: "start", value: {} }, role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: true, availability: "stopped" },
         ],
       },
       designing: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
@@ -16349,6 +16420,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stoppedBuilderRole = {
     ...overlayProps.workspace.team.roles[0],
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped", state: "ended", assignment: "unread",
+    agent_state: { type: "recovery", value: { reason: "stopped_while_owed" } },
+    launch_action: { type: "restart", value: {} },
   };
   const stoppedTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
     ...overlayProps,
@@ -16356,15 +16429,15 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }));
   assert.ok(stoppedTerminalMarkup.includes('class="highbay-terminal-empty"'),
     "a confirmed stopped role keeps its terminal empty state");
-  assert.ok(stoppedTerminalMarkup.includes("Builder stopped before finishing its current assignment."),
-    "a confirmed stopped role explains why it is stopped");
-  assert.ok(stoppedTerminalMarkup.includes(">Start Builder<"),
-    "a confirmed stopped role offers Start Builder");
-  assert.equal(stoppedTerminalMarkup.includes(">Restart Builder<"), false,
-    "a non-error stopped role must not offer Restart");
+  assert.ok(stoppedTerminalMarkup.includes("Builder stopped before finishing."),
+    "a confirmed stop says the Builder still has work");
+  assert.ok(stoppedTerminalMarkup.includes(">Restart Builder<"),
+    "an agent that stopped while it owed work offers Restart Builder");
 
   const unknownBuilderRole = {
     ...stoppedBuilderRole, availability: "unknown", state: "unknown",
+    agent_state: { type: "status_unavailable", value: { reason: "observation_unavailable" } },
+    launch_action: { type: "blocked", value: { reason: "observation_unavailable" } },
   };
   const unknownTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
     ...overlayProps,
@@ -16379,6 +16452,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   const erroredBuilderRole = {
     ...stoppedBuilderRole, state: "error",
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
   };
   const erroredTerminalMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
     ...overlayProps,
@@ -16393,6 +16467,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
 
   // Errored Architect names the error beside Restart rather than "no terminal yet".
   const erroredGuideRole = {
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "guide-1", state: "error", attention: "error", assignment: "nothing_owed",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
@@ -16408,8 +16484,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.ok(erroredGuideMarkup.includes(">Restart Architect<"),
     "an errored Architect offers Restart Architect");
 
-  // A stopped role with nothing owed states its terminal stopped without claiming an unfinished assignment.
-  const nothingOwedBuilder = { ...stoppedBuilderRole, assignment: "nothing_owed" };
+  // A stopped role without an assignment states its terminal stopped.
+  const nothingOwedBuilder = {
+    ...stoppedBuilderRole, assignment: "no_work", agent_state: { type: "idle", value: { session: "stopped" } },
+  };
   agents.state.terminal = nothingOwedBuilder;
   const nothingOwedMarkup = renderToStaticMarkup(React.createElement(ov.WorkspaceOverlays, {
     ...overlayProps,
@@ -16419,11 +16497,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "a stopped role with nothing owed states that its terminal stopped");
   assert.equal(nothingOwedMarkup.includes("before finishing its current assignment"), false,
     "a role with nothing owed must not claim an unfinished assignment");
-  assert.ok(nothingOwedMarkup.includes(">Start Builder<"),
-    "a stopped role with nothing owed can still start on demand");
+  assert.doesNotMatch(nothingOwedMarkup, />Start Builder</,
+    "a stopped role without an assignment has no Start action");
 
   // An unassigned Skeptic explains that it starts for proposal review, not a build.
   const idleSkepticRole = {
+    agent_state: { type: "idle", value: { session: "stopped" } },
+    launch_action: { type: "blocked", value: { reason: "no_assignment" } },
     role: "skeptic", handle: "skeptic-1", state: "ended", attention: "none", assignment: "no_work",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
@@ -16575,8 +16655,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
+          { agent_state: { type: "idle", value: { session: "waiting" } }, launch_action: { type: "restart", value: {} }, role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
+          { agent_state: { type: "idle", value: { session: "waiting" } }, launch_action: { type: "restart", value: {} }, role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running" },
         ],
       },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [],
@@ -16724,6 +16804,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       target_progress: {
         target: { id: build.target, agreements: stageProps.verdict.result.agreements }, paused: false, phase: "implementing",
         setup: { progress: { state: "ready" } }, worker_blockers: [], assembled_commit: build.assembled,
+        queued_services: [], assigned_workers: [],
       },
     } };
     const history = { ...stageProps.verdict.history, current_target_id: build?.another ? undefined : build?.target };
@@ -17795,8 +17876,16 @@ test("Build Activity reads and replies to the exact Architect question across tw
   const storage = new Map();
   const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", storage);
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", storage);
-  const architect = { handle: "guide-1", role: "guide", has_terminal: true, managed_terminal_ids: [], availability: "running" };
-  const builder = { handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true, managed_terminal_ids: [] };
+  const architect = {
+    handle: "guide-1", role: "guide", has_terminal: true, managed_terminal_ids: [], availability: "running",
+    agent_state: { type: "idle", value: { session: "waiting" } },
+    launch_action: { type: "restart", value: {} },
+  };
+  const builder = {
+    handle: "builder-1", role: "builder", service_key: "billing", has_terminal: true, managed_terminal_ids: [],
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
+  };
   const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect, builder], recent_messages: [] };
   const orders = { type: "change", value: "orders" };
   const returns = { type: "change", value: "returns" };
@@ -18030,7 +18119,11 @@ test("Activity focuses a reply receipt when it renders without taking focus from
   try {
     const { WorkspaceActivity } = bundleChannelModule("src/workspace-activity.tsx", new Map(), runtime);
     const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts", new Map(), runtime);
-    const architect = { handle: "guide-1", role: "guide", has_terminal: false, managed_terminal_ids: [], availability: "stopped" };
+    const architect = {
+      handle: "guide-1", role: "guide", has_terminal: false, managed_terminal_ids: [], availability: "stopped",
+      agent_state: { type: "idle", value: { session: "stopped" } },
+      launch_action: { type: "start", value: {} },
+    };
     const team = { team: "demo", channel: "#demo", chorus_status: "connected", roles: [architect], recent_messages: [] };
     const question = {
       question_id: "q-one", handle: architect.handle, role: architect.role,
@@ -22335,6 +22428,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     total_slices: 1,
   };
   const makeTarget = (latestRun, paused = false) => ({
+    queued_services: [], assigned_workers: [],
     target: { id: "t".repeat(32), agreements: [{ change_id: "chg-1", request_revision: "a".repeat(64) }], project_commit: "1".repeat(40) },
     paused,
     setup: { progress: { state: "ready" } },
@@ -22490,6 +22584,8 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     dismissed_notices: [],
     recent_messages: [],
     roles: [{
+      agent_state: { type: "idle", value: { session: "waiting" } },
+      launch_action: { type: "restart", value: {} },
       role: "guide",
       handle: "guide-1",
       has_terminal: true, managed_terminal_ids: [],
@@ -24046,6 +24142,8 @@ test("live agent work follows single precedence and scopes observed and reported
   assert.equal(formatRelativeTime(baseMs, baseMs + 3_900_000), "1 hr ago");
 
   const baseRole = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "builder",
     service_key: "orders",
     handle: "builder-orders",
@@ -24136,6 +24234,8 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   } = bundleModule("src/features/build/build-model.ts");
   const { BuildView } = bundleModule("src/features/build/build-view.tsx");
   const baseRole = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "builder",
     service_key: "orders",
     handle: "builder-orders",
@@ -24159,6 +24259,8 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     },
   };
   const testerRole = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "test_writer",
     handle: "tester-1",
     has_terminal: true, managed_terminal_ids: [],
@@ -24172,6 +24274,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     launched: { client: "codex", skip_permissions: true },
   };
   const targetProgress = {
+    queued_services: [], assigned_workers: [],
     target: { id: "tgt-1", project_commit: "a".repeat(40), agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
@@ -24247,7 +24350,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   // Queued slices stay calm (active=false), while active unavailable slices flag attention=true.
   const mixedServices = buildServices(
-    { ...targetProgress, worker_blockers: [{ worker: { role: "builder", service_key: "billing" }, blocker: { kind: "unavailable" } }] },
+    { ...targetProgress, queued_services: [], assigned_workers: [], worker_blockers: [{ worker: { role: "builder", service_key: "billing" }, blocker: { kind: "unavailable" } }] },
     {
       ...savedBuild,
       slices: [
@@ -24255,6 +24358,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
         { service_key: "billing", state: "active", conflict_paths: [] },
       ],
     },
+    [baseRole, testerRole],
   );
   assert.equal(mixedServices[0].active, false, "queued service slice is not marked active");
   assert.equal(mixedServices[0].attention, false);
@@ -24440,7 +24544,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     "auto-follow selects the Acceptance tests row once services are checked");
 
   // Build rows report the blocked slice. Activity and Needs you own terminal actions.
-  const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
+  const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined, agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } }, };
   const permissionBlocker = {
     worker: { role: "builder", handle: "builder-orders", service_key: "orders" },
     blocker: { kind: "needs_attention", reason: "permission" },
@@ -24461,7 +24565,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   }));
   assert.ok(blockedHtml.includes("Needs permission"), "the stage reports the blocked slice");
   assert.equal(blockedHtml.includes("Open terminal"), false, "the stage leaves the terminal action with Activity and Needs you");
-  const settledErrorBuilder = { ...baseRole, state: "error", attention: "none", progress: undefined };
+  const settledErrorBuilder = { ...baseRole, state: "error", attention: "none", progress: undefined, agent_state: { type: "recovery", value: { reason: "session_failed" } }, };
   const settledHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
     phase: "implementing",
@@ -24690,6 +24794,7 @@ test("a failed check with a missing test goes to Builders first, and the next st
     const target = {
       target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] }, paused, phase,
       setup: { progress: { state: "ready" } }, worker_blockers: [], verification,
+      queued_services: [], assigned_workers: [],
     };
     const open = { change_id: "chg-1", request_revision: "rev-1", started_at: "2026-12-27T11:00:00Z", target_progress: target };
     const summary = buildVerifySummary(phase, verification, undefined, false, paused);
@@ -24702,6 +24807,8 @@ test("a failed check with a missing test goes to Builders first, and the next st
   const acceptedTests = { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false };
   const tester = (availability) => ({
     role: "test_writer", handle: "tester-1", availability, state: availability === "running" ? "waiting" : "ended",
+    agent_state: { type: "idle", value: { session: availability === "running" ? "waiting" : "stopped" } },
+    launch_action: availability === "running" ? { type: "restart", value: {} } : { type: "blocked", value: { reason: "no_assignment" } },
     attention: "none", assignment: "no_work", has_terminal: availability === "running", terminal_managed: true,
   });
 
@@ -24749,7 +24856,7 @@ test("a failed check with a missing test goes to Builders first, and the next st
   // Only a Tester reported ended has ended: a starting session or one with no
   // way to message it gets the neutral fact.
   for (const [name, props] of [
-    ["starting", { testerStatus: acceptedTests, testerRole: { ...tester("stopped"), state: "starting" } }],
+    ["starting", { testerStatus: acceptedTests, testerRole: { ...tester("stopped"), state: "starting", agent_state: { type: "starting", value: {} }, launch_action: { type: "blocked", value: { reason: "launch_in_progress" } }, } }],
     ["no message action", { testerStatus: acceptedTests, testerRole: tester("running"), onMessageTester: undefined }],
     ["no role", { testerStatus: acceptedTests }],
     // A Tester that already sent new tests after this run has nothing to resubmit.
@@ -24834,6 +24941,8 @@ test("the Build page dates a worker's last report and keeps its checklist", () =
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const { BuildDetailPane } = bundleChannelModule("src/features/build/build-detail.tsx");
   const tester = {
+    agent_state: { type: "status_unavailable", value: { reason: "no_terminal_status" } },
+    launch_action: { type: "restart", value: {} },
     role: "test_writer", handle: "tester-1", state: "unknown", attention: "none", assignment: "active",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
@@ -24893,7 +25002,11 @@ test("the Build tests row names who acts next on a stopped check once", async ()
 
   // A running Tester with no activity listed for this build, such as one that
   // has not reported progress, keeps the row's one Message while it owes work.
-  const tester = { role: "test_writer", handle: "tester-1", availability: "running", has_terminal: true };
+  const tester = {
+    role: "test_writer", handle: "tester-1", availability: "running", has_terminal: true,
+    agent_state: { type: "idle", value: { session: "waiting" } },
+    launch_action: { type: "restart", value: {} },
+  };
   const messaged = [];
   const workerActions = {
     visibleTerminal: null, restarting: undefined, message: (role) => messaged.push(role.handle),
@@ -24913,14 +25026,17 @@ test("the Build tests row names who acts next on a stopped check once", async ()
   // A message reaches a live session, or a stopped Tester that owes work and
   // can start to read it, where the message's receipt offers Start. Otherwise
   // the row shows the step and no Message.
-  const stopped = { ...tester, availability: "stopped", assignment: "unread", has_terminal: false };
+  const stopped = { ...tester, availability: "stopped", assignment: "unread", has_terminal: false,
+    agent_state: { type: "recovery", value: { reason: "not_started" } },
+    launch_action: { type: "start", value: {} },
+  };
   const owed = { ...testerStatus, owesWork: true };
   assert.deepEqual([
     messages({ testerRole: stopped, testerStatus: owed }),
     messages({ testerRole: stopped, testerStatus: { ...testerStatus, owesWork: false } }),
-    messages({ testerRole: { ...stopped, assignment: "no_work" }, testerStatus: owed }),
+    messages({ testerRole: { ...stopped, assignment: "no_work", launch_action: { type: "blocked", value: { reason: "no_assignment" } } }, testerStatus: owed }),
     messages({ testerRole: { ...tester, availability: "connected" } }),
-    messages({ testerRole: { ...tester, availability: "unknown" }, testerStatus: owed }),
+    messages({ testerRole: { ...tester, availability: "unknown", launch_action: { type: "blocked", value: { reason: "observation_unavailable" } } }, testerStatus: owed }),
     messages({ testerRole: stopped, testerStatus: owed, paused: true }),
   ], [1, 0, 0, 1, 0, 0], "Message shows only where a message reaches a Tester that acts on it");
   // After a report's check stopped, the person's step is to ask the Tester for
@@ -24934,8 +25050,8 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     messages({ testerRole: idle, testerStatus: askAgain }),
     messages({ testerRole: idle, testerStatus: askAgain, testerRecovery: notice }),
     messages({ testerRole: idle, testerStatus: askAgain, paused: true }),
-    messages({ testerRole: { ...idle, assignment: "no_work" }, testerStatus: askAgain }),
-    messages({ testerRole: { ...tester, availability: "unknown" }, testerStatus: askAgain }),
+    messages({ testerRole: { ...idle, assignment: "no_work", launch_action: { type: "blocked", value: { reason: "no_assignment" } } }, testerStatus: askAgain }),
+    messages({ testerRole: { ...tester, availability: "unknown", launch_action: { type: "blocked", value: { reason: "observation_unavailable" } } }, testerStatus: askAgain }),
     messages({ testerStatus: askAgain, testerRecovery: notice }),
   ], [1, 0, 0, 0, 0, 1], "a stopped Tester is asked for a new report only while no notice holds the check");
   assert.match(renderToStaticMarkup(pane({ testerStatus: { ...testerStatus, ready: true } })),
@@ -25135,6 +25251,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     const { WorkspaceBuildStage } = bundleChannelModule("src/workspace-build-stage.tsx", new Map(), runtime);
     const { buildStageWork } = bundleChannelModule("src/features/build/build-model.ts", new Map(), runtime);
     const targetProgress = {
+      queued_services: [], assigned_workers: [],
       target: { id: "tgt-orders", project_branch: "main", project_commit: "a".repeat(40), agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
       setup: { progress: { state: "ready" } },
       phase: "implementing",
@@ -25273,7 +25390,9 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       read = false, paused = false, roles = [], activity = [], worker_blockers = [], running_attached_workers = [],
       tests = { state: "assigned" },
     } = {}) => {
-      const target = { ...targetProgress, paused, worker_blockers, running_attached_workers };
+      const target = { ...targetProgress, paused, worker_blockers, running_attached_workers,
+        assigned_workers: roles.map(({ role, handle }) => ({ role, handle })),
+      };
       const saved = { ...buildSaved, target_progress: target, test_writer: { report: 0, read, tests } };
       const ws = {
         ...stageWorkspace(undefined),
@@ -25302,6 +25421,8 @@ test("the Build tests row names who acts next on a stopped check once", async ()
       };
     };
     const runningTesterRole = {
+      agent_state: { type: "idle", value: { session: "waiting" } },
+      launch_action: { type: "restart", value: {} },
       role: "test_writer", handle: "tester-1", availability: "running", state: "waiting",
       has_terminal: true, managed_terminal_ids: [], terminal_managed: true, attention: "none", assignment: "unread",
     };
@@ -25351,7 +25472,7 @@ test("the Build tests row names who acts next on a stopped check once", async ()
     // A reported step makes the assigned row active and its report replaces
     // the note. A report without steps keeps the note and never shows the
     // activity's headline, which may be old. Between steps the row rests.
-    const workingTester = { ...runningTesterRole, state: "working", assignment: "nothing_owed" };
+    const workingTester = { ...runningTesterRole, agent_state: { type: "working", value: {} }, assignment: "nothing_owed" };
     const shown = ({ summary, status, animated, showsNote }) => ({ summary, status, animated, showsNote });
     const checklist = await renderAssignedStage({
       read: true, roles: [workingTester],
@@ -25908,6 +26029,8 @@ test("unread delivery offers recovery on demand for the current idle recipient",
   const root = createRoot(host);
   const composer = { current: document.querySelector("textarea") };
   const agent = {
+    agent_state: { type: "idle", value: { session: "waiting" } },
+    launch_action: { type: "restart", value: {} },
     handle: "guide-1", role: "guide", availability: "running", state: "waiting", attention: "none",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, channel_read_seq: 13,
   };
@@ -25959,7 +26082,7 @@ test("unread delivery offers recovery on demand for the current idle recipient",
     await React.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     assert.ok(document.activeElement === composer.current, "closing for a read returns focus to the channel composer");
 
-    render({ ...unread, agent: { ...agent, state: "working" } });
+    render({ ...unread, agent: { ...agent, state: "working", agent_state: { type: "working", value: {} }, } });
     assert.ok(trigger() === null, "a working agent needs no recovery help");
     render({ ...unread, phase: "read_unknown" });
     assert.ok(trigger() === null, "an unknown read position cannot justify recovery help");
@@ -26166,6 +26289,8 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     );
     const openedTerminals = [];
     const managedSkeptic = {
+      agent_state: { type: "status_unavailable", value: { reason: "no_terminal_status" } },
+      launch_action: { type: "restart", value: {} },
       role: "skeptic", handle: "skeptic-1", availability: "running", state: "unknown",
       attention: "none", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, review_delivery: "unconfirmed",
     };
@@ -27022,7 +27147,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     open: true,
     working: new Set(["guide-1"]),
     stage: "design",
-    roles: [{ role: "guide", handle: "guide-1", state: "working", terminal_managed: true, availability: "running", has_terminal: true }],
+    roles: [{ role: "guide", handle: "guide-1", state: "working", terminal_managed: true, availability: "running", has_terminal: true, agent_state: { type: "working", value: {} }, launch_action: { type: "restart", value: {} }, }],
     words: "",
     recipient: { to: "guide" },
     busy: false,
@@ -27072,7 +27197,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const unknownRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: baseRepair,
-    roles: [{ role: "test_repair", handle: "repair-1", state: "unknown", attention: "none", terminal_managed: true, availability: "running", has_terminal: true }],
+    roles: [{ role: "test_repair", handle: "repair-1", state: "unknown", attention: "none", terminal_managed: true, availability: "running", has_terminal: true, agent_state: { type: "idle", value: { session: "unknown" } }, launch_action: { type: "blocked", value: { reason: "operation_owned" } }, }],
     roleAttention: new Map(),
     adoption: adoptionStub,
     availability: "available",
@@ -27138,7 +27263,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   ]) {
     const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
       testRepair: { ...baseRepair, reason },
-      roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
+      roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true, agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } }, launch_action: { type: "blocked", value: { reason: "operation_owned" } }, }],
       roleAttention: new Map([["repair-1", "permission"]]),
       adoption: adoptionStub,
       availability: "available",
@@ -27401,6 +27526,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
   const openBuildFixture = { change_id: "chg-orders", request_revision: "rev-1", total_slices: 1, checked_slices: 0 };
   const targetFixture = {
+    queued_services: [], assigned_workers: [],
     target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
@@ -27422,23 +27548,31 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     test_writer: { tests: { state: "assigned" } },
   };
   const blockedBuilderRole = {
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-1", service_key: "orders", active_change_id: "chg-orders",
     state: "error", attention: "none", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const blockedTesterRole = {
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
     role: "test_writer", handle: "tester-1", active_change_id: "chg-orders",
     state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const unrelatedArchitect = {
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "guide-1", active_change_id: "chg-other",
     state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
   const unrelatedTester = {
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
     role: "test_writer", handle: "tester-old", active_change_id: "chg-other",
     state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
 
-  const blockedRows = buildServices(blockedTargetFixture, savedBuildFixture);
+  const blockedRows = buildServices({ ...blockedTargetFixture, assigned_workers: [], queued_services: [] }, savedBuildFixture, []);
   assert.equal(blockedRows[0].attention, true, "server needs_attention error blocker marks service row as attention");
   assert.equal(blockedRows[0].detail, "Needs you");
 
@@ -27474,10 +27608,11 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const checkedRows = buildServices(
     {
-      ...targetFixture,
+      ...targetFixture, queued_services: [], assigned_workers: [{ role: "builder", handle: "builder-notifications", service_key: "notifications" }],
       worker_blockers: [{ worker: { role: "builder", handle: "builder-shipments", service_key: "shipments" }, blocker: { kind: "ended_managed" } }],
     },
     twoSliceSaved,
+    [{ handle: "builder-notifications", role: "builder", agent_state: { type: "working", value: {} } }],
   );
   assert.equal(checkedRows[0].checked, true);
   assert.equal(checkedRows[0].attention, false, "already-checked service row stays settled");
@@ -28192,6 +28327,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     checked_slices: 1,
   };
   const failedAutoVerifyTarget = {
+    queued_services: [], assigned_workers: [],
     target: { id: "tgt-1", project_commit: "abc123", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
@@ -28349,41 +28485,57 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // 2. StageAttentionBanner, StageLiveRegion, and Build copy across all 4 real server error shapes.
   // Real crashed managed agents report has_terminal=false, terminal_managed=false once their process exits.
   const crashedManagedBuilder = {
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-billing", service_key: "billing",
     state: "error", attention: "none", assignment: "unread",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const liveOscErrorBuilder = {
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-orders", service_key: "orders",
     state: "error", attention: "none", assignment: "nothing_owed",
     has_terminal: true, terminal_managed: true, availability: "running", managed_terminal_ids: ["t3"],
   };
   const attachedErrorGuide = {
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "blocked", value: { reason: "attached_session" } },
     role: "guide", handle: "guide-1",
     state: "error", attention: "none", assignment: "no_work",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
   };
   const nonConfigurableRepair = {
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "blocked", value: { reason: "operation_owned" } },
     role: "test_repair", handle: "repair-1",
     state: "error", attention: "none", assignment: "no_work",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorBuilder = {
+    agent_state: { type: "idle", value: { session: "stopped" } },
+    launch_action: { type: "blocked", value: { reason: "no_assignment" } },
     role: "builder", handle: "builder-settled", service_key: "billing",
     state: "error", attention: "none", assignment: "no_work",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorTester = {
+    agent_state: { type: "idle", value: { session: "stopped" } },
+    launch_action: { type: "blocked", value: { reason: "no_assignment" } },
     role: "test_writer", handle: "tester-settled",
     state: "error", attention: "none", assignment: "no_work",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const settledErrorSkeptic = {
+    agent_state: { type: "idle", value: { session: "stopped" } },
+    launch_action: { type: "blocked", value: { reason: "no_assignment" } },
     role: "skeptic", handle: "skeptic-settled",
     state: "error", attention: "none", assignment: "no_work",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
   };
   const terminalQuestionTester = {
+    agent_state: { type: "needs_terminal_input", value: { reason: "question", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
     role: "test_writer", handle: "tester-1",
     state: "needs_you", attention: "question", assignment: "nothing_owed",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
@@ -28391,10 +28543,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const noTerminalQuestionTester = { ...terminalQuestionTester, handle: "tester-2", has_terminal: false };
   const serviceTitles = new Map([["billing", "Billing"], ["orders", "Orders"]]);
 
-  const { canInspectTerminal, serverRoleAttentionByHandle } = bundleModule("src/domain/roles.ts");
-  assert.equal(canInspectTerminal({ ...crashedManagedBuilder, state: "ended" }), false,
+  const { canInspectTerminal } = bundleModule("src/domain/roles.ts");
+  assert.equal(canInspectTerminal({ ...crashedManagedBuilder, launch_action: { type: "start", value: {} }, agent_state: { type: "idle", value: { session: "stopped" } }, }), false,
     "a finished Builder with no terminal offers Start in Activity instead of appearing in the switcher");
-  assert.equal(canInspectTerminal({ ...crashedManagedBuilder, state: "not_started" }), true,
+  assert.equal(canInspectTerminal({ ...crashedManagedBuilder, launch_action: { type: "start", value: {} }, agent_state: { type: "idle", value: { session: "not_started" } }, }), true,
     "the switcher still offers the first launch for an assigned Builder");
   assert.equal(canInspectTerminal(crashedManagedBuilder), true, "the switcher still offers error recovery");
   const twoSliceTarget = {
@@ -28413,27 +28565,29 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   };
   const transientSettledRoles = [
     {
+      agent_state: { type: "idle", value: { session: "stopped" } },
+      launch_action: { type: "blocked", value: { reason: "no_assignment" } },
       role: "builder", handle: "builder-billing-unknown", service_key: "billing", active_change_id: "chg-orders",
       state: "error", attention: "none", assignment: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     },
     {
+      agent_state: { type: "working", value: {} },
+      launch_action: { type: "restart", value: {} },
       role: "builder", handle: "builder-orders-working", service_key: "orders", active_change_id: "chg-orders",
       state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     },
     {
+      agent_state: { type: "idle", value: { session: "stopped" } },
+      launch_action: { type: "blocked", value: { reason: "no_assignment" } },
       role: "test_writer", handle: "tester-accepted-unknown", active_change_id: "chg-orders",
       state: "error", attention: "none", assignment: "unknown", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     },
   ];
-  const settledHandles = buildModel.settledBuildWorkerHandles(twoSliceTarget, checkedBillingSaved, transientSettledRoles);
-  assert.ok(settledHandles.has("builder-billing-unknown") && settledHandles.has("tester-accepted-unknown"),
-    "settledBuildWorkerHandles identifies checked Builder and accepted Tester");
-  assert.equal(settledHandles.has("builder-orders-working"), false,
-    "settledBuildWorkerHandles never marks an active unchecked Builder as settled");
-  const transientErrorWaiting = [
-    { request: { type: "agent", value: { role: "builder", handle: "builder-billing-unknown", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
-    { request: { type: "agent", value: { role: "test_writer", handle: "tester-accepted-unknown", kind: "error", summary: "Agent session failed" } } },
-  ];
+  const assigned = { role: "builder", handle: "builder-billing-unknown", service_key: "billing" };
+  assert.equal(buildModel.buildServices(twoSliceTarget, checkedBillingSaved, transientSettledRoles)[0].checked, true,
+    "a checked service with no owed work stays done");
+  assert.equal(buildModel.buildServices({ ...twoSliceTarget, assigned_workers: [assigned] }, checkedBillingSaved,
+    transientSettledRoles)[0].checked, false, "a checked service with an assigned repair is not done");
   // A Builder whose running session reported an error says so beside the
   // Open terminal action that leads to that session.
   const errorDetailHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
@@ -28479,6 +28633,11 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   let failStart = false;
   let failStartConflict = false;
   let failRestartStart = true;
+  const startableBuilder = {
+    ...crashedManagedBuilder,
+    agent_state: { type: "recovery", value: { reason: "not_started" } },
+    launch_action: { type: "start", value: {} },
+  };
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
@@ -28502,7 +28661,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     canAct: () => true,
     isSessionActive: () => true,
   });
-  await ctrl.restartTerminal(crashedManagedBuilder);
+  await ctrl.restartTerminal(startableBuilder);
   assert.deepEqual(
     JSON.parse(JSON.stringify(restartRequests[0])),
     { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
@@ -28537,12 +28696,12 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.reconcileRoles([crashedManagedBuilder], crashedBillingWaiting);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing",
     "reconcileRoles preserves restart error while role still owes error recovery");
-  ctrl.reconcileRoles([{ ...crashedManagedBuilder, state: "starting" }], []);
+  ctrl.reconcileRoles([{ ...crashedManagedBuilder, state: "starting", agent_state: { type: "starting", value: {} }, launch_action: { type: "blocked", value: { reason: "launch_in_progress" } }, }], []);
   assert.equal(ctrl.state.restartFailure, null,
     "reconcileRoles clears restart error once role leaves error state");
   failRestart = true;
   failRestartStart = true;
-  await ctrl.restartTerminal(crashedManagedBuilder);
+  await ctrl.restartTerminal(startableBuilder);
   assert.equal(ctrl.state.restartFailure?.handle, "builder-billing");
   failRestartStart = false;
   await ctrl.startModelRole("builder", "orders");
@@ -28582,10 +28741,12 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const healthyBuilder = {
     ...liveOscErrorBuilder, state: "working",
     launched: { client: "codex", program: "/bin/codex", skip_permissions: true },
-  };
+  agent_state: { type: "working", value: {} }, };
   const stoppedBuilder = {
     ...healthyBuilder, state: "idle", has_terminal: false, managed_terminal_ids: [],
     terminal_managed: false, availability: "stopped",
+    agent_state: { type: "recovery", value: { reason: "launch_failed" } },
+    launch_action: { type: "start", value: {} },
   };
   const renderModelSettings = (roles) => renderToStaticMarkup(React.createElement(models.ModelsView, {
     team: {
@@ -28603,7 +28764,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     unconfirmedLaunch: ctrl.unconfirmedLaunch,
   }));
   const renderModels = (builder) => {
-    const html = renderModelSettings([builder, crashedManagedBuilder]);
+    const html = renderModelSettings([builder, startableBuilder]);
     // Associate each refusal with its visible retry row rather than matching
     // the order of strings anywhere in the dialog.
     return html.split('<div class="model-pending-line">').slice(1).map((line) => line.split("</div>")[0]);
@@ -28611,8 +28772,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const modelStatuses = (html) => Array.from(html.matchAll(/<span class="model-status">([^<]+)<\/span>/g), (match) => match[1]);
   const launchingGuide = {
     ...attachedErrorGuide, availability: "unknown", state: "starting", attention: "none", has_terminal: false, managed_terminal_ids: [],
+    agent_state: { type: "starting", value: {} },
+    launch_action: { type: "blocked", value: { reason: "launch_in_progress" } },
   };
-  const launchingBuilder = { ...stoppedBuilder, availability: "unknown", state: "starting" };
+  const launchingBuilder = { ...launchingGuide, role: "builder", handle: "builder-orders" };
   const startingModels = renderModelSettings([launchingGuide, launchingBuilder]);
   assert.equal(modelStatuses(startingModels).filter((label) => label === "Starting…").length, 2,
     "Models shows both confirmed launches before their terminals appear");
@@ -28643,7 +28806,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.match(runningDialog, /Highbay replaces only the terminal you saw\. Its session and scrollback are cleared if it’s still running\. Files and commits stay intact\./,
     "the running restart question names the live terminal outright");
   assert.match(runningDialog, />Keep it running</, "only a running terminal is kept by name");
-  const duplicateRole = { ...healthyBuilder, state: "unknown", terminal_managed: false, launched: undefined, managed_terminal_ids: ["t3", "t8"] };
+  const duplicateRole = { agent_state: { type: "idle", value: { session: "unknown" } }, launch_action: { type: "blocked", value: { reason: "no_assignment" } }, ...healthyBuilder, state: "unknown", terminal_managed: false, launched: undefined, managed_terminal_ids: ["t3", "t8"] };
   assert.match(renderModelSettings([duplicateRole]), />Restart Orders</, "Models offers a way out when several terminals claim the role");
   const duplicateDialog = renderRestartDialog(duplicateRole);
   assert.match(duplicateDialog, /2 terminals are running for Builder · Orders\. Highbay will end both, clear their sessions and scrollback, and start one new session\./);
@@ -28693,25 +28856,19 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.reconcileRoles([{ ...healthyBuilder, handle: "replacement" }], []);
   assert.equal(ctrl.state.restartFailure, null);
 
-  // Restart routing under one rule — every restart_team_role comes after a
-  // yes. Running asks (above); so do unknown liveness, a stopped role with
-  // no current assignment, and a stopped Builder with no service_key. A
-  // stopped startable role starts directly, and its 409 refusal (it is in
-  // fact live) shows without any restart call. A connected role — one the
-  // person runs themselves — sends nothing.
+  // Unknown terminal ownership prevents a restart. A stopped unassigned
+  // role can still use the explicit restart action with confirmation.
   failRestart = false;
-  const unknownBuilder = { ...healthyBuilder, availability: "unknown", terminal_managed: false, managed_terminal_ids: [] };
+  const unknownBuilder = {
+    ...healthyBuilder, availability: "unknown", terminal_managed: false, managed_terminal_ids: [],
+    agent_state: { type: "status_unavailable", value: { reason: "observation_unavailable" } },
+    launch_action: { type: "blocked", value: { reason: "observation_unavailable" } },
+  };
   const requestsBeforeUnknown = restartRequests.length;
   await ctrl.restartTerminal(unknownBuilder);
-  assert.equal(ctrl.state.pendingRestart?.role.handle, unknownBuilder.handle,
-    "restarting a role whose liveness the page cannot tell asks first");
-  assert.equal(restartRequests.length, requestsBeforeUnknown,
-    "asking first sends nothing until the person confirms");
-  ctrl.confirmRestart();
-  await flushRestart();
-  assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
-    { op: "restart_team_role", payload: { role: "builder", service_key: "orders", managed_terminal_ids: [] } },
-    "confirming an unknown-liveness restart calls restart_team_role");
+  assert.equal(ctrl.state.pendingRestart, null);
+  assert.equal(restartRequests.length, requestsBeforeUnknown, "unknown ownership sends no restart request");
+  assert.match(ctrl.state.restartFailure?.message ?? "", /Check its current status/);
 
   const unassignedStoppedBuilder = { ...crashedManagedBuilder, assignment: "unknown" };
   const requestsBeforeUnassigned = restartRequests.length;
@@ -28723,7 +28880,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.confirmRestart();
   await flushRestart();
   assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
-    { op: "restart_team_role", payload: { role: "builder", service_key: "billing", managed_terminal_ids: [] } },
+    { op: "restart_team_role", payload: { role: "builder", service_key: "billing", agent_handle: "builder-billing", managed_terminal_ids: [] } },
     "confirming a stopped, unassigned restart calls restart_team_role, not start");
 
   const keylessStoppedBuilder = { ...crashedManagedBuilder, service_key: undefined };
@@ -28733,12 +28890,12 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.confirmRestart();
   await flushRestart();
   assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.at(-1))),
-    { op: "restart_team_role", payload: { role: "builder", managed_terminal_ids: [] } },
+    { op: "restart_team_role", payload: { role: "builder", agent_handle: "builder-billing", managed_terminal_ids: [] } },
     "confirming a keyless stopped Builder restart calls restart_team_role, not start");
 
   failStartConflict = true;
   const requestsBeforeConflict = restartRequests.length;
-  await ctrl.restartTerminal(crashedManagedBuilder);
+  await ctrl.restartTerminal(startableBuilder);
   assert.equal(ctrl.state.pendingRestart, null, "a stopped, startable role starts without asking");
   assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(requestsBeforeConflict))), [
     { op: "start_team_role", payload: { role: "builder", service_key: "billing" } },
@@ -28777,7 +28934,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   ctrl.confirmRestart();
   await flushRestart();
   assert.deepEqual(JSON.parse(JSON.stringify(restartRequests.slice(beforeRetry))), [{
-    op: "restart_team_role", payload: { role: "builder", service_key: "orders", managed_terminal_ids: ["t3"], choice },
+    op: "restart_team_role", payload: { role: "builder", service_key: "orders", agent_handle: "builder-orders", managed_terminal_ids: ["t3"], choice },
   }], "the terminal list and unsaved model reach the server in the same request");
   assert.equal(ctrl.unconfirmedLaunch("builder", "orders"), undefined,
     "a definite success clears the notice even if the workspace read fails");
@@ -28814,8 +28971,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   lostRestartReply = false;
 
   failStartConflict = true;
-  rolesOnRestartRead = [{ ...crashedManagedBuilder, state: "working", availability: "running", managed_terminal_ids: ["t12"] }];
-  await ctrl.restartTerminal(crashedManagedBuilder);
+  rolesOnRestartRead = [{ agent_state: { type: "working", value: {} }, launch_action: { type: "restart", value: {} }, ...crashedManagedBuilder, state: "working", availability: "running", managed_terminal_ids: ["t12"] }];
+  await ctrl.restartTerminal(startableBuilder);
   assert.equal(ctrl.state.restartFailure, null, "Start from the worker card also checks an already-running reply");
   failStartConflict = false;
 
@@ -28885,6 +29042,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   // 409 unconfirmed stop (unknown/unknown): all four owners explain the conflict
   // alongside the actual unknown state (and offer no Start button).
   const unknownSkeptic = {
+    agent_state: { type: "status_unavailable", value: { reason: "observation_unavailable" } },
+    launch_action: { type: "blocked", value: { reason: "observation_unavailable" } },
     role: "skeptic", handle: "skeptic-1", state: "unknown", attention: "none", assignment: "unread",
     has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "unknown",
   };
@@ -28991,6 +29150,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   await conflictCtrl.startModelRole("builder", "billing");
   assert.equal(conflictCtrl.state.modelActionFailure?.message, "Agent option is no longer available.");
   await conflictCtrl.restartTerminal(crashedManagedBuilder);
+  conflictCtrl.confirmRestart();
+  await flushRestart();
   assert.equal(conflictCtrl.state.modelActionFailure, null,
     "restarting the same role and service clears its prior Start refusal");
 
@@ -29005,6 +29166,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const checksOn = { type: "checks_on", value: {} };
   const projectDefault = { type: "project_default", value: {} };
   const runningArchitect = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "guide-1", state: "working", attention: "none", assignment: "no_work",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     launched: { ...executableA, skip_permissions: false },
@@ -29123,7 +29286,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
 
   // Both delivery surfaces render this row. Starting its addressed agent
   // never resends the message, and a later receipt cannot inherit a refusal.
-  const offlineBilling = { ...crashedManagedBuilder, state: "idle" };
+  const offlineBilling = { ...startableBuilder, state: "idle" };
   const offlineTracker = conv.messageDeliveryStatus([msgToBuilder], [offlineBilling], "#shop");
   assert.equal(offlineTracker?.phase, "offline");
   const messageKey = conv.teamMessageRefKey(conv.teamMessageToRef(msgToBuilder));
@@ -29395,6 +29558,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const terminalMod = bundleModule("src/ui/terminal.tsx");
 
   const baseRole = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "guide",
     handle: "guide-1",
     has_terminal: true, managed_terminal_ids: [],
@@ -29406,7 +29571,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
 
   // 1. Live-work predicate: settled post-merge Architect (working + no_work + no work evidence)
   //    stays quiet across top-bar beacon, active crew faces, and channel heartbeat footer.
-  const workFor = (...agents) => rolesMod.workingAgentHandles([{
+  const workFor = (...agents) => rolesMod.workingAgentHandles(agents.map(([role]) => role), [{
     subject: { type: "project", value: {} },
     work: agents.map(([role, state]) => agentActivityFixture(role.handle, state, role.progress?.steps)),
   }]);
@@ -29414,7 +29579,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.equal(rolesMod.hasLiveManagedWork([baseRole], noWorking), false,
     "a terminal working without selected workspace work must not pulse the Agents beacon");
 
-  const startingRole = { ...baseRole, state: "starting" };
+  const startingRole = { ...baseRole, state: "starting", agent_state: { type: "starting", value: {} }, launch_action: { type: "blocked", value: { reason: "launch_in_progress" } }, };
   const progressRole = {
     ...baseRole,
     progress: { stage: "designing", headline: "Drafting checkout flow", updated_at: "2026-12-09T18:00:00Z" },
@@ -29430,13 +29595,15 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const reading = workFor([progressRole, "reading"]);
   const attachedWork = workFor([attachedRole, "working"]);
   const assignedWork = workFor([assignedBuilder, "working"]);
-  const waitingWork = workFor([progressRole, "waiting_to_open"], [assignedBuilder, "between_steps"]);
+  const idleState = { type: "idle", value: { session: "waiting" } };
+  const waitingWork = workFor([{ ...progressRole, agent_state: idleState }, "waiting_to_open"],
+    [{ ...assignedBuilder, agent_state: idleState }, "between_steps"]);
   const beforeReport = agentActivityFixture(assignedBuilder.handle, "working", [], "Running git");
-  assert.equal(buildModelMod.buildWorkerStep(beforeReport.actor.value)?.title, "Working",
+  assert.equal(buildModelMod.buildWorkerStep(beforeReport.actor.value, assignedBuilder)?.title, "Working",
     "an observed terminal command never stands in for the Builder's report");
 
-  assert.equal(rolesMod.hasLiveManagedWork([startingRole], workFor([startingRole, "starting"])), true,
-    "selected managed startup pulses the Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([startingRole], workFor([startingRole, "starting"])), false,
+    "a managed startup does not count as working");
   assert.equal(rolesMod.hasLiveManagedWork([progressRole], reading), true, "selected managed reading pulses the Agents beacon");
   assert.equal(rolesMod.hasLiveManagedWork([assignedBuilder], assignedWork), true, "managed assigned builder pulses the Agents beacon");
   assert.equal(rolesMod.hasLiveManagedWork([observingAssignment], workFor([observingAssignment, "working"])), true,
@@ -29449,7 +29616,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx");
   const live = [{ subject: { type: "project", value: {} }, work: [agentActivityFixture(progressRole.handle, "reading")] }];
   const box = (props) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
-    stageAgents: [], working: rolesMod.workingAgentHandles(live), observed: live,
+    stageAgents: [], working: rolesMod.workingAgentHandles([progressRole], live), observed: live,
     workspace: { designing: [], merged: [], waiting: [], team: { roles: [progressRole], recent_messages: [], channel: "#team" } },
     address: { kind: "project" }, changes: [], serviceTitles: new Map(),
     agents: { state: { agentMessageDrafts: new Map(), modelsOpen: false, modelActionFailure: null }, unconfirmedLaunch: () => undefined },
@@ -29542,6 +29709,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   //     running verification, or managed in-scope live workers (never idle or attached-only).
   const openBuild = { change_id: "chg-1", request_revision: "rev-1", total_slices: 1, checked_slices: 0 };
   const readyTarget = {
+    queued_services: [], assigned_workers: [],
     target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
@@ -29896,11 +30064,13 @@ test("Project channel and live workspace rows preserve reading and focus", async
     { request: { type: "agent", value: { kind: "error", role: "builder", handle: "builder-1", summary: "Failed" } } },
   ];
   assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting), true);
-  assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting, new Set(["builder-1"])), false,
-    "settled errored builder does not light up Agents attention dot");
+  assert.equal(rolesMod.hasAgentAttentionWaiting([]), false,
+    "the server leaves settled work out of the attention list");
 
   // 5. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
   const guideRole = {
+    agent_state: { type: "idle", value: { session: "waiting" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "guide-1", state: "waiting", attention: "none", assignment: "nothing_owed",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   };
@@ -29931,6 +30101,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
 
   // 7. "in your session" sits with role metadata before stage/dot/timestamp in all 3 surfaces.
   const externalRole = {
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "blocked", value: { reason: "attached_session" } },
     role: "builder", handle: "builder-ext", service_key: "catalog",
     state: "working", attention: "none", assignment: "nothing_owed",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected", attached_client: "codex",
@@ -30044,13 +30216,17 @@ test("Project channel and live workspace rows preserve reading and focus", async
     const roster = Array.from({ length: 16 }, (_, index) => ({
       role: "builder", handle: `builder-${index}`, service_key: `service-${index}`,
       has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
+      agent_state: { type: "working", value: {} },
+      launch_action: { type: "restart", value: {} },
     }));
     const renderRoster = (roles, needingInput) => root.render(React.createElement(WorkspaceActivity, {
       stageAgents: [],
       working: new Set(roles.filter(({ handle }) => handle !== needingInput).map(({ handle }) => handle)),
       observed: [{ subject: { type: "project", value: {} }, work: roles.map(({ handle }) =>
         agentActivityFixture(handle, handle === needingInput ? "permission" : "working")) }],
-      workspace: { waiting: [], team: { channel: "#proj", roles, recent_messages: [] } },
+      workspace: { waiting: [], team: { channel: "#proj", roles: roles.map((role) => role.handle === needingInput ? {
+        ...role, agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+      } : role), recent_messages: [] } },
       address: { kind: "project" }, changes: [], serviceTitles: new Map(),
       agents: { state: openActivity, unconfirmedLaunch: () => undefined },
       disabled: false, disconnected: false,
@@ -30147,6 +30323,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
               channel: "#proj", recent_messages: [],
               roles: [{
                 ...worker, state, has_terminal: hasTerminal, terminal_managed: hasTerminal, managed_terminal_ids: [],
+                agent_state: state === "working" ? { type: "working", value: {} } : { type: "idle", value: { session: "unknown" } },
+                launch_action: { type: "blocked", value: { reason: "operation_owned" } },
                 availability: hasTerminal ? "running" : "unknown",
               }],
             },
@@ -32462,6 +32640,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const host = dom.window.document.getElementById("root");
     root = createRoot(host);
     const catalogRole = {
+      agent_state: { type: "working", value: {} },
+      launch_action: { type: "restart", value: {} },
       role: "builder", handle: "builder-catalog", service_key: "catalog",
       active_change_id: "chg-lib", state: "working", attention: "none", assignment: "nothing_owed",
       has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
@@ -32474,6 +32654,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       },
     };
     const loansRole = {
+      agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+      launch_action: { type: "restart", value: {} },
       role: "builder", handle: "builder-loans", service_key: "loans",
       active_change_id: "chg-lib", state: "needs_you", attention: "permission", assignment: "nothing_owed",
       has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
@@ -32926,6 +33108,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       buildModelMod.buildHeading(
         { change_id: "chg-lib", request_revision: "r1", started_at: "2026-12-09T12:00:00Z", total_slices: 1, checked_slices: 0 },
         {
+          queued_services: [], assigned_workers: [],
           target: { id: "tgt-repair", agreements: [], project_commit: "a".repeat(40), started_at: "2026-12-09T12:00:00Z" },
           phase: "repairing",
           paused: true,
@@ -33776,7 +33959,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
             },
             max_parallel_builders: 1,
             roles: [
-              { role: "skeptic", handle: "skeptic-1", state: "idle", attention: "none", assignment: "no_work",
+              { agent_state: { type: "idle", value: { session: "waiting" } }, launch_action: { type: "restart", value: {} }, role: "skeptic", handle: "skeptic-1", state: "idle", attention: "none", assignment: "no_work",
                 has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
                 launched: { ...codexChoice, skip_permissions: false } },
             ],
@@ -34252,6 +34435,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       inputs_current: true, failure_reasons: [{ reason: "Loans returned 500.", service_key: "loans" }],
     };
     const sharedTarget = {
+      queued_services: [], assigned_workers: [],
       target: { id: "tgt-shared", agreements: [{ change_id: "chg-lib", request_revision: "r1" }] },
       paused: false, setup: { progress: { state: "ready" } }, phase: "repairing", running_attached_workers: [],
       worker_blockers: [
@@ -34270,10 +34454,14 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     };
     const sharedRoles = [
       {
+        agent_state: { type: "needs_terminal_input", value: { reason: "unspecified", terminal: "managed" } },
+        launch_action: { type: "restart", value: {} },
         role: "builder", handle: "builder-1", service_key: "loans", active_change_id: "chg-lib", state: "needs_you",
         attention: "unknown", assignment: "unread", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       },
       {
+        agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+        launch_action: { type: "restart", value: {} },
         role: "test_writer", handle: "tester-1", active_change_id: "chg-lib", state: "needs_you",
         attention: "permission", assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
       },
@@ -35410,6 +35598,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const progress = {
     target: { id: "tgt-1", agreements: [{ change_id: "chg-1" }, { change_id: "chg-2" }] },
     paused: false, setup: { progress: { state: "ready" } }, worker_blockers: [],
+    queued_services: [], assigned_workers: [],
   };
   const stepper = (stage, changeID, phase, patch) => renderToStaticMarkup(React.createElement(ChangeHeader, {
     stage, build: buildStageStatus({ change_id: "chg-1", target_progress: { ...progress, phase, ...patch } }, changeID),
@@ -35556,6 +35745,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const { workspaceStageAddressesFor } = bundleModule("src/workspace-route.ts");
   const blockedSliceRows = buildServices(
     {
+      queued_services: [], assigned_workers: [],
       target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
       paused: false,
       phase: "verification_failed",
@@ -35569,13 +35759,14 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       slices: [{ id: "loans", service_key: "loans", state: "checked", conflict_paths: [] }],
       test_writer: { tests: { state: "accepted" } },
     },
+    [],
   );
   assert.equal(blockedSliceRows[0].checked, false, "live terminal needs_attention blocker overrides prior checked state");
   assert.equal(blockedSliceRows[0].attention, true, "live terminal needs_attention blocker marks service row as attention");
   assert.deepEqual(
     JSON.parse(JSON.stringify(buildBarStatus(
       { change_id: "chg-1", request_revision: "rev-1" },
-      { target: { id: "tgt-1", agreements: [] }, paused: false, phase: "setup_blocked", setup: { progress: { state: "stopped", reason: "git error" } }, running_attached_workers: [], worker_blockers: [] },
+      { queued_services: [], assigned_workers: [], target: { id: "tgt-1", agreements: [] }, paused: false, phase: "setup_blocked", setup: { progress: { state: "stopped", reason: "git error" } }, running_attached_workers: [], worker_blockers: [] },
       null,
       [],
       new Set(),
@@ -35640,6 +35831,8 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   // 7. Finished workers' terminal requests remain with Activity and Needs you.
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const finishedCatalogBuilder = {
+    agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: "builder-catalog", service_key: "catalog",
     state: "needs_you", attention: "permission", assignment: "no_work",
     has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
@@ -35654,6 +35847,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     total_slices: 1,
     checked_slices: 1,
     target_progress: {
+      queued_services: [], assigned_workers: [],
       target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: 1 }] },
       paused: false,
       phase: "review_ready",
@@ -35779,7 +35973,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       waiting: [],
       team: {
         ...buildStageProps.workspace.team,
-        roles: [{ ...finishedCatalogBuilder, state: "ended", attention: "none", assignment: "nothing_owed",
+        roles: [{ agent_state: { type: "recovery", value: { reason: "stopped_while_owed" } }, launch_action: { type: "start", value: {} }, ...finishedCatalogBuilder, state: "ended", attention: "none", assignment: "nothing_owed",
           has_terminal: false, managed_terminal_ids: [], availability: "stopped" }],
       },
     },
@@ -35801,10 +35995,10 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       () => checkWorkspaceArchitecture(tmpDir, ""),
       (err) => err instanceof Error &&
         err.message.includes("never hide global status/recovery bar controls") &&
-        err.message.includes("serverRoleAttentionByHandle") &&
-        err.message.includes("raw role.attention") &&
+        err.message.includes("use agent_state for a terminal block") &&
+        err.message.includes("use agent_state instead of raw agent observation") &&
         err.message.includes("`as` type assertion"),
-      "arch_check.mjs enforces narrow-viewport global bar visibility, single serverRoleAttentionByHandle owner, and zero runtime `as` assertions",
+      "arch_check.mjs enforces narrow-viewport global bar visibility, reading agent_state, and zero runtime `as` assertions",
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -35976,6 +36170,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       isSessionActive: () => true,
     });
     const guideRole = {
+      agent_state: { type: "idle", value: { session: "waiting" } },
+      launch_action: { type: "restart", value: {} },
       role: "guide", handle: "guide-1", state: "waiting", attention: "none",
       assignment: "nothing_owed", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
     };
@@ -36176,11 +36372,11 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     ctrl.openTerminal(guideRole, openerBtn);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle);
     // Confirmed stopped/ended keeps the terminal pane open.
-    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "stopped", state: "ended" }]);
+    ctrl.reconcileRoles([{ agent_state: { type: "idle", value: { session: "stopped" } }, launch_action: { type: "blocked", value: { reason: "no_assignment" } }, ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "stopped", state: "ended" }]);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
       "confirmed stopped/ended keeps the terminal open in place");
     // Unknown observation keeps the terminal pane open.
-    ctrl.reconcileRoles([{ ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "unknown", state: "unknown" }]);
+    ctrl.reconcileRoles([{ agent_state: { type: "idle", value: { session: "unknown" } }, launch_action: { type: "blocked", value: { reason: "observation_unavailable" } }, ...guideRole, has_terminal: false, managed_terminal_ids: [], availability: "unknown", state: "unknown" }]);
     assert.equal(ctrl.state.visibleTerminalHandle, guideRole.handle,
       "unknown observation keeps the terminal open in place");
     // True disappearance returns to Activity and moves focus from the vanished terminal.
@@ -36266,6 +36462,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     let consumedAutoFocus = 0;
     let escapedFocus = 0;
     const readOnlyRole = {
+      agent_state: { type: "idle", value: { session: "waiting" } },
+      launch_action: { type: "blocked", value: { reason: "attached_session" } },
       role: "skeptic", handle: "skeptic-attached", state: "waiting", attention: "none", assignment: "unread",
       has_terminal: true, managed_terminal_ids: [], terminal_managed: false, availability: "connected",
     };
@@ -36303,10 +36501,14 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     // scoped service_key; clicking Restart Builder on an errored role calls restart_team_role.
     const termClicks = [];
     const stoppedOrdersTerm = {
+      agent_state: { type: "recovery", value: { reason: "stopped_while_owed" } },
+      launch_action: { type: "start", value: {} },
       role: "builder", handle: "builder-orders", service_key: "orders", state: "ended", attention: "none",
       assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     };
     const erroredBillingTerm = {
+      agent_state: { type: "recovery", value: { reason: "session_failed" } },
+      launch_action: { type: "restart", value: {} },
       role: "builder", handle: "builder-billing", service_key: "billing", state: "error", attention: "error",
       assignment: "unread", has_terminal: false, managed_terminal_ids: [], terminal_managed: false, availability: "stopped",
     };
@@ -41188,6 +41390,8 @@ export { WorkspaceReloadContext } from "./src/ui";`,
   // A recorded verification keeps the Verify row while services are read.
   let verification;
   const progress = (id) => ({
+    queued_services: [],
+    assigned_workers: roles.map(({ role, handle, service_key }) => ({ role, handle, service_key })),
     target: { id, agreements, project_commit: "c".repeat(40) }, paused: false,
     setup: { progress: { state: "ready" } }, phase: "implementing", worker_blockers: [], running_attached_workers: [],
     ...(verification === undefined ? {} : { verification }),
@@ -41201,6 +41405,8 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     test_writer: { tests: { state: "assigned" } },
   });
   const role = (key) => ({
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "builder", handle: `builder-${key}`, service_key: key, active_change_id: "chg-orders",
     state: "working", attention: "none", assignment: "read", has_terminal: true, managed_terminal_ids: [], terminal_managed: true, availability: "running",
   });
@@ -41547,8 +41753,10 @@ export { WorkspaceReloadContext } from "./src/ui";`,
     };
     const stageRoles = [
       { ...role("orders"), availability: "connected" },
-      { ...role("shipments"), state: "error" },
-      { role: "test_writer", handle: "tester", availability: "running", has_terminal: true, managed_terminal_ids: [], terminal_managed: true },
+      { ...role("shipments"), agent_state: { type: "recovery", value: { reason: "session_failed" } } },
+      { role: "test_writer", handle: "tester", availability: "running", has_terminal: true, managed_terminal_ids: [], terminal_managed: true,
+        agent_state: { type: "idle", value: { session: "waiting" } },
+        launch_action: { type: "restart", value: {} } },
     ];
     const renderControls = (targetID, overrides = {}) => {
       serverTarget = targetID;
@@ -41858,6 +42066,7 @@ test("working copy recovery uses tagged roles, names the first exit request when
     target_progress: {
       target: { id: "tgt-1", agreements }, paused: false, phase,
       setup: { progress: { state: "ready" } }, worker_blockers: [],
+      queued_services: [], assigned_workers: [],
     },
   });
 
@@ -43443,7 +43652,7 @@ test("first-use and saved requests offer Start designing, Plan change and a plan
     assert.equal(doc.querySelector("h1").nextElementSibling?.textContent, "The Architect read this request.",
       "the line under the heading says the Architect read the planned request");
     await renderOpened({
-      role: { role: "guide", handle: "guide-1" },
+      role: { role: "guide", handle: "guide-1", agent_state: { type: "idle", value: { session: "waiting" } } },
       subject: { type: "change", value: accepted.change_id },
       state: agentActivityFixture("guide-1", "waiting_to_open", [{ title: "Trace refund caps", status: "in_progress" }]).actor.value.state,
     });
@@ -45304,8 +45513,8 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
         `export { ProjectHome } from "./src/features/project/project-view.tsx";`,
         `export { NeedsYouTray } from "./src/ui/attention.tsx";`,
         `export { architectRefreshRecovery } from "./src/domain/drawing-review.ts";`,
-        `export { canStartRoleInModels } from "./src/domain/roles.ts";`,
-        `export { agentActivityRestartAction } from "./src/domain/activity.ts";`,
+        `export { canStartRoleSession } from "./src/domain/roles.ts";`,
+        `export { agentActivityRestartLabel } from "./src/domain/activity.ts";`,
       ].join("\n"),
       resolveDir: dirname,
       loader: "tsx",
@@ -45322,7 +45531,7 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     require: (id) => id.startsWith("@xterm/") ? {} : uiRequire(id),
     setTimeout, clearTimeout, queueMicrotask, ...runtime,
   });
-  const { ProjectHome, NeedsYouTray, architectRefreshRecovery, canStartRoleInModels, agentActivityRestartAction } = mod.exports;
+  const { ProjectHome, NeedsYouTray, architectRefreshRecovery, canStartRoleSession, agentActivityRestartLabel } = mod.exports;
   const host = document.getElementById("root");
   const root = createRoot(host);
   const commit = "a".repeat(40);
@@ -45330,21 +45539,33 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
   const navigations = [];
 
   const runningGuide = [{
+    agent_state: { type: "working", value: {} },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "architect-1", state: "working", availability: "running", has_terminal: true, managed_terminal_ids: [],
   }];
   const stoppedGuide = [{
+    agent_state: { type: "idle", value: { session: "stopped" } },
+    launch_action: { type: "start", value: {} },
     role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
   }];
   const stoppedTerminalGuide = [{
+    agent_state: { type: "idle", value: { session: "stopped" } },
+    launch_action: { type: "start", value: {} },
     role: "guide", handle: "architect-1", state: "ended", availability: "stopped", has_terminal: true, managed_terminal_ids: [],
   }];
   const failedOpenGuide = [{
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "architect-1", state: "error", availability: "running", has_terminal: true, managed_terminal_ids: [],
   }];
   const failedExitedGuide = [{
+    agent_state: { type: "recovery", value: { reason: "session_failed" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "architect-1", state: "error", availability: "stopped", has_terminal: false, managed_terminal_ids: [],
   }];
   const firstTurnGuide = [{
+    agent_state: { type: "recovery", value: { reason: "first_turn_without_tools" } },
+    launch_action: { type: "restart", value: {} },
     role: "guide", handle: "architect-1", state: "waiting", availability: "running", has_terminal: true, managed_terminal_ids: [],
     terminal_managed: true, first_turn_without_tools: true,
   }];
@@ -45538,14 +45759,14 @@ test("Work and Needs you share linked drawing-review steps and open the exact pr
     // 3b. Shared Models/Activity eligibility owners: failed (open terminal or exited) and
     // first-turn recovery route to Restart in Activity (never Start Architect), notice
     // precedence wins over failed/first-turn, and Needs you avoids competing restart prompts.
-    assert.equal(canStartRoleInModels(stoppedGuide[0]), true);
-    assert.equal(canStartRoleInModels(stoppedTerminalGuide[0]), true);
-    assert.equal(canStartRoleInModels(failedOpenGuide[0]), false);
-    assert.equal(canStartRoleInModels({ ...failedExitedGuide[0], has_terminal: true }), false);
-    assert.equal(agentActivityRestartAction(failedOpenGuide[0], failedOpenActivity[0].work[0].actor.value.state, "Architect"), "Restart");
-    assert.equal(agentActivityRestartAction(failedExitedGuide[0], failedExitedActivity[0].work[0].actor.value.state, "Architect"), "Restart");
-    assert.equal(agentActivityRestartAction(firstTurnGuide[0], firstTurnActivity[0].work[0].actor.value.state, "Architect"), "Restart Architect");
-    assert.equal(agentActivityRestartAction(failedOpenGuide[0], { type: "idle", value: {} }, "Architect"), undefined);
+    assert.equal(canStartRoleSession(stoppedGuide[0]), true);
+    assert.equal(canStartRoleSession(stoppedTerminalGuide[0]), true);
+    assert.equal(canStartRoleSession(failedOpenGuide[0]), false);
+    assert.equal(canStartRoleSession({ ...failedExitedGuide[0], has_terminal: true }), false);
+    assert.equal(agentActivityRestartLabel(failedOpenGuide[0], "Architect"), "Restart");
+    assert.equal(agentActivityRestartLabel(failedExitedGuide[0], "Architect"), "Restart");
+    assert.equal(agentActivityRestartLabel(firstTurnGuide[0], "Architect"), "Restart Architect");
+    assert.equal(agentActivityRestartLabel(stoppedGuide[0], "Architect"), undefined);
     assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(failedOpenGuide, failedOpenActivity))), { kind: "restart", handle: "architect-1", label: "Restart" });
     assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(failedExitedGuide, failedExitedActivity))), { kind: "restart", handle: "architect-1", label: "Restart" });
     assert.deepEqual(JSON.parse(JSON.stringify(architectRefreshRecovery(firstTurnGuide, firstTurnActivity))), { kind: "restart", handle: "architect-1", label: "Restart Architect" });

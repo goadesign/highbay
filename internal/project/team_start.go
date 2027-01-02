@@ -35,6 +35,26 @@ func (e *roleLaunchRefusal) Error() string { return e.cause.Error() }
 
 func (e *roleLaunchRefusal) Unwrap() error { return e.cause }
 
+// launchOptionsRefusal marks an unavailable prelaunch read as a definite
+// refusal. Terminal failures later in the operation can leave its outcome unknown.
+func launchOptionsRefusal(err error) error {
+	var result interface{ GoaErrorName() string }
+	if errors.As(err, &result) && result.GoaErrorName() == "team_unavailable" {
+		return genhighbay.MakeUnavailable(err)
+	}
+	return err
+}
+
+// confirmedRoleLaunchRefusal tells a caller that Core refused to start the
+// requested terminal. Other failures can leave a replacement running.
+func confirmedRoleLaunchRefusal(err error) error {
+	var refused *roleLaunchRefusal
+	if errors.As(err, &refused) {
+		return genhighbay.MakeUnavailable(refused)
+	}
+	return err
+}
+
 // startRole starts a role that had no running session when the caller decided
 // to start it. Core sessions can change independently while Highbay prepares
 // arguments, so the last inventory determines what the start can touch.

@@ -907,6 +907,7 @@ async function collectMetrics(tab, shiftSince = null) {
         shift_since: shiftSince,
         layout_shift_count: shifts.length,
         anchors,
+        needs_you_count: anchors.needs_you === undefined ? "" : clean(document.querySelector("#highbay-needs-you-toggle .workspace-count")?.textContent),
         checklist_count: checklistSteps.length,
         shift_sources: shifts.slice(-4).map((shift) =>
           (shift.value || 0).toFixed(4) + " at " + shift.viewport + ": " + (shift.sources || []).join(", ")),
@@ -1902,7 +1903,7 @@ async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
   if (!before.focused) throw new Error(`Needs you could not focus its first Reply: ${JSON.stringify(before)}`);
   const arrivals = [
     ["queue-follow-up-posted", "Should library cards renew automatically after a move?"],
-    ["queue-terminal-request", "Waiting for input in terminal"],
+    ["queue-terminal-request", "Needs your input"],
     ["queue-proposal-question", "Should members be able to reserve more than one seat?"],
   ];
   const expected = [...before.requests];
@@ -4573,6 +4574,8 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
   if (await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle") !== null')) {
     throw new Error("verify-repair-recovery: the Architect's error needs no action in a completed project");
   }
+  await waitForFiniteAnimations(tab, 'document.getElementById("highbay-agents-models").getAnimations({ subtree: true })',
+    "Models opening on the merged project");
   await waitForPaint(tab);
   const models = await measureAndCaptureViewports(
     tab, captureDir, scenarioName, "reopened-architect-reported-error", viewports, themes
@@ -9186,10 +9189,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const role = document.querySelector('.activity-panel-role[aria-label="Architect"][data-status="stopped"]');
       const status = role?.querySelector(".activity-panel-state");
       const history = status?.querySelector("span")?.textContent.trim() ?? "";
-      return role?.getClientRects().length > 0 && status?.firstChild?.textContent.trim() === "Stopped" &&
+      const actions = Array.from(role?.querySelectorAll("button") ?? [], button => button.textContent.trim());
+      return role?.getClientRects().length > 0 && status?.firstChild?.textContent.trim() === "Stopped before finishing" &&
         /Last report.+Compare expiry options \\(2 of 2\\)/s.test(history) &&
         !role.hasAttribute("data-activity-working") && !role.querySelector(".activity-panel-checklist") &&
-        !Array.from(role.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal");
+        actions.includes("Restart") && !actions.includes("Open terminal");
     })()`);
     if (report.timed_out) {
       const cards = await evaluate(tab, `Array.from(document.querySelectorAll(".activity-panel-role"), role => ({
@@ -9604,7 +9608,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .find(row => row.querySelector("strong").innerText.startsWith("Builder"))`;
       const showsAttention = await evaluate(activityReader, `(() => {
         const row = ${builder};
-        return row?.querySelector(".activity-panel-state").textContent.includes("Needs you") &&
+        return row?.querySelector(".activity-panel-state").textContent.includes("Needs your input") &&
           row.dataset.activityWorking === undefined;
       })()`);
       if (!showsAttention || JSON.stringify(after) !== JSON.stringify(before)) {

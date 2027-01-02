@@ -1355,6 +1355,22 @@ type AgentExecutable struct {
 	Program string
 }
 
+// The agent has no active work that needs its attention. A dated report or
+// completed service check can still be shown as history.
+type AgentIdle struct {
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
+	Session string
+}
+
+// The agent cannot be started or restarted directly from its current workspace
+// entry.
+type AgentLaunchBlocked struct {
+	// The observed assignment, terminal ownership, or launch condition that
+	// prevents the action.
+	Reason string
+}
+
 // Evaluated Goa-AI cost, safety, history, and cache policy for a single agent.
 type AgentPolicy struct {
 	// Scoped agent container identifier.
@@ -1375,6 +1391,14 @@ type AgentPolicy struct {
 	CacheAfterTools bool
 }
 
+// The observed reason an agent cannot continue work Highbay needs it to
+// perform.
+type AgentRecovery struct {
+	// Work needs an agent that did not start, failed to launch, stopped, or missed
+	// Highbay's tools on its first turn.
+	Reason string
+}
+
 // The last accepted report from a role that Highbay does not see working. It
 // describes what the role reported at that time.
 type AgentReport struct {
@@ -1391,6 +1415,30 @@ type AgentReport struct {
 // Saved request the agent reported about.
 type AgentReportSubjectBranchRequest string
 
+// The project owner can confirm ending the observed managed terminals and
+// restarting the exact agent.
+type AgentRestart struct{}
+
+// The project owner can start the registered agent without ending any running
+// program.
+type AgentStart struct{}
+
+// Highbay accepted a start or automatic replacement, or observed the live
+// terminal starting its program.
+type AgentStarting struct{}
+
+// The agent owes work, and Highbay has no confirmed current work or prompt.
+// The owner can inspect the available terminal or use an admitted recovery
+// action.
+type AgentStatusUnavailable struct {
+	// Whether Highbay cannot read the session, the live terminal gave no status,
+	// or competing terminals prevent it from identifying the session.
+	Reason string
+	// Last accepted progress report, with its original time and subject, when the
+	// agent has reported before. It is dated evidence of previous work.
+	LastReport *AgentReport
+}
+
 // Goa-AI selected this agent's export to handle the action.
 type AgentToolWork struct {
 	// Exact compiled identity of the agent that exported the tool.
@@ -1398,6 +1446,10 @@ type AgentToolWork struct {
 	// Name of the exporting agent as declared in the design.
 	Name string
 }
+
+// A current agent turn, foreground process, or pending operation that Highbay
+// observed doing work.
+type AgentWorking struct{}
 
 // The run used the tests Highbay accepted for the change's build, which a
 // separate agent on this machine wrote.
@@ -2341,6 +2393,12 @@ type BuildTargetProgress struct {
 	Paused bool
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorker
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*QueuedServiceWork
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*BuildWorker
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*BuildWorkerBlocker
@@ -5994,6 +6052,13 @@ type PauseBuildPayload struct {
 	TargetID BuildTargetID
 }
 
+// Work bound to a build target that the owner paused. The agent may still have
+// an attached terminal the owner controls.
+type PausedAgentWork struct {
+	// The paused target the owner can resume to continue this work.
+	TargetID BuildTargetID
+}
+
 // The build is paused. After Resume build, the owner can prepare the tests
 // again, or confirm that an earlier preparation's commands ended.
 type PausedBuildResume struct{}
@@ -6499,6 +6564,17 @@ type QuestionEditBranchRevise struct {
 
 // Saved change the question is about.
 type QuestionSubjectBranchChangeID string
+
+// Saved service work that must wait for an available Builder or for Highbay to
+// prepare the build target.
+type QueuedServiceWork struct {
+	// Build target the saved service work belongs to.
+	TargetID BuildTargetID
+	// Service the Builder will work on once it can start.
+	ServiceKey string
+	// The prerequisite holding the service work.
+	Reason string
+}
 
 // ReadAssignedOverlapInputPayload is the payload type of the highbay service
 // read_assigned_overlap_input method.
@@ -7397,6 +7473,9 @@ type RestartForCurrentCommit struct {
 type RestartTeamRolePayload struct {
 	// Registered role whose managed herdr-core terminal is being restarted.
 	Role string
+	// Exact handle the owner selected. A stale handle cannot restart a replacement
+	// agent.
+	AgentHandle string
 	// Optional service slice key when restarting a specific multi-service builder
 	// worker.
 	ServiceKey *string
@@ -9961,6 +10040,17 @@ type TeamRoleProgress struct {
 // Current availability, terminal, activity, and assignment of one registered
 // project role.
 type TeamRoleState struct {
+	// Raw session observation used by Highbay to derive agent_state.
+	State string
+	// Kind of block reported by the terminal, or none when it did not report a
+	// block.
+	Attention string
+	// The agent's current state, derived by Highbay from its work and the observed
+	// session.
+	AgentState AgentState
+	// Action available to the owner for the exact agent and the currently observed
+	// managed terminal set.
+	LaunchAction AgentLaunchAction
 	// Observed terminals Highbay started that still hold this role. The page sends
 	// this list back to authorize ending those sessions. Empty when none hold the
 	// role.
@@ -9989,17 +10079,10 @@ type TeamRoleState struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged bool
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State string
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention string
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -10025,10 +10108,9 @@ type TeamRoleState struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *TeamRoleProgress
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -10103,6 +10185,24 @@ type TerminalInputFrame struct {
 type TerminalOutputFrame struct {
 	// Raw terminal output bytes.
 	Data []byte
+}
+
+// A live agent terminal is waiting for the owner. The reason comes from the
+// terminal's reported block kind.
+type TerminalPrompt struct {
+	// The reported kind of block. Unspecified means the terminal reported a block
+	// without identifying what it asks for.
+	Reason string
+	// Managed terminals accept input in the workspace. Attached terminals accept
+	// input in the owner's own terminal window.
+	Terminal string
+	// The program's reported prompt title, for the project owner.
+	Title *string
+	// The program's reported prompt message, for the project owner.
+	Message *string
+	// When Herdr reports the terminal entered the blocked state. Optional while
+	// Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.
+	Since *string
 }
 
 // Terminal viewport dimensions in character cells.
@@ -13129,6 +13229,52 @@ func validatejsonAgentExecutableTransport(value *jsonAgentExecutableTransport) (
 	return err
 }
 
+// jsonAgentIdleTransport stores JSON fields until they have been validated.
+type jsonAgentIdleTransport struct {
+	// Whether the agent never started, is waiting, reported an error from a live
+	// session, has stopped, or has no current session observation.
+	Session *string `json:"session"`
+}
+
+// validatejsonAgentIdleTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentIdleTransport(value *jsonAgentIdleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Session == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("session", "body"))
+	}
+	if value.Session != nil {
+		if !(*value.Session == "not_started" || *value.Session == "waiting" || *value.Session == "failed" || *value.Session == "stopped" || *value.Session == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.session", *value.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
+		}
+	}
+	return err
+}
+
+// jsonAgentLaunchBlockedTransport stores JSON fields until they have been validated.
+type jsonAgentLaunchBlockedTransport struct {
+	// The observed assignment, terminal ownership, or launch condition that
+	// prevents the action.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonAgentLaunchBlockedTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentLaunchBlockedTransport(value *jsonAgentLaunchBlockedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "attached_session" || *value.Reason == "observation_unavailable" || *value.Reason == "launch_in_progress" || *value.Reason == "no_assignment" || *value.Reason == "operation_owned") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"attached_session", "observation_unavailable", "launch_in_progress", "no_assignment", "operation_owned"}))
+		}
+	}
+	return err
+}
+
 // jsonAgentPolicyTransport stores JSON fields until they have been validated.
 type jsonAgentPolicyTransport struct {
 	// Scoped agent container identifier.
@@ -13177,6 +13323,29 @@ func validatejsonAgentPolicyTransport(value *jsonAgentPolicyTransport) (err erro
 	}
 	if value.CacheAfterTools == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("cache_after_tools", "body"))
+	}
+	return err
+}
+
+// jsonAgentRecoveryTransport stores JSON fields until they have been validated.
+type jsonAgentRecoveryTransport struct {
+	// Work needs an agent that did not start, failed to launch, stopped, or missed
+	// Highbay's tools on its first turn.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonAgentRecoveryTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentRecoveryTransport(value *jsonAgentRecoveryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "not_started" || *value.Reason == "session_failed" || *value.Reason == "launch_failed" || *value.Reason == "first_turn_without_tools" || *value.Reason == "stopped_while_owed" || *value.Reason == "stopped_before_open") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"not_started", "session_failed", "launch_failed", "first_turn_without_tools", "stopped_while_owed", "stopped_before_open"}))
+		}
 	}
 	return err
 }
@@ -13261,6 +13430,73 @@ func validatejsonAgentReportTransport(value *jsonAgentReportTransport) (err erro
 	return err
 }
 
+// jsonAgentRestartTransport stores JSON fields until they have been validated.
+type jsonAgentRestartTransport struct{}
+
+// validatejsonAgentRestartTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentRestartTransport(value *jsonAgentRestartTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonAgentStartTransport stores JSON fields until they have been validated.
+type jsonAgentStartTransport struct{}
+
+// validatejsonAgentStartTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentStartTransport(value *jsonAgentStartTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonAgentStartingTransport stores JSON fields until they have been validated.
+type jsonAgentStartingTransport struct{}
+
+// validatejsonAgentStartingTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentStartingTransport(value *jsonAgentStartingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// jsonAgentStatusUnavailableTransport stores JSON fields until they have been validated.
+type jsonAgentStatusUnavailableTransport struct {
+	// Whether Highbay cannot read the session, the live terminal gave no status,
+	// or competing terminals prevent it from identifying the session.
+	Reason *string `json:"reason"`
+	// Last accepted progress report, with its original time and subject, when the
+	// agent has reported before. It is dated evidence of previous work.
+	LastReport *jsonAgentReportTransport `json:"last_report,omitempty"`
+}
+
+// validatejsonAgentStatusUnavailableTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentStatusUnavailableTransport(value *jsonAgentStatusUnavailableTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "observation_unavailable" || *value.Reason == "no_terminal_status" || *value.Reason == "competing_terminals") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"observation_unavailable", "no_terminal_status", "competing_terminals"}))
+		}
+	}
+	if value.LastReport != nil {
+		if err2 := validatejsonAgentReportTransport(value.LastReport); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // jsonAgentToolWorkTransport stores JSON fields until they have been validated.
 type jsonAgentToolWorkTransport struct {
 	// Exact compiled identity of the agent that exported the tool.
@@ -13290,6 +13526,18 @@ func validatejsonAgentToolWorkTransport(value *jsonAgentToolWorkTransport) (err 
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
 		}
 	}
+	return err
+}
+
+// jsonAgentWorkingTransport stores JSON fields until they have been validated.
+type jsonAgentWorkingTransport struct{}
+
+// validatejsonAgentWorkingTransport checks decoded JSON before it becomes a service value.
+func validatejsonAgentWorkingTransport(value *jsonAgentWorkingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -15953,6 +16201,12 @@ type jsonBuildTargetProgressTransport struct {
 	Paused *bool `json:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*jsonBuildWorkerTransport `json:"running_attached_workers"`
+	// Saved service work waiting for setup or an available Builder. Unassigned
+	// work carries the service key without an agent handle.
+	QueuedServices []*jsonQueuedServiceWorkTransport `json:"queued_services"`
+	// Exact workers with unfinished work on this target, including a Builder asked
+	// to repair a previously checked service.
+	AssignedWorkers []*jsonBuildWorkerTransport `json:"assigned_workers"`
 	// Assigned workers observed unable to continue after setup. An open working
 	// copy review remains visible when the build is paused.
 	WorkerBlockers []*jsonBuildWorkerBlockerTransport `json:"worker_blockers"`
@@ -15990,6 +16244,12 @@ func validatejsonBuildTargetProgressTransport(value *jsonBuildTargetProgressTran
 	if value.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
+	if value.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "body"))
+	}
+	if value.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "body"))
+	}
 	if value.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
@@ -16014,6 +16274,20 @@ func validatejsonBuildTargetProgressTransport(value *jsonBuildTargetProgressTran
 		}
 	}
 	for _, e := range value.RunningAttachedWorkers {
+		if e != nil {
+			if err2 := validatejsonBuildWorkerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.QueuedServices {
+		if e != nil {
+			if err2 := validatejsonQueuedServiceWorkTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.AssignedWorkers {
 		if e != nil {
 			if err2 := validatejsonBuildWorkerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
@@ -18881,8 +19155,8 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "error" || *value.Status == "input" || *value.Status == "first_turn_without_tools") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "error" || *value.Status == "input" || *value.Status == "first_turn_without_tools" || *value.Status == "queued" || *value.Status == "paused" || *value.Status == "status_unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools", "queued", "paused", "status_unavailable"}))
 		}
 	}
 	for _, e := range value.Steps {
@@ -25626,6 +25900,26 @@ func validatejsonPassedDependencyCheckTransport(value *jsonPassedDependencyCheck
 	return err
 }
 
+// jsonPausedAgentWorkTransport stores JSON fields until they have been validated.
+type jsonPausedAgentWorkTransport struct {
+	// The paused target the owner can resume to continue this work.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
+}
+
+// validatejsonPausedAgentWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonPausedAgentWorkTransport(value *jsonPausedAgentWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	return err
+}
+
 // jsonPausedBuildResumeTransport stores JSON fields until they have been validated.
 type jsonPausedBuildResumeTransport struct{}
 
@@ -27151,6 +27445,46 @@ type jsonQuestionSubjectBranchChangeIDTransport string
 func validatejsonQuestionSubjectBranchChangeIDTransport(value jsonQuestionSubjectBranchChangeIDTransport) (err error) {
 	if utf8.RuneCountInString(string(value)) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	return err
+}
+
+// jsonQueuedServiceWorkTransport stores JSON fields until they have been validated.
+type jsonQueuedServiceWorkTransport struct {
+	// Build target the saved service work belongs to.
+	TargetID *jsonBuildTargetIDTransport `json:"target_id"`
+	// Service the Builder will work on once it can start.
+	ServiceKey *string `json:"service_key"`
+	// The prerequisite holding the service work.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonQueuedServiceWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonQueuedServiceWorkTransport(value *jsonQueuedServiceWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "builder_slot" || *value.Reason == "build_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"builder_slot", "build_setup"}))
+		}
 	}
 	return err
 }
@@ -36504,6 +36838,17 @@ func validatejsonTeamRoleProgressTransport(value *jsonTeamRoleProgressTransport)
 
 // jsonTeamRoleStateTransport stores JSON fields until they have been validated.
 type jsonTeamRoleStateTransport struct {
+	// Raw session observation used by Highbay to derive agent_state.
+	State *string `json:"state"`
+	// Kind of block reported by the terminal, or none when it did not report a
+	// block.
+	Attention *string `json:"attention"`
+	// The agent's current state, derived by Highbay from its work and the observed
+	// session.
+	AgentState *jsonAgentStateTransport `json:"agent_state"`
+	// Action available to the owner for the exact agent and the currently observed
+	// managed terminal set.
+	LaunchAction *jsonAgentLaunchActionTransport `json:"launch_action"`
 	// Observed terminals Highbay started that still hold this role. The page sends
 	// this list back to authorize ending those sessions. Empty when none hold the
 	// role.
@@ -36532,17 +36877,10 @@ type jsonTeamRoleStateTransport struct {
 	// interactively; false when has_terminal is a session the user started outside
 	// Highbay (observed passively) or when has_terminal is false.
 	TerminalManaged *bool `json:"terminal_managed"`
-	// Current role state; unknown means herdr-core and Chorus cannot establish it.
-	State *string `json:"state"`
-	// UTC time for the current role state when known. Uses the terminal's recorded
-	// transition time when available, or when Highbay observed the change in the
-	// live terminal stream.
+	// UTC time of the latest observed session transition, when known. Highbay uses
+	// the terminal's recorded time or the time it received the transition in the
+	// live stream.
 	StateSince *string `json:"state_since,omitempty"`
-	// Reported block kind when the role needs the user. A role with unavailable
-	// terminal status has no attention. Only the previous server build sends
-	// silent for a live terminal without a status report. The CLI displays that
-	// role's status as unknown.
-	Attention *string `json:"attention"`
 	// unread when this worker owes an assignment read; nothing_owed when it has
 	// work and owes no read; no_work when the open build needs nothing from it;
 	// unknown when assignments could not be read. The guide has no assignments
@@ -36568,10 +36906,9 @@ type jsonTeamRoleStateTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *teamRoleStateIntTransport `json:"channel_read_seq,omitempty"`
-	// Last checklist this role's program reported, present only while Highbay sees
-	// the role working, or waiting between turns of the build assignment the
-	// checklist belongs to. Activity shows any other report as the role's dated
-	// last report. The state field still describes the terminal's current activity.
+	// Last checklist this role's program reported, present while Highbay sees the
+	// role working or waiting between turns of the assignment the checklist
+	// belongs to. Activity shows other reports as dated history.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 	// Server-owned milestone rows Highbay derived from saved state for this role's
 	// exact current assignment, shown whether or not the role has reported
@@ -36583,6 +36920,18 @@ type jsonTeamRoleStateTransport struct {
 func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Attention == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
+	}
+	if value.AgentState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_state", "body"))
+	}
+	if value.LaunchAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("launch_action", "body"))
 	}
 	if value.ManagedTerminalIDs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "body"))
@@ -36605,14 +36954,87 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.TerminalManaged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("terminal_managed", "body"))
 	}
-	if value.State == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
-	}
-	if value.Attention == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("attention", "body"))
-	}
 	if value.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "not_started" || *value.State == "ended" || *value.State == "starting" || *value.State == "needs_you" || *value.State == "working" || *value.State == "waiting" || *value.State == "error" || *value.State == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
+		}
+	}
+	if value.Attention != nil {
+		if !(*value.Attention == "none" || *value.Attention == "permission" || *value.Attention == "question" || *value.Attention == "auth" || *value.Attention == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *value.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
+		}
+	}
+	if value.AgentState != nil {
+
+		if err2 := value.AgentState.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.AgentState.Kind()) {
+			case "needs_terminal_input":
+				actual, _ := value.AgentState.AsNeedsTerminalInput()
+				if actual != nil {
+					if err2 := validatejsonTerminalPromptTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recovery":
+				actual, _ := value.AgentState.AsRecovery()
+				if actual != nil {
+					if err2 := validatejsonAgentRecoveryTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "queued":
+				actual, _ := value.AgentState.AsQueued()
+				if actual != nil {
+					if err2 := validatejsonQueuedServiceWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "status_unavailable":
+				actual, _ := value.AgentState.AsStatusUnavailable()
+				if actual != nil {
+					if err2 := validatejsonAgentStatusUnavailableTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "paused":
+				actual, _ := value.AgentState.AsPaused()
+				if actual != nil {
+					if err2 := validatejsonPausedAgentWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "idle":
+				actual, _ := value.AgentState.AsIdle()
+				if actual != nil {
+					if err2 := validatejsonAgentIdleTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.LaunchAction != nil {
+
+		if err2 := value.LaunchAction.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.LaunchAction.Kind()) {
+			case "blocked":
+				actual, _ := value.LaunchAction.AsBlocked()
+				if actual != nil {
+					if err2 := validatejsonAgentLaunchBlockedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	for _, e := range value.ManagedTerminalIDs {
 		if utf8.RuneCountInString(e) < 1 {
@@ -36639,18 +37061,8 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
 	}
-	if value.State != nil {
-		if !(*value.State == "not_started" || *value.State == "ended" || *value.State == "starting" || *value.State == "needs_you" || *value.State == "working" || *value.State == "waiting" || *value.State == "error" || *value.State == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-		}
-	}
 	if value.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *value.StateSince, goa.FormatDateTime))
-	}
-	if value.Attention != nil {
-		if !(*value.Attention == "none" || *value.Attention == "permission" || *value.Attention == "question" || *value.Attention == "auth" || *value.Attention == "silent" || *value.Attention == "unknown") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
-		}
 	}
 	if value.Assignment != nil {
 		if !(*value.Assignment == "unread" || *value.Assignment == "nothing_owed" || *value.Assignment == "no_work" || *value.Assignment == "unknown") {
@@ -36976,6 +37388,60 @@ func validatejsonTerminalOutputFrameTransport(value *jsonTerminalOutputFrameTran
 	}
 	if value.Data == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("data", "body"))
+	}
+	return err
+}
+
+// jsonTerminalPromptTransport stores JSON fields until they have been validated.
+type jsonTerminalPromptTransport struct {
+	// The reported kind of block. Unspecified means the terminal reported a block
+	// without identifying what it asks for.
+	Reason *string `json:"reason"`
+	// Managed terminals accept input in the workspace. Attached terminals accept
+	// input in the owner's own terminal window.
+	Terminal *string `json:"terminal"`
+	// The program's reported prompt title, for the project owner.
+	Title *string `json:"title,omitempty"`
+	// The program's reported prompt message, for the project owner.
+	Message *string `json:"message,omitempty"`
+	// When Herdr reports the terminal entered the blocked state. Optional while
+	// Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.
+	Since *string `json:"since,omitempty"`
+}
+
+// validatejsonTerminalPromptTransport checks decoded JSON before it becomes a service value.
+func validatejsonTerminalPromptTransport(value *jsonTerminalPromptTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Terminal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terminal", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "permission" || *value.Reason == "auth" || *value.Reason == "question" || *value.Reason == "unspecified") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"permission", "auth", "question", "unspecified"}))
+		}
+	}
+	if value.Terminal != nil {
+		if !(*value.Terminal == "managed" || *value.Terminal == "attached") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.terminal", *value.Terminal, []any{"managed", "attached"}))
+		}
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 160, false))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 512, false))
+		}
+	}
+	if value.Since != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *value.Since, goa.FormatDateTime))
 	}
 	return err
 }
@@ -43669,6 +44135,30 @@ func validateAgentExecutableOriginal(value *AgentExecutable) (err error) {
 	return err
 }
 
+// validateAgentIdleOriginal checks the original typed value before JSON conversion.
+func validateAgentIdleOriginal(value *AgentIdle) (err error) {
+	if !(value.Session == "not_started" || value.Session == "waiting" || value.Session == "failed" || value.Session == "stopped" || value.Session == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.session", value.Session, []any{"not_started", "waiting", "failed", "stopped", "unknown"}))
+	}
+	return err
+}
+
+// validateAgentLaunchBlockedOriginal checks the original typed value before JSON conversion.
+func validateAgentLaunchBlockedOriginal(value *AgentLaunchBlocked) (err error) {
+	if !(value.Reason == "attached_session" || value.Reason == "observation_unavailable" || value.Reason == "launch_in_progress" || value.Reason == "no_assignment" || value.Reason == "operation_owned") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"attached_session", "observation_unavailable", "launch_in_progress", "no_assignment", "operation_owned"}))
+	}
+	return err
+}
+
+// validateAgentRecoveryOriginal checks the original typed value before JSON conversion.
+func validateAgentRecoveryOriginal(value *AgentRecovery) (err error) {
+	if !(value.Reason == "not_started" || value.Reason == "session_failed" || value.Reason == "launch_failed" || value.Reason == "first_turn_without_tools" || value.Reason == "stopped_while_owed" || value.Reason == "stopped_before_open") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"not_started", "session_failed", "launch_failed", "first_turn_without_tools", "stopped_while_owed", "stopped_before_open"}))
+	}
+	return err
+}
+
 // validateAgentReportOriginal checks the original typed value before JSON conversion.
 func validateAgentReportOriginal(value *AgentReport) (err error) {
 	if value.Steps == nil {
@@ -43730,6 +44220,19 @@ func validateProgressStepOriginal(value *ProgressStep) (err error) {
 		}
 		if utf8.RuneCountInString(*value.Detail) > 160 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
+		}
+	}
+	return err
+}
+
+// validateAgentStatusUnavailableOriginal checks the original typed value before JSON conversion.
+func validateAgentStatusUnavailableOriginal(value *AgentStatusUnavailable) (err error) {
+	if !(value.Reason == "observation_unavailable" || value.Reason == "no_terminal_status" || value.Reason == "competing_terminals") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"observation_unavailable", "no_terminal_status", "competing_terminals"}))
+	}
+	if value.LastReport != nil {
+		if err2 := validateAgentReportOriginal(value.LastReport); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -45988,6 +46491,12 @@ func validateBuildTargetProgressOriginal(value *BuildTargetProgress) (err error)
 	if value.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "value"))
 	}
+	if value.QueuedServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("queued_services", "value"))
+	}
+	if value.AssignedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assigned_workers", "value"))
+	}
 	if value.WorkerBlockers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "value"))
 	}
@@ -46010,6 +46519,20 @@ func validateBuildTargetProgressOriginal(value *BuildTargetProgress) (err error)
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.phase", value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_unreadable", "verification_failed", "repairing", "review_ready"}))
 	}
 	for _, e := range value.RunningAttachedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.QueuedServices {
+		if e != nil {
+			if err2 := validateQueuedServiceWorkOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.AssignedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
@@ -46106,6 +46629,18 @@ func validateBuildWorkerOriginal(value *BuildWorker) (err error) {
 		if utf8.RuneCountInString(*value.ServiceKey) > 128 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 128, false))
 		}
+	}
+	return err
+}
+
+// validateQueuedServiceWorkOriginal checks the original typed value before JSON conversion.
+func validateQueuedServiceWorkOriginal(value *QueuedServiceWork) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
+	if utf8.RuneCountInString(value.ServiceKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", value.ServiceKey, utf8.RuneCountInString(value.ServiceKey), 1, true))
+	}
+	if !(value.Reason == "builder_slot" || value.Reason == "build_setup") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"builder_slot", "build_setup"}))
 	}
 	return err
 }
@@ -49298,8 +49833,8 @@ func validateCurrentAgentActivityOriginal(value *CurrentAgentActivity) (err erro
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "value"))
 	}
-	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "error" || value.Status == "input" || value.Status == "first_turn_without_tools") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools"}))
+	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "error" || value.Status == "input" || value.Status == "first_turn_without_tools" || value.Status == "queued" || value.Status == "paused" || value.Status == "status_unavailable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "error", "input", "first_turn_without_tools", "queued", "paused", "status_unavailable"}))
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -51136,6 +51671,12 @@ func validateOriginalBriefOriginal(value *OriginalBrief) (err error) {
 // validateOwedProposalReviewOriginal checks the original typed value before JSON conversion.
 func validateOwedProposalReviewOriginal(value *OwedProposalReview) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.review_id", string(value.ReviewID), "^review_[a-z2-7]{26}$"))
+	return err
+}
+
+// validatePausedAgentWorkOriginal checks the original typed value before JSON conversion.
+func validatePausedAgentWorkOriginal(value *PausedAgentWork) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.target_id", string(value.TargetID), "^[0-9a-f]{32}$"))
 	return err
 }
 
@@ -54550,9 +55091,85 @@ func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 
 // validateTeamRoleStateOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
+	if value.AgentState.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agent_state", "value"))
+	}
+	if value.LaunchAction.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("launch_action", "value"))
+	}
 	if value.ManagedTerminalIDs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("managed_terminal_ids", "value"))
 	}
+	if !(value.State == "not_started" || value.State == "ended" || value.State == "starting" || value.State == "needs_you" || value.State == "working" || value.State == "waiting" || value.State == "error" || value.State == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
+	}
+	if !(value.Attention == "none" || value.Attention == "permission" || value.Attention == "question" || value.Attention == "auth" || value.Attention == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attention", value.Attention, []any{"none", "permission", "question", "auth", "unknown"}))
+	}
+
+	if err2 := value.AgentState.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.AgentState.Kind()) {
+		case "needs_terminal_input":
+			actual, _ := value.AgentState.AsNeedsTerminalInput()
+			if actual != nil {
+				if err2 := validateTerminalPromptOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "recovery":
+			actual, _ := value.AgentState.AsRecovery()
+			if actual != nil {
+				if err2 := validateAgentRecoveryOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "queued":
+			actual, _ := value.AgentState.AsQueued()
+			if actual != nil {
+				if err2 := validateQueuedServiceWorkOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "status_unavailable":
+			actual, _ := value.AgentState.AsStatusUnavailable()
+			if actual != nil {
+				if err2 := validateAgentStatusUnavailableOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "paused":
+			actual, _ := value.AgentState.AsPaused()
+			if actual != nil {
+				if err2 := validatePausedAgentWorkOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "idle":
+			actual, _ := value.AgentState.AsIdle()
+			if actual != nil {
+				if err2 := validateAgentIdleOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	if err2 := value.LaunchAction.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.LaunchAction.Kind()) {
+		case "blocked":
+			actual, _ := value.LaunchAction.AsBlocked()
+			if actual != nil {
+				if err2 := validateAgentLaunchBlockedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	for _, e := range value.ManagedTerminalIDs {
 		if utf8.RuneCountInString(e) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.managed_terminal_ids[*]", e, utf8.RuneCountInString(e), 1, true))
@@ -54574,14 +55191,8 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
 		}
 	}
-	if !(value.State == "not_started" || value.State == "ended" || value.State == "starting" || value.State == "needs_you" || value.State == "working" || value.State == "waiting" || value.State == "error" || value.State == "unknown") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
-	}
 	if value.StateSince != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("value.state_since", *value.StateSince, goa.FormatDateTime))
-	}
-	if !(value.Attention == "none" || value.Attention == "permission" || value.Attention == "question" || value.Attention == "auth" || value.Attention == "silent" || value.Attention == "unknown") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attention", value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
 	}
 	if !(value.Assignment == "unread" || value.Assignment == "nothing_owed" || value.Assignment == "no_work" || value.Assignment == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.assignment", value.Assignment, []any{"unread", "nothing_owed", "no_work", "unknown"}))
@@ -54629,6 +55240,30 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// validateTerminalPromptOriginal checks the original typed value before JSON conversion.
+func validateTerminalPromptOriginal(value *TerminalPrompt) (err error) {
+	if !(value.Reason == "permission" || value.Reason == "auth" || value.Reason == "question" || value.Reason == "unspecified") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"permission", "auth", "question", "unspecified"}))
+	}
+	if !(value.Terminal == "managed" || value.Terminal == "attached") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.terminal", value.Terminal, []any{"managed", "attached"}))
+	}
+	if value.Title != nil {
+		if utf8.RuneCountInString(*value.Title) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", *value.Title, utf8.RuneCountInString(*value.Title), 160, false))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.message", *value.Message, utf8.RuneCountInString(*value.Message), 512, false))
+		}
+	}
+	if value.Since != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.since", *value.Since, goa.FormatDateTime))
 	}
 	return err
 }
@@ -57344,6 +57979,192 @@ func (u *jsonAgentActivityStateTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonAgentLaunchActionTransport stores exactly one selected Goa OneOf branch.
+type jsonAgentLaunchActionTransport struct {
+	kind    jsonAgentLaunchActionTransportKind
+	Start   *jsonAgentStartTransport
+	Restart *jsonAgentRestartTransport
+	Blocked *jsonAgentLaunchBlockedTransport
+}
+
+// jsonAgentLaunchActionTransportKind identifies the selected branch of jsonAgentLaunchActionTransport.
+type jsonAgentLaunchActionTransportKind string
+
+const (
+	jsonAgentLaunchActionTransportKindStart   jsonAgentLaunchActionTransportKind = "start"
+	jsonAgentLaunchActionTransportKindRestart jsonAgentLaunchActionTransportKind = "restart"
+	jsonAgentLaunchActionTransportKindBlocked jsonAgentLaunchActionTransportKind = "blocked"
+)
+
+// Kind returns the selected branch.
+func (u jsonAgentLaunchActionTransport) Kind() jsonAgentLaunchActionTransportKind {
+	return u.kind
+}
+
+// newjsonAgentLaunchActionTransportStart creates jsonAgentLaunchActionTransport with its start branch selected.
+func newjsonAgentLaunchActionTransportStart(value *jsonAgentStartTransport) jsonAgentLaunchActionTransport {
+	return jsonAgentLaunchActionTransport{kind: jsonAgentLaunchActionTransportKindStart, Start: value}
+}
+
+// AsStart returns the start branch when it is selected.
+func (u jsonAgentLaunchActionTransport) AsStart() (_ *jsonAgentStartTransport, ok bool) {
+	if u.kind != jsonAgentLaunchActionTransportKindStart {
+		return
+	}
+	return u.Start, true
+}
+
+// SetStart selects the start branch.
+func (u *jsonAgentLaunchActionTransport) SetStart(value *jsonAgentStartTransport) {
+	u.kind = jsonAgentLaunchActionTransportKindStart
+	u.Start = value
+}
+
+// newjsonAgentLaunchActionTransportRestart creates jsonAgentLaunchActionTransport with its restart branch selected.
+func newjsonAgentLaunchActionTransportRestart(value *jsonAgentRestartTransport) jsonAgentLaunchActionTransport {
+	return jsonAgentLaunchActionTransport{kind: jsonAgentLaunchActionTransportKindRestart, Restart: value}
+}
+
+// AsRestart returns the restart branch when it is selected.
+func (u jsonAgentLaunchActionTransport) AsRestart() (_ *jsonAgentRestartTransport, ok bool) {
+	if u.kind != jsonAgentLaunchActionTransportKindRestart {
+		return
+	}
+	return u.Restart, true
+}
+
+// SetRestart selects the restart branch.
+func (u *jsonAgentLaunchActionTransport) SetRestart(value *jsonAgentRestartTransport) {
+	u.kind = jsonAgentLaunchActionTransportKindRestart
+	u.Restart = value
+}
+
+// newjsonAgentLaunchActionTransportBlocked creates jsonAgentLaunchActionTransport with its blocked branch selected.
+func newjsonAgentLaunchActionTransportBlocked(value *jsonAgentLaunchBlockedTransport) jsonAgentLaunchActionTransport {
+	return jsonAgentLaunchActionTransport{kind: jsonAgentLaunchActionTransportKindBlocked, Blocked: value}
+}
+
+// AsBlocked returns the blocked branch when it is selected.
+func (u jsonAgentLaunchActionTransport) AsBlocked() (_ *jsonAgentLaunchBlockedTransport, ok bool) {
+	if u.kind != jsonAgentLaunchActionTransportKindBlocked {
+		return
+	}
+	return u.Blocked, true
+}
+
+// SetBlocked selects the blocked branch.
+func (u *jsonAgentLaunchActionTransport) SetBlocked(value *jsonAgentLaunchBlockedTransport) {
+	u.kind = jsonAgentLaunchActionTransportKindBlocked
+	u.Blocked = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonAgentLaunchActionTransport) Validate() error {
+	switch u.kind {
+	case jsonAgentLaunchActionTransportKindStart:
+		if u.Start == nil {
+			return goa.MissingFieldError("value", "jsonAgentLaunchActionTransport")
+		}
+		return nil
+	case jsonAgentLaunchActionTransportKindRestart:
+		if u.Restart == nil {
+			return goa.MissingFieldError("value", "jsonAgentLaunchActionTransport")
+		}
+		return nil
+	case jsonAgentLaunchActionTransportKindBlocked:
+		if u.Blocked == nil {
+			return goa.MissingFieldError("value", "jsonAgentLaunchActionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonAgentLaunchActionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAgentLaunchActionTransportKindStart), string(jsonAgentLaunchActionTransportKindRestart), string(jsonAgentLaunchActionTransportKindBlocked)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonAgentLaunchActionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonAgentLaunchActionTransportKindStart:
+		value = u.Start
+	case jsonAgentLaunchActionTransportKindRestart:
+		value = u.Restart
+	case jsonAgentLaunchActionTransportKindBlocked:
+		value = u.Blocked
+	default:
+		return nil, fmt.Errorf("unexpected jsonAgentLaunchActionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonAgentLaunchActionTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonAgentLaunchActionTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonAgentLaunchActionTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonAgentLaunchActionTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonAgentLaunchActionTransportKindStart):
+		var value *jsonAgentStartTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentLaunchActionTransportKindStart
+		u.Start = value
+	case string(jsonAgentLaunchActionTransportKindRestart):
+		var value *jsonAgentRestartTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentLaunchActionTransportKindRestart
+		u.Restart = value
+	case string(jsonAgentLaunchActionTransportKindBlocked):
+		var value *jsonAgentLaunchBlockedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentLaunchActionTransportKindBlocked
+		u.Blocked = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAgentLaunchActionTransportKindStart), string(jsonAgentLaunchActionTransportKindRestart), string(jsonAgentLaunchActionTransportKindBlocked)})
+	}
+	return u.Validate()
+}
+
 // jsonAgentReportSubjectTransport stores exactly one selected Goa OneOf branch.
 type jsonAgentReportSubjectTransport struct {
 	kind    jsonAgentReportSubjectTransportKind
@@ -57523,6 +58344,377 @@ func (u *jsonAgentReportSubjectTransport) UnmarshalJSON(data []byte) error {
 		u.Build = value
 	default:
 		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAgentReportSubjectTransportKindProject), string(jsonAgentReportSubjectTransportKindRequest), string(jsonAgentReportSubjectTransportKindBuild)})
+	}
+	return u.Validate()
+}
+
+// jsonAgentStateTransport stores exactly one selected Goa OneOf branch.
+type jsonAgentStateTransport struct {
+	kind               jsonAgentStateTransportKind
+	NeedsTerminalInput *jsonTerminalPromptTransport
+	Recovery           *jsonAgentRecoveryTransport
+	Starting           *jsonAgentStartingTransport
+	Working            *jsonAgentWorkingTransport
+	Queued             *jsonQueuedServiceWorkTransport
+	StatusUnavailable  *jsonAgentStatusUnavailableTransport
+	Paused             *jsonPausedAgentWorkTransport
+	Idle               *jsonAgentIdleTransport
+}
+
+// jsonAgentStateTransportKind identifies the selected branch of jsonAgentStateTransport.
+type jsonAgentStateTransportKind string
+
+const (
+	jsonAgentStateTransportKindNeedsTerminalInput jsonAgentStateTransportKind = "needs_terminal_input"
+	jsonAgentStateTransportKindRecovery           jsonAgentStateTransportKind = "recovery"
+	jsonAgentStateTransportKindStarting           jsonAgentStateTransportKind = "starting"
+	jsonAgentStateTransportKindWorking            jsonAgentStateTransportKind = "working"
+	jsonAgentStateTransportKindQueued             jsonAgentStateTransportKind = "queued"
+	jsonAgentStateTransportKindStatusUnavailable  jsonAgentStateTransportKind = "status_unavailable"
+	jsonAgentStateTransportKindPaused             jsonAgentStateTransportKind = "paused"
+	jsonAgentStateTransportKindIdle               jsonAgentStateTransportKind = "idle"
+)
+
+// Kind returns the selected branch.
+func (u jsonAgentStateTransport) Kind() jsonAgentStateTransportKind {
+	return u.kind
+}
+
+// newjsonAgentStateTransportNeedsTerminalInput creates jsonAgentStateTransport with its needs_terminal_input branch selected.
+func newjsonAgentStateTransportNeedsTerminalInput(value *jsonTerminalPromptTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindNeedsTerminalInput, NeedsTerminalInput: value}
+}
+
+// AsNeedsTerminalInput returns the needs_terminal_input branch when it is selected.
+func (u jsonAgentStateTransport) AsNeedsTerminalInput() (_ *jsonTerminalPromptTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindNeedsTerminalInput {
+		return
+	}
+	return u.NeedsTerminalInput, true
+}
+
+// SetNeedsTerminalInput selects the needs_terminal_input branch.
+func (u *jsonAgentStateTransport) SetNeedsTerminalInput(value *jsonTerminalPromptTransport) {
+	u.kind = jsonAgentStateTransportKindNeedsTerminalInput
+	u.NeedsTerminalInput = value
+}
+
+// newjsonAgentStateTransportRecovery creates jsonAgentStateTransport with its recovery branch selected.
+func newjsonAgentStateTransportRecovery(value *jsonAgentRecoveryTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindRecovery, Recovery: value}
+}
+
+// AsRecovery returns the recovery branch when it is selected.
+func (u jsonAgentStateTransport) AsRecovery() (_ *jsonAgentRecoveryTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindRecovery {
+		return
+	}
+	return u.Recovery, true
+}
+
+// SetRecovery selects the recovery branch.
+func (u *jsonAgentStateTransport) SetRecovery(value *jsonAgentRecoveryTransport) {
+	u.kind = jsonAgentStateTransportKindRecovery
+	u.Recovery = value
+}
+
+// newjsonAgentStateTransportStarting creates jsonAgentStateTransport with its starting branch selected.
+func newjsonAgentStateTransportStarting(value *jsonAgentStartingTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindStarting, Starting: value}
+}
+
+// AsStarting returns the starting branch when it is selected.
+func (u jsonAgentStateTransport) AsStarting() (_ *jsonAgentStartingTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindStarting {
+		return
+	}
+	return u.Starting, true
+}
+
+// SetStarting selects the starting branch.
+func (u *jsonAgentStateTransport) SetStarting(value *jsonAgentStartingTransport) {
+	u.kind = jsonAgentStateTransportKindStarting
+	u.Starting = value
+}
+
+// newjsonAgentStateTransportWorking creates jsonAgentStateTransport with its working branch selected.
+func newjsonAgentStateTransportWorking(value *jsonAgentWorkingTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindWorking, Working: value}
+}
+
+// AsWorking returns the working branch when it is selected.
+func (u jsonAgentStateTransport) AsWorking() (_ *jsonAgentWorkingTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindWorking {
+		return
+	}
+	return u.Working, true
+}
+
+// SetWorking selects the working branch.
+func (u *jsonAgentStateTransport) SetWorking(value *jsonAgentWorkingTransport) {
+	u.kind = jsonAgentStateTransportKindWorking
+	u.Working = value
+}
+
+// newjsonAgentStateTransportQueued creates jsonAgentStateTransport with its queued branch selected.
+func newjsonAgentStateTransportQueued(value *jsonQueuedServiceWorkTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindQueued, Queued: value}
+}
+
+// AsQueued returns the queued branch when it is selected.
+func (u jsonAgentStateTransport) AsQueued() (_ *jsonQueuedServiceWorkTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindQueued {
+		return
+	}
+	return u.Queued, true
+}
+
+// SetQueued selects the queued branch.
+func (u *jsonAgentStateTransport) SetQueued(value *jsonQueuedServiceWorkTransport) {
+	u.kind = jsonAgentStateTransportKindQueued
+	u.Queued = value
+}
+
+// newjsonAgentStateTransportStatusUnavailable creates jsonAgentStateTransport with its status_unavailable branch selected.
+func newjsonAgentStateTransportStatusUnavailable(value *jsonAgentStatusUnavailableTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindStatusUnavailable, StatusUnavailable: value}
+}
+
+// AsStatusUnavailable returns the status_unavailable branch when it is selected.
+func (u jsonAgentStateTransport) AsStatusUnavailable() (_ *jsonAgentStatusUnavailableTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindStatusUnavailable {
+		return
+	}
+	return u.StatusUnavailable, true
+}
+
+// SetStatusUnavailable selects the status_unavailable branch.
+func (u *jsonAgentStateTransport) SetStatusUnavailable(value *jsonAgentStatusUnavailableTransport) {
+	u.kind = jsonAgentStateTransportKindStatusUnavailable
+	u.StatusUnavailable = value
+}
+
+// newjsonAgentStateTransportPaused creates jsonAgentStateTransport with its paused branch selected.
+func newjsonAgentStateTransportPaused(value *jsonPausedAgentWorkTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindPaused, Paused: value}
+}
+
+// AsPaused returns the paused branch when it is selected.
+func (u jsonAgentStateTransport) AsPaused() (_ *jsonPausedAgentWorkTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindPaused {
+		return
+	}
+	return u.Paused, true
+}
+
+// SetPaused selects the paused branch.
+func (u *jsonAgentStateTransport) SetPaused(value *jsonPausedAgentWorkTransport) {
+	u.kind = jsonAgentStateTransportKindPaused
+	u.Paused = value
+}
+
+// newjsonAgentStateTransportIdle creates jsonAgentStateTransport with its idle branch selected.
+func newjsonAgentStateTransportIdle(value *jsonAgentIdleTransport) jsonAgentStateTransport {
+	return jsonAgentStateTransport{kind: jsonAgentStateTransportKindIdle, Idle: value}
+}
+
+// AsIdle returns the idle branch when it is selected.
+func (u jsonAgentStateTransport) AsIdle() (_ *jsonAgentIdleTransport, ok bool) {
+	if u.kind != jsonAgentStateTransportKindIdle {
+		return
+	}
+	return u.Idle, true
+}
+
+// SetIdle selects the idle branch.
+func (u *jsonAgentStateTransport) SetIdle(value *jsonAgentIdleTransport) {
+	u.kind = jsonAgentStateTransportKindIdle
+	u.Idle = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonAgentStateTransport) Validate() error {
+	switch u.kind {
+	case jsonAgentStateTransportKindNeedsTerminalInput:
+		if u.NeedsTerminalInput == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case jsonAgentStateTransportKindRecovery:
+		if u.Recovery == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case jsonAgentStateTransportKindStarting:
+		if u.Starting == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case jsonAgentStateTransportKindWorking:
+		if u.Working == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case jsonAgentStateTransportKindQueued:
+		if u.Queued == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case jsonAgentStateTransportKindStatusUnavailable:
+		if u.StatusUnavailable == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case jsonAgentStateTransportKindPaused:
+		if u.Paused == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case jsonAgentStateTransportKindIdle:
+		if u.Idle == nil {
+			return goa.MissingFieldError("value", "jsonAgentStateTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonAgentStateTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAgentStateTransportKindNeedsTerminalInput), string(jsonAgentStateTransportKindRecovery), string(jsonAgentStateTransportKindStarting), string(jsonAgentStateTransportKindWorking), string(jsonAgentStateTransportKindQueued), string(jsonAgentStateTransportKindStatusUnavailable), string(jsonAgentStateTransportKindPaused), string(jsonAgentStateTransportKindIdle)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonAgentStateTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonAgentStateTransportKindNeedsTerminalInput:
+		value = u.NeedsTerminalInput
+	case jsonAgentStateTransportKindRecovery:
+		value = u.Recovery
+	case jsonAgentStateTransportKindStarting:
+		value = u.Starting
+	case jsonAgentStateTransportKindWorking:
+		value = u.Working
+	case jsonAgentStateTransportKindQueued:
+		value = u.Queued
+	case jsonAgentStateTransportKindStatusUnavailable:
+		value = u.StatusUnavailable
+	case jsonAgentStateTransportKindPaused:
+		value = u.Paused
+	case jsonAgentStateTransportKindIdle:
+		value = u.Idle
+	default:
+		return nil, fmt.Errorf("unexpected jsonAgentStateTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonAgentStateTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonAgentStateTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonAgentStateTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonAgentStateTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonAgentStateTransportKindNeedsTerminalInput):
+		var value *jsonTerminalPromptTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindNeedsTerminalInput
+		u.NeedsTerminalInput = value
+	case string(jsonAgentStateTransportKindRecovery):
+		var value *jsonAgentRecoveryTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindRecovery
+		u.Recovery = value
+	case string(jsonAgentStateTransportKindStarting):
+		var value *jsonAgentStartingTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindStarting
+		u.Starting = value
+	case string(jsonAgentStateTransportKindWorking):
+		var value *jsonAgentWorkingTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindWorking
+		u.Working = value
+	case string(jsonAgentStateTransportKindQueued):
+		var value *jsonQueuedServiceWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindQueued
+		u.Queued = value
+	case string(jsonAgentStateTransportKindStatusUnavailable):
+		var value *jsonAgentStatusUnavailableTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindStatusUnavailable
+		u.StatusUnavailable = value
+	case string(jsonAgentStateTransportKindPaused):
+		var value *jsonPausedAgentWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindPaused
+		u.Paused = value
+	case string(jsonAgentStateTransportKindIdle):
+		var value *jsonAgentIdleTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentStateTransportKindIdle
+		u.Idle = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAgentStateTransportKindNeedsTerminalInput), string(jsonAgentStateTransportKindRecovery), string(jsonAgentStateTransportKindStarting), string(jsonAgentStateTransportKindWorking), string(jsonAgentStateTransportKindQueued), string(jsonAgentStateTransportKindStatusUnavailable), string(jsonAgentStateTransportKindPaused), string(jsonAgentStateTransportKindIdle)})
 	}
 	return u.Validate()
 }
@@ -77153,6 +78345,172 @@ func DecodeAgentExecutable(data []byte) (out *AgentExecutable, err error) {
 	return out, nil
 }
 
+// EncodeAgentIdle turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentIdle(in *AgentIdle) ([]byte, error) {
+	if err := checkAgentIdleValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentIdle JSON: %w", err)
+	}
+	if err := validateAgentIdleOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgentIdle value: %w", err)
+	}
+	var body *jsonAgentIdleTransport
+	{
+		body = &jsonAgentIdleTransport{
+			Session: &in.Session,
+		}
+	}
+	if err := validatejsonAgentIdleTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentIdle JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentIdle JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentIdleValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentIdleValue(in *AgentIdle) error {
+	if err := checkAgentIdleValue(in); err != nil {
+		return fmt.Errorf("validate AgentIdle value: %w", err)
+	}
+	if err := validateAgentIdleOriginal(in); err != nil {
+		return fmt.Errorf("validate AgentIdle value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentIdle")
+	}
+
+	var body *jsonAgentIdleTransport
+	{
+		body = &jsonAgentIdleTransport{
+			Session: &in.Session,
+		}
+	}
+	if err := validatejsonAgentIdleTransport(body); err != nil {
+		return fmt.Errorf("validate AgentIdle value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentIdle checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentIdle(data []byte) (out *AgentIdle, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentIdle JSON: %w", err)
+	}
+	if err := validateAgentIdleJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentIdle JSON: %w", err)
+	}
+	var body *jsonAgentIdleTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentIdle JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentIdle JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentIdle JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentIdleTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentIdle JSON: %w", err)
+	}
+	{
+		out = &AgentIdle{
+			Session: *body.Session,
+		}
+	}
+	return out, nil
+}
+
+// EncodeAgentLaunchBlocked turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentLaunchBlocked(in *AgentLaunchBlocked) ([]byte, error) {
+	if err := checkAgentLaunchBlockedValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentLaunchBlocked JSON: %w", err)
+	}
+	if err := validateAgentLaunchBlockedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgentLaunchBlocked value: %w", err)
+	}
+	var body *jsonAgentLaunchBlockedTransport
+	{
+		body = &jsonAgentLaunchBlockedTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonAgentLaunchBlockedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentLaunchBlocked JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentLaunchBlocked JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentLaunchBlockedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentLaunchBlockedValue(in *AgentLaunchBlocked) error {
+	if err := checkAgentLaunchBlockedValue(in); err != nil {
+		return fmt.Errorf("validate AgentLaunchBlocked value: %w", err)
+	}
+	if err := validateAgentLaunchBlockedOriginal(in); err != nil {
+		return fmt.Errorf("validate AgentLaunchBlocked value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentLaunchBlocked")
+	}
+
+	var body *jsonAgentLaunchBlockedTransport
+	{
+		body = &jsonAgentLaunchBlockedTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonAgentLaunchBlockedTransport(body); err != nil {
+		return fmt.Errorf("validate AgentLaunchBlocked value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentLaunchBlocked checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentLaunchBlocked(data []byte) (out *AgentLaunchBlocked, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentLaunchBlocked JSON: %w", err)
+	}
+	if err := validateAgentLaunchBlockedJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentLaunchBlocked JSON: %w", err)
+	}
+	var body *jsonAgentLaunchBlockedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentLaunchBlocked JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentLaunchBlocked JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentLaunchBlocked JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentLaunchBlockedTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentLaunchBlocked JSON: %w", err)
+	}
+	{
+		out = &AgentLaunchBlocked{
+			Reason: *body.Reason,
+		}
+	}
+	return out, nil
+}
+
 // EncodeAgentPolicy turns a service value into JSON using the field names in the Goa design.
 func EncodeAgentPolicy(in *AgentPolicy) ([]byte, error) {
 	if err := checkAgentPolicyValue(in); err != nil {
@@ -77256,6 +78614,89 @@ func DecodeAgentPolicy(data []byte) (out *AgentPolicy, err error) {
 			KeepRecentTurns:     int(*body.KeepRecentTurns),
 			CacheAfterSystem:    *body.CacheAfterSystem,
 			CacheAfterTools:     *body.CacheAfterTools,
+		}
+	}
+	return out, nil
+}
+
+// EncodeAgentRecovery turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentRecovery(in *AgentRecovery) ([]byte, error) {
+	if err := checkAgentRecoveryValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentRecovery JSON: %w", err)
+	}
+	if err := validateAgentRecoveryOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgentRecovery value: %w", err)
+	}
+	var body *jsonAgentRecoveryTransport
+	{
+		body = &jsonAgentRecoveryTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonAgentRecoveryTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentRecovery JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentRecovery JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentRecoveryValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentRecoveryValue(in *AgentRecovery) error {
+	if err := checkAgentRecoveryValue(in); err != nil {
+		return fmt.Errorf("validate AgentRecovery value: %w", err)
+	}
+	if err := validateAgentRecoveryOriginal(in); err != nil {
+		return fmt.Errorf("validate AgentRecovery value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentRecovery")
+	}
+
+	var body *jsonAgentRecoveryTransport
+	{
+		body = &jsonAgentRecoveryTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonAgentRecoveryTransport(body); err != nil {
+		return fmt.Errorf("validate AgentRecovery value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentRecovery checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentRecovery(data []byte) (out *AgentRecovery, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentRecovery JSON: %w", err)
+	}
+	if err := validateAgentRecoveryJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentRecovery JSON: %w", err)
+	}
+	var body *jsonAgentRecoveryTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentRecovery JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentRecovery JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentRecovery JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentRecoveryTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentRecovery JSON: %w", err)
+	}
+	{
+		out = &AgentRecovery{
+			Reason: *body.Reason,
 		}
 	}
 	return out, nil
@@ -77456,6 +78897,311 @@ func DecodeAgentReport(data []byte) (out *AgentReport, err error) {
 	return out, nil
 }
 
+// EncodeAgentRestart turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentRestart(in *AgentRestart) ([]byte, error) {
+	if err := checkAgentRestartValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentRestart JSON: %w", err)
+	}
+	var body *jsonAgentRestartTransport
+	{
+		body = &jsonAgentRestartTransport{}
+	}
+	if err := validatejsonAgentRestartTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentRestart JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentRestart JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentRestartValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentRestartValue(in *AgentRestart) error {
+	if err := checkAgentRestartValue(in); err != nil {
+		return fmt.Errorf("validate AgentRestart value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentRestart")
+	}
+
+	var body *jsonAgentRestartTransport
+	{
+		body = &jsonAgentRestartTransport{}
+	}
+	if err := validatejsonAgentRestartTransport(body); err != nil {
+		return fmt.Errorf("validate AgentRestart value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentRestart checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentRestart(data []byte) (out *AgentRestart, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentRestart JSON: %w", err)
+	}
+	if err := validateAgentRestartJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentRestart JSON: %w", err)
+	}
+	var body *jsonAgentRestartTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentRestart JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentRestart JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentRestart JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentRestartTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentRestart JSON: %w", err)
+	}
+	{
+		out = &AgentRestart{}
+	}
+	return out, nil
+}
+
+// EncodeAgentStart turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentStart(in *AgentStart) ([]byte, error) {
+	if err := checkAgentStartValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentStart JSON: %w", err)
+	}
+	var body *jsonAgentStartTransport
+	{
+		body = &jsonAgentStartTransport{}
+	}
+	if err := validatejsonAgentStartTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentStart JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentStart JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentStartValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentStartValue(in *AgentStart) error {
+	if err := checkAgentStartValue(in); err != nil {
+		return fmt.Errorf("validate AgentStart value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentStart")
+	}
+
+	var body *jsonAgentStartTransport
+	{
+		body = &jsonAgentStartTransport{}
+	}
+	if err := validatejsonAgentStartTransport(body); err != nil {
+		return fmt.Errorf("validate AgentStart value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentStart checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentStart(data []byte) (out *AgentStart, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentStart JSON: %w", err)
+	}
+	if err := validateAgentStartJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentStart JSON: %w", err)
+	}
+	var body *jsonAgentStartTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentStart JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentStart JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentStart JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentStartTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentStart JSON: %w", err)
+	}
+	{
+		out = &AgentStart{}
+	}
+	return out, nil
+}
+
+// EncodeAgentStarting turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentStarting(in *AgentStarting) ([]byte, error) {
+	if err := checkAgentStartingValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentStarting JSON: %w", err)
+	}
+	var body *jsonAgentStartingTransport
+	{
+		body = &jsonAgentStartingTransport{}
+	}
+	if err := validatejsonAgentStartingTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentStarting JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentStarting JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentStartingValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentStartingValue(in *AgentStarting) error {
+	if err := checkAgentStartingValue(in); err != nil {
+		return fmt.Errorf("validate AgentStarting value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentStarting")
+	}
+
+	var body *jsonAgentStartingTransport
+	{
+		body = &jsonAgentStartingTransport{}
+	}
+	if err := validatejsonAgentStartingTransport(body); err != nil {
+		return fmt.Errorf("validate AgentStarting value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentStarting checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentStarting(data []byte) (out *AgentStarting, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentStarting JSON: %w", err)
+	}
+	if err := validateAgentStartingJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentStarting JSON: %w", err)
+	}
+	var body *jsonAgentStartingTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentStarting JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentStarting JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentStarting JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentStartingTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentStarting JSON: %w", err)
+	}
+	{
+		out = &AgentStarting{}
+	}
+	return out, nil
+}
+
+// EncodeAgentStatusUnavailable turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentStatusUnavailable(in *AgentStatusUnavailable) ([]byte, error) {
+	if err := checkAgentStatusUnavailableValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentStatusUnavailable JSON: %w", err)
+	}
+	if err := validateAgentStatusUnavailableOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AgentStatusUnavailable value: %w", err)
+	}
+	var body *jsonAgentStatusUnavailableTransport
+	{
+		body = &jsonAgentStatusUnavailableTransport{
+			Reason: &in.Reason,
+		}
+		if in.LastReport != nil {
+			body.LastReport = encodeAgentReportToAgentReportTransport(in.LastReport)
+		}
+	}
+	if err := validatejsonAgentStatusUnavailableTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentStatusUnavailable JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentStatusUnavailable JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentStatusUnavailableValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentStatusUnavailableValue(in *AgentStatusUnavailable) error {
+	if err := checkAgentStatusUnavailableValue(in); err != nil {
+		return fmt.Errorf("validate AgentStatusUnavailable value: %w", err)
+	}
+	if err := validateAgentStatusUnavailableOriginal(in); err != nil {
+		return fmt.Errorf("validate AgentStatusUnavailable value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentStatusUnavailable")
+	}
+
+	var body *jsonAgentStatusUnavailableTransport
+	{
+		body = &jsonAgentStatusUnavailableTransport{
+			Reason: &in.Reason,
+		}
+		if in.LastReport != nil {
+			body.LastReport = encodeAgentReportToAgentReportTransport(in.LastReport)
+		}
+	}
+	if err := validatejsonAgentStatusUnavailableTransport(body); err != nil {
+		return fmt.Errorf("validate AgentStatusUnavailable value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentStatusUnavailable checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentStatusUnavailable(data []byte) (out *AgentStatusUnavailable, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentStatusUnavailable JSON: %w", err)
+	}
+	if err := validateAgentStatusUnavailableJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentStatusUnavailable JSON: %w", err)
+	}
+	var body *jsonAgentStatusUnavailableTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentStatusUnavailable JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentStatusUnavailable JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentStatusUnavailable JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentStatusUnavailableTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentStatusUnavailable JSON: %w", err)
+	}
+	{
+		out = &AgentStatusUnavailable{
+			Reason: *body.Reason,
+		}
+		if body.LastReport != nil {
+			out.LastReport = decodeAgentReportTransportToAgentReport(body.LastReport)
+		}
+	}
+	return out, nil
+}
+
 // EncodeAgentToolWork turns a service value into JSON using the field names in the Goa design.
 func EncodeAgentToolWork(in *AgentToolWork) ([]byte, error) {
 	if err := checkAgentToolWorkValue(in); err != nil {
@@ -77538,6 +79284,77 @@ func DecodeAgentToolWork(data []byte) (out *AgentToolWork, err error) {
 			AgentID: *body.AgentID,
 			Name:    *body.Name,
 		}
+	}
+	return out, nil
+}
+
+// EncodeAgentWorking turns a service value into JSON using the field names in the Goa design.
+func EncodeAgentWorking(in *AgentWorking) ([]byte, error) {
+	if err := checkAgentWorkingValue(in); err != nil {
+		return nil, fmt.Errorf("encode AgentWorking JSON: %w", err)
+	}
+	var body *jsonAgentWorkingTransport
+	{
+		body = &jsonAgentWorkingTransport{}
+	}
+	if err := validatejsonAgentWorkingTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AgentWorking JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AgentWorking JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAgentWorkingValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAgentWorkingValue(in *AgentWorking) error {
+	if err := checkAgentWorkingValue(in); err != nil {
+		return fmt.Errorf("validate AgentWorking value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AgentWorking")
+	}
+
+	var body *jsonAgentWorkingTransport
+	{
+		body = &jsonAgentWorkingTransport{}
+	}
+	if err := validatejsonAgentWorkingTransport(body); err != nil {
+		return fmt.Errorf("validate AgentWorking value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAgentWorking checks JSON field names from the Goa design and returns a service value.
+func DecodeAgentWorking(data []byte) (out *AgentWorking, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AgentWorking JSON: %w", err)
+	}
+	if err := validateAgentWorkingJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AgentWorking JSON: %w", err)
+	}
+	var body *jsonAgentWorkingTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AgentWorking JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AgentWorking JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AgentWorking JSON after first value: %w", err)
+	}
+	if err := validatejsonAgentWorkingTransport(body); err != nil {
+		return out, fmt.Errorf("validate AgentWorking JSON: %w", err)
+	}
+	{
+		out = &AgentWorking{}
 	}
 	return out, nil
 }
@@ -85195,6 +87012,22 @@ func EncodeBuildTargetProgress(in *BuildTargetProgress) ([]byte, error) {
 			}
 			body.RunningAttachedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 		}
+		body.QueuedServices = make([]*jsonQueuedServiceWorkTransport, len(in.QueuedServices))
+		for i, val := range in.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = encodeQueuedServiceWorkToQueuedServiceWorkTransport(val)
+		}
+		body.AssignedWorkers = make([]*jsonBuildWorkerTransport, len(in.AssignedWorkers))
+		for i, val := range in.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+		}
 		body.WorkerBlockers = make([]*jsonBuildWorkerBlockerTransport, len(in.WorkerBlockers))
 		for i, val := range in.WorkerBlockers {
 			if val == nil {
@@ -85257,6 +87090,22 @@ func ValidateBuildTargetProgressValue(in *BuildTargetProgress) error {
 				continue
 			}
 			body.RunningAttachedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+		}
+		body.QueuedServices = make([]*jsonQueuedServiceWorkTransport, len(in.QueuedServices))
+		for i, val := range in.QueuedServices {
+			if val == nil {
+				body.QueuedServices[i] = nil
+				continue
+			}
+			body.QueuedServices[i] = encodeQueuedServiceWorkToQueuedServiceWorkTransport(val)
+		}
+		body.AssignedWorkers = make([]*jsonBuildWorkerTransport, len(in.AssignedWorkers))
+		for i, val := range in.AssignedWorkers {
+			if val == nil {
+				body.AssignedWorkers[i] = nil
+				continue
+			}
+			body.AssignedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 		}
 		body.WorkerBlockers = make([]*jsonBuildWorkerBlockerTransport, len(in.WorkerBlockers))
 		for i, val := range in.WorkerBlockers {
@@ -85324,6 +87173,22 @@ func DecodeBuildTargetProgress(data []byte) (out *BuildTargetProgress, err error
 				continue
 			}
 			out.RunningAttachedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+		}
+		out.QueuedServices = make([]*QueuedServiceWork, len(body.QueuedServices))
+		for i, val := range body.QueuedServices {
+			if val == nil {
+				out.QueuedServices[i] = nil
+				continue
+			}
+			out.QueuedServices[i] = decodeQueuedServiceWorkTransportToQueuedServiceWork(val)
+		}
+		out.AssignedWorkers = make([]*BuildWorker, len(body.AssignedWorkers))
+		for i, val := range body.AssignedWorkers {
+			if val == nil {
+				out.AssignedWorkers[i] = nil
+				continue
+			}
+			out.AssignedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
 		}
 		out.WorkerBlockers = make([]*BuildWorkerBlocker, len(body.WorkerBlockers))
 		for i, val := range body.WorkerBlockers {
@@ -85461,7 +87326,7 @@ func DecodeBuildTargetSetup(data []byte) (out *BuildTargetSetup, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuildTargetSetup JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue30("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue33("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildTargetSetup JSON: %w", err)
 	}
 	var body *jsonBuildTargetSetupTransport
@@ -85736,7 +87601,7 @@ func DecodeBuildVerificationProgress(data []byte) (out *BuildVerificationProgres
 	if err != nil {
 		return out, fmt.Errorf("decode BuildVerificationProgress JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue33("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue37("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildVerificationProgress JSON: %w", err)
 	}
 	var body *jsonBuildVerificationProgressTransport
@@ -86130,7 +87995,7 @@ func DecodeBuildWorkerBlocker(data []byte) (out *BuildWorkerBlocker, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode BuildWorkerBlocker JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue47("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue50("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildWorkerBlocker JSON: %w", err)
 	}
 	var body *jsonBuildWorkerBlockerTransport
@@ -98154,7 +100019,7 @@ func DecodeDetachedWorkingCopy(data []byte) (out *DetachedWorkingCopy, err error
 	if err != nil {
 		return out, fmt.Errorf("decode DetachedWorkingCopy JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue55("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue59("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DetachedWorkingCopy JSON: %w", err)
 	}
 	var body *jsonDetachedWorkingCopyTransport
@@ -100877,7 +102742,7 @@ func DecodeEndedManagedWorker(data []byte) (out *EndedManagedWorker, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode EndedManagedWorker JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue49("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue52("", root, ""); err != nil {
 		return out, fmt.Errorf("decode EndedManagedWorker JSON: %w", err)
 	}
 	var body *jsonEndedManagedWorkerTransport
@@ -102220,7 +104085,7 @@ func DecodeGetVerificationPayload(data []byte) (out *GetVerificationPayload, err
 	if err != nil {
 		return out, fmt.Errorf("decode GetVerificationPayload JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue40("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue43("", root, ""); err != nil {
 		return out, fmt.Errorf("decode GetVerificationPayload JSON: %w", err)
 	}
 	var body *jsonGetVerificationPayloadTransport
@@ -106136,7 +108001,7 @@ func DecodeLocalDependencyLaunch(data []byte) (out *LocalDependencyLaunch, err e
 	if err != nil {
 		return out, fmt.Errorf("decode LocalDependencyLaunch JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue6("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode LocalDependencyLaunch JSON: %w", err)
 	}
 	var body *jsonLocalDependencyLaunchTransport
@@ -110155,6 +112020,89 @@ func DecodePassedDependencyCheck(data []byte) (out *PassedDependencyCheck, err e
 	return out, nil
 }
 
+// EncodePausedAgentWork turns a service value into JSON using the field names in the Goa design.
+func EncodePausedAgentWork(in *PausedAgentWork) ([]byte, error) {
+	if err := checkPausedAgentWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode PausedAgentWork JSON: %w", err)
+	}
+	if err := validatePausedAgentWorkOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate PausedAgentWork value: %w", err)
+	}
+	var body *jsonPausedAgentWorkTransport
+	{
+		body = &jsonPausedAgentWorkTransport{}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+	}
+	if err := validatejsonPausedAgentWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PausedAgentWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PausedAgentWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePausedAgentWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePausedAgentWorkValue(in *PausedAgentWork) error {
+	if err := checkPausedAgentWorkValue(in); err != nil {
+		return fmt.Errorf("validate PausedAgentWork value: %w", err)
+	}
+	if err := validatePausedAgentWorkOriginal(in); err != nil {
+		return fmt.Errorf("validate PausedAgentWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PausedAgentWork")
+	}
+
+	var body *jsonPausedAgentWorkTransport
+	{
+		body = &jsonPausedAgentWorkTransport{}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+	}
+	if err := validatejsonPausedAgentWorkTransport(body); err != nil {
+		return fmt.Errorf("validate PausedAgentWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodePausedAgentWork checks JSON field names from the Goa design and returns a service value.
+func DecodePausedAgentWork(data []byte) (out *PausedAgentWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PausedAgentWork JSON: %w", err)
+	}
+	if err := validatePausedAgentWorkJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PausedAgentWork JSON: %w", err)
+	}
+	var body *jsonPausedAgentWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PausedAgentWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PausedAgentWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PausedAgentWork JSON after first value: %w", err)
+	}
+	if err := validatejsonPausedAgentWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate PausedAgentWork JSON: %w", err)
+	}
+	{
+		out = &PausedAgentWork{
+			TargetID: BuildTargetID(*body.TargetID),
+		}
+	}
+	return out, nil
+}
+
 // EncodePausedBuildResume turns a service value into JSON using the field names in the Goa design.
 func EncodePausedBuildResume(in *PausedBuildResume) ([]byte, error) {
 	if err := checkPausedBuildResumeValue(in); err != nil {
@@ -113702,6 +115650,97 @@ func DecodeQuestionCarry(data []byte) (out *QuestionCarry, err error) {
 	return out, nil
 }
 
+// EncodeQueuedServiceWork turns a service value into JSON using the field names in the Goa design.
+func EncodeQueuedServiceWork(in *QueuedServiceWork) ([]byte, error) {
+	if err := checkQueuedServiceWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode QueuedServiceWork JSON: %w", err)
+	}
+	if err := validateQueuedServiceWorkOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate QueuedServiceWork value: %w", err)
+	}
+	var body *jsonQueuedServiceWorkTransport
+	{
+		body = &jsonQueuedServiceWorkTransport{
+			ServiceKey: &in.ServiceKey,
+			Reason:     &in.Reason,
+		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+	}
+	if err := validatejsonQueuedServiceWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate QueuedServiceWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode QueuedServiceWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateQueuedServiceWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateQueuedServiceWorkValue(in *QueuedServiceWork) error {
+	if err := checkQueuedServiceWorkValue(in); err != nil {
+		return fmt.Errorf("validate QueuedServiceWork value: %w", err)
+	}
+	if err := validateQueuedServiceWorkOriginal(in); err != nil {
+		return fmt.Errorf("validate QueuedServiceWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "QueuedServiceWork")
+	}
+
+	var body *jsonQueuedServiceWorkTransport
+	{
+		body = &jsonQueuedServiceWorkTransport{
+			ServiceKey: &in.ServiceKey,
+			Reason:     &in.Reason,
+		}
+		targetID := jsonBuildTargetIDTransport(in.TargetID)
+		body.TargetID = &targetID
+	}
+	if err := validatejsonQueuedServiceWorkTransport(body); err != nil {
+		return fmt.Errorf("validate QueuedServiceWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeQueuedServiceWork checks JSON field names from the Goa design and returns a service value.
+func DecodeQueuedServiceWork(data []byte) (out *QueuedServiceWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode QueuedServiceWork JSON: %w", err)
+	}
+	if err := validateBuildTargetProgressJSONValue35("", root, ""); err != nil {
+		return out, fmt.Errorf("decode QueuedServiceWork JSON: %w", err)
+	}
+	var body *jsonQueuedServiceWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode QueuedServiceWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode QueuedServiceWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode QueuedServiceWork JSON after first value: %w", err)
+	}
+	if err := validatejsonQueuedServiceWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate QueuedServiceWork JSON: %w", err)
+	}
+	{
+		out = &QueuedServiceWork{
+			TargetID:   BuildTargetID(*body.TargetID),
+			ServiceKey: *body.ServiceKey,
+			Reason:     *body.Reason,
+		}
+	}
+	return out, nil
+}
+
 // EncodeReadCheckOutputPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeReadCheckOutputPayload(in *ReadCheckOutputPayload) ([]byte, error) {
 	if err := checkReadCheckOutputPayloadValue(in); err != nil {
@@ -116469,7 +118508,7 @@ func EncodeReportedAgentActivity(in *ReportedAgentActivity) ([]byte, error) {
 	var body *jsonReportedAgentActivityTransport
 	{
 		body = &jsonReportedAgentActivityTransport{}
-		body.LastReport = encodeAgentReportToAgentReportTransport(in.LastReport)
+		body.LastReport = encodeAgentReportToAgentReportTransport2(in.LastReport)
 	}
 	if err := validatejsonReportedAgentActivityTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReportedAgentActivity JSON: %w", err)
@@ -116499,7 +118538,7 @@ func ValidateReportedAgentActivityValue(in *ReportedAgentActivity) error {
 	var body *jsonReportedAgentActivityTransport
 	{
 		body = &jsonReportedAgentActivityTransport{}
-		body.LastReport = encodeAgentReportToAgentReportTransport(in.LastReport)
+		body.LastReport = encodeAgentReportToAgentReportTransport2(in.LastReport)
 	}
 	if err := validatejsonReportedAgentActivityTransport(body); err != nil {
 		return fmt.Errorf("validate ReportedAgentActivity value: %w", err)
@@ -124971,7 +127010,7 @@ func DecodeServiceLaunch(data []byte) (out *ServiceLaunch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceLaunch JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue18("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue21("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceLaunch JSON: %w", err)
 	}
 	var body *jsonServiceLaunchTransport
@@ -125188,7 +127227,7 @@ func DecodeServiceStartupApproved(data []byte) (out *ServiceStartupApproved, err
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupApproved JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue29("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue32("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupApproved JSON: %w", err)
 	}
 	var body *jsonServiceStartupApprovedTransport
@@ -125382,7 +127421,7 @@ func DecodeServiceStartupFirstReview(data []byte) (out *ServiceStartupFirstRevie
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupFirstReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue57("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue63("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupFirstReview JSON: %w", err)
 	}
 	var body *jsonServiceStartupFirstReviewTransport
@@ -125454,7 +127493,7 @@ func DecodeServiceStartupPreparing(data []byte) (out *ServiceStartupPreparing, e
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupPreparing JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue46("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue62("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupPreparing JSON: %w", err)
 	}
 	var body *jsonServiceStartupPreparingTransport
@@ -125599,7 +127638,7 @@ func DecodeServiceStartupReview(data []byte) (out *ServiceStartupReview, err err
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue58("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue3("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupReview JSON: %w", err)
 	}
 	var body *jsonServiceStartupReviewTransport
@@ -125742,7 +127781,7 @@ func DecodeServiceStartupSetup(data []byte) (out *ServiceStartupSetup, err error
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupSetup JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue4("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue7("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupSetup JSON: %w", err)
 	}
 	var body *jsonServiceStartupSetupTransport
@@ -125917,7 +127956,7 @@ func DecodeServiceStartupStatus(data []byte) (out *ServiceStartupStatus, err err
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupStatus JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue24("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue57("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupStatus JSON: %w", err)
 	}
 	var body *jsonServiceStartupStatusTransport
@@ -126128,7 +128167,7 @@ func DecodeServiceStartupUpdateReview(data []byte) (out *ServiceStartupUpdateRev
 	if err != nil {
 		return out, fmt.Errorf("decode ServiceStartupUpdateReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue28("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue31("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ServiceStartupUpdateReview JSON: %w", err)
 	}
 	var body *jsonServiceStartupUpdateReviewTransport
@@ -128496,7 +130535,7 @@ func DecodeStartupCitation(data []byte) (out *StartupCitation, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupCitation JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue16("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue19("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupCitation JSON: %w", err)
 	}
 	var body *jsonStartupCitationTransport
@@ -128584,7 +130623,7 @@ func DecodeStartupDependencyAddress(data []byte) (out *StartupDependencyAddress,
 	if err != nil {
 		return out, fmt.Errorf("decode StartupDependencyAddress JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue12("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue16("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupDependencyAddress JSON: %w", err)
 	}
 	var body *jsonStartupDependencyAddressTransport
@@ -128781,7 +130820,7 @@ func DecodeStartupReadiness(data []byte) (out *StartupReadiness, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupReadiness JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue22("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue26("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupReadiness JSON: %w", err)
 	}
 	var body *jsonStartupReadinessTransport
@@ -128890,7 +130929,7 @@ func DecodeStartupServiceAddress(data []byte) (out *StartupServiceAddress, err e
 	if err != nil {
 		return out, fmt.Errorf("decode StartupServiceAddress JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue11("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue15("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupServiceAddress JSON: %w", err)
 	}
 	var body *jsonStartupServiceAddressTransport
@@ -128965,7 +131004,7 @@ func DecodeStartupTCPReadiness(data []byte) (out *StartupTCPReadiness, err error
 	if err != nil {
 		return out, fmt.Errorf("decode StartupTCPReadiness JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue25("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue28("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupTCPReadiness JSON: %w", err)
 	}
 	var body *jsonStartupTCPReadinessTransport
@@ -129052,7 +131091,7 @@ func DecodeStartupValue(data []byte) (out StartupValue, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupValue JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue8("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue11("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupValue JSON: %w", err)
 	}
 	var body jsonStartupValueTransport
@@ -129222,7 +131261,7 @@ func DecodeStartupValuePart(data []byte) (out *StartupValuePart, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode StartupValuePart JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue9("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue12("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StartupValuePart JSON: %w", err)
 	}
 	var body *jsonStartupValuePartTransport
@@ -129493,7 +131532,7 @@ func EncodeStoppedAgentActivity(in *StoppedAgentActivity) ([]byte, error) {
 			actual, _ := in.LastReport.AsReported()
 			var obj *jsonAgentReportTransport
 			if actual != nil {
-				obj = encodeAgentReportToAgentReportTransport2(actual)
+				obj = encodeAgentReportToAgentReportTransport3(actual)
 			}
 			u := lastReportValue
 			u.SetReported((*jsonAgentReportTransport)(obj))
@@ -129546,7 +131585,7 @@ func ValidateStoppedAgentActivityValue(in *StoppedAgentActivity) error {
 			actual, _ := in.LastReport.AsReported()
 			var obj *jsonAgentReportTransport
 			if actual != nil {
-				obj = encodeAgentReportToAgentReportTransport2(actual)
+				obj = encodeAgentReportToAgentReportTransport3(actual)
 			}
 			u := lastReportValue
 			u.SetReported((*jsonAgentReportTransport)(obj))
@@ -137883,15 +139922,15 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
+			State:                 &in.State,
+			Attention:             &in.Attention,
 			FirstTurnWithoutTools: &in.FirstTurnWithoutTools,
 			Role:                  &in.Role,
 			ServiceKey:            in.ServiceKey,
 			Handle:                &in.Handle,
 			HasTerminal:           &in.HasTerminal,
 			TerminalManaged:       &in.TerminalManaged,
-			State:                 &in.State,
 			StateSince:            in.StateSince,
-			Attention:             &in.Attention,
 			Assignment:            &in.Assignment,
 			AttachedClient:        in.AttachedClient,
 			ActiveChangeID:        in.ActiveChangeID,
@@ -137909,6 +139948,113 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
 		}
+		var agentStateValue jsonAgentStateTransport
+		switch string(in.AgentState.Kind()) {
+		case "needs_terminal_input":
+			actual, _ := in.AgentState.AsNeedsTerminalInput()
+			var obj *jsonTerminalPromptTransport
+			if actual != nil {
+				obj = encodeTerminalPromptToTerminalPromptTransport(actual)
+			}
+			u := agentStateValue
+			u.SetNeedsTerminalInput((*jsonTerminalPromptTransport)(obj))
+			agentStateValue = u
+		case "recovery":
+			actual, _ := in.AgentState.AsRecovery()
+			var obj *jsonAgentRecoveryTransport
+			if actual != nil {
+				obj = encodeAgentRecoveryToAgentRecoveryTransport(actual)
+			}
+			u := agentStateValue
+			u.SetRecovery((*jsonAgentRecoveryTransport)(obj))
+			agentStateValue = u
+		case "starting":
+			actual, _ := in.AgentState.AsStarting()
+			var obj *jsonAgentStartingTransport
+			if actual != nil {
+				obj = encodeAgentStartingToAgentStartingTransport(actual)
+			}
+			u := agentStateValue
+			u.SetStarting((*jsonAgentStartingTransport)(obj))
+			agentStateValue = u
+		case "working":
+			actual, _ := in.AgentState.AsWorking()
+			var obj *jsonAgentWorkingTransport
+			if actual != nil {
+				obj = encodeAgentWorkingToAgentWorkingTransport(actual)
+			}
+			u := agentStateValue
+			u.SetWorking((*jsonAgentWorkingTransport)(obj))
+			agentStateValue = u
+		case "queued":
+			actual, _ := in.AgentState.AsQueued()
+			var obj *jsonQueuedServiceWorkTransport
+			if actual != nil {
+				obj = encodeQueuedServiceWorkToQueuedServiceWorkTransport(actual)
+			}
+			u := agentStateValue
+			u.SetQueued((*jsonQueuedServiceWorkTransport)(obj))
+			agentStateValue = u
+		case "status_unavailable":
+			actual, _ := in.AgentState.AsStatusUnavailable()
+			var obj *jsonAgentStatusUnavailableTransport
+			if actual != nil {
+				obj = encodeAgentStatusUnavailableToAgentStatusUnavailableTransport(actual)
+			}
+			u := agentStateValue
+			u.SetStatusUnavailable((*jsonAgentStatusUnavailableTransport)(obj))
+			agentStateValue = u
+		case "paused":
+			actual, _ := in.AgentState.AsPaused()
+			var obj *jsonPausedAgentWorkTransport
+			if actual != nil {
+				obj = encodePausedAgentWorkToPausedAgentWorkTransport(actual)
+			}
+			u := agentStateValue
+			u.SetPaused((*jsonPausedAgentWorkTransport)(obj))
+			agentStateValue = u
+		case "idle":
+			actual, _ := in.AgentState.AsIdle()
+			var obj *jsonAgentIdleTransport
+			if actual != nil {
+				obj = encodeAgentIdleToAgentIdleTransport(actual)
+			}
+			u := agentStateValue
+			u.SetIdle((*jsonAgentIdleTransport)(obj))
+			agentStateValue = u
+		}
+		body.AgentState = &agentStateValue
+		var launchActionValue jsonAgentLaunchActionTransport
+		switch string(in.LaunchAction.Kind()) {
+		case "start":
+			actual, _ := in.LaunchAction.AsStart()
+			var obj *jsonAgentStartTransport
+			if actual != nil {
+				obj = encodeAgentStartToAgentStartTransport(actual)
+			}
+			u := launchActionValue
+			u.SetStart((*jsonAgentStartTransport)(obj))
+			launchActionValue = u
+		case "restart":
+			actual, _ := in.LaunchAction.AsRestart()
+			var obj *jsonAgentRestartTransport
+			if actual != nil {
+				obj = encodeAgentRestartToAgentRestartTransport(actual)
+			}
+			u := launchActionValue
+			u.SetRestart((*jsonAgentRestartTransport)(obj))
+			launchActionValue = u
+		case "blocked":
+			actual, _ := in.LaunchAction.AsBlocked()
+			var obj *jsonAgentLaunchBlockedTransport
+			if actual != nil {
+				obj = encodeAgentLaunchBlockedToAgentLaunchBlockedTransport(actual)
+			}
+			u := launchActionValue
+			u.SetBlocked((*jsonAgentLaunchBlockedTransport)(obj))
+			launchActionValue = u
+		}
+		body.LaunchAction = &launchActionValue
 		body.ManagedTerminalIDs = make([]string, len(in.ManagedTerminalIDs))
 		for i, val := range in.ManagedTerminalIDs {
 			body.ManagedTerminalIDs[i] = val
@@ -137961,15 +140107,15 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
+			State:                 &in.State,
+			Attention:             &in.Attention,
 			FirstTurnWithoutTools: &in.FirstTurnWithoutTools,
 			Role:                  &in.Role,
 			ServiceKey:            in.ServiceKey,
 			Handle:                &in.Handle,
 			HasTerminal:           &in.HasTerminal,
 			TerminalManaged:       &in.TerminalManaged,
-			State:                 &in.State,
 			StateSince:            in.StateSince,
-			Attention:             &in.Attention,
 			Assignment:            &in.Assignment,
 			AttachedClient:        in.AttachedClient,
 			ActiveChangeID:        in.ActiveChangeID,
@@ -137987,6 +140133,113 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
 		}
+		var agentStateValue jsonAgentStateTransport
+		switch string(in.AgentState.Kind()) {
+		case "needs_terminal_input":
+			actual, _ := in.AgentState.AsNeedsTerminalInput()
+			var obj *jsonTerminalPromptTransport
+			if actual != nil {
+				obj = encodeTerminalPromptToTerminalPromptTransport(actual)
+			}
+			u := agentStateValue
+			u.SetNeedsTerminalInput((*jsonTerminalPromptTransport)(obj))
+			agentStateValue = u
+		case "recovery":
+			actual, _ := in.AgentState.AsRecovery()
+			var obj *jsonAgentRecoveryTransport
+			if actual != nil {
+				obj = encodeAgentRecoveryToAgentRecoveryTransport(actual)
+			}
+			u := agentStateValue
+			u.SetRecovery((*jsonAgentRecoveryTransport)(obj))
+			agentStateValue = u
+		case "starting":
+			actual, _ := in.AgentState.AsStarting()
+			var obj *jsonAgentStartingTransport
+			if actual != nil {
+				obj = encodeAgentStartingToAgentStartingTransport(actual)
+			}
+			u := agentStateValue
+			u.SetStarting((*jsonAgentStartingTransport)(obj))
+			agentStateValue = u
+		case "working":
+			actual, _ := in.AgentState.AsWorking()
+			var obj *jsonAgentWorkingTransport
+			if actual != nil {
+				obj = encodeAgentWorkingToAgentWorkingTransport(actual)
+			}
+			u := agentStateValue
+			u.SetWorking((*jsonAgentWorkingTransport)(obj))
+			agentStateValue = u
+		case "queued":
+			actual, _ := in.AgentState.AsQueued()
+			var obj *jsonQueuedServiceWorkTransport
+			if actual != nil {
+				obj = encodeQueuedServiceWorkToQueuedServiceWorkTransport(actual)
+			}
+			u := agentStateValue
+			u.SetQueued((*jsonQueuedServiceWorkTransport)(obj))
+			agentStateValue = u
+		case "status_unavailable":
+			actual, _ := in.AgentState.AsStatusUnavailable()
+			var obj *jsonAgentStatusUnavailableTransport
+			if actual != nil {
+				obj = encodeAgentStatusUnavailableToAgentStatusUnavailableTransport(actual)
+			}
+			u := agentStateValue
+			u.SetStatusUnavailable((*jsonAgentStatusUnavailableTransport)(obj))
+			agentStateValue = u
+		case "paused":
+			actual, _ := in.AgentState.AsPaused()
+			var obj *jsonPausedAgentWorkTransport
+			if actual != nil {
+				obj = encodePausedAgentWorkToPausedAgentWorkTransport(actual)
+			}
+			u := agentStateValue
+			u.SetPaused((*jsonPausedAgentWorkTransport)(obj))
+			agentStateValue = u
+		case "idle":
+			actual, _ := in.AgentState.AsIdle()
+			var obj *jsonAgentIdleTransport
+			if actual != nil {
+				obj = encodeAgentIdleToAgentIdleTransport(actual)
+			}
+			u := agentStateValue
+			u.SetIdle((*jsonAgentIdleTransport)(obj))
+			agentStateValue = u
+		}
+		body.AgentState = &agentStateValue
+		var launchActionValue jsonAgentLaunchActionTransport
+		switch string(in.LaunchAction.Kind()) {
+		case "start":
+			actual, _ := in.LaunchAction.AsStart()
+			var obj *jsonAgentStartTransport
+			if actual != nil {
+				obj = encodeAgentStartToAgentStartTransport(actual)
+			}
+			u := launchActionValue
+			u.SetStart((*jsonAgentStartTransport)(obj))
+			launchActionValue = u
+		case "restart":
+			actual, _ := in.LaunchAction.AsRestart()
+			var obj *jsonAgentRestartTransport
+			if actual != nil {
+				obj = encodeAgentRestartToAgentRestartTransport(actual)
+			}
+			u := launchActionValue
+			u.SetRestart((*jsonAgentRestartTransport)(obj))
+			launchActionValue = u
+		case "blocked":
+			actual, _ := in.LaunchAction.AsBlocked()
+			var obj *jsonAgentLaunchBlockedTransport
+			if actual != nil {
+				obj = encodeAgentLaunchBlockedToAgentLaunchBlockedTransport(actual)
+			}
+			u := launchActionValue
+			u.SetBlocked((*jsonAgentLaunchBlockedTransport)(obj))
+			launchActionValue = u
+		}
+		body.LaunchAction = &launchActionValue
 		body.ManagedTerminalIDs = make([]string, len(in.ManagedTerminalIDs))
 		for i, val := range in.ManagedTerminalIDs {
 			body.ManagedTerminalIDs[i] = val
@@ -138043,6 +140296,8 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 	}
 	{
 		out = &TeamRoleState{
+			State:                 *body.State,
+			Attention:             *body.Attention,
 			Availability:          RoleAvailability(*body.Availability),
 			FirstTurnWithoutTools: *body.FirstTurnWithoutTools,
 			Role:                  *body.Role,
@@ -138050,9 +140305,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			Handle:                *body.Handle,
 			HasTerminal:           *body.HasTerminal,
 			TerminalManaged:       *body.TerminalManaged,
-			State:                 *body.State,
 			StateSince:            body.StateSince,
-			Attention:             *body.Attention,
 			Assignment:            *body.Assignment,
 			AttachedClient:        body.AttachedClient,
 			ActiveChangeID:        body.ActiveChangeID,
@@ -138067,6 +140320,109 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
 			out.ChannelReadSeq = &channelReadSeq
+		}
+		switch string(body.AgentState.Kind()) {
+		case "needs_terminal_input":
+			actual, _ := body.AgentState.AsNeedsTerminalInput()
+			var obj *TerminalPrompt
+			if actual != nil {
+				obj = decodeTerminalPromptTransportToTerminalPrompt(actual)
+			}
+			u := out.AgentState
+			u.SetNeedsTerminalInput((*TerminalPrompt)(obj))
+			out.AgentState = u
+		case "recovery":
+			actual, _ := body.AgentState.AsRecovery()
+			var obj *AgentRecovery
+			if actual != nil {
+				obj = decodeAgentRecoveryTransportToAgentRecovery(actual)
+			}
+			u := out.AgentState
+			u.SetRecovery((*AgentRecovery)(obj))
+			out.AgentState = u
+		case "starting":
+			actual, _ := body.AgentState.AsStarting()
+			var obj *AgentStarting
+			if actual != nil {
+				obj = decodeAgentStartingTransportToAgentStarting(actual)
+			}
+			u := out.AgentState
+			u.SetStarting((*AgentStarting)(obj))
+			out.AgentState = u
+		case "working":
+			actual, _ := body.AgentState.AsWorking()
+			var obj *AgentWorking
+			if actual != nil {
+				obj = decodeAgentWorkingTransportToAgentWorking(actual)
+			}
+			u := out.AgentState
+			u.SetWorking((*AgentWorking)(obj))
+			out.AgentState = u
+		case "queued":
+			actual, _ := body.AgentState.AsQueued()
+			var obj *QueuedServiceWork
+			if actual != nil {
+				obj = decodeQueuedServiceWorkTransportToQueuedServiceWork(actual)
+			}
+			u := out.AgentState
+			u.SetQueued((*QueuedServiceWork)(obj))
+			out.AgentState = u
+		case "status_unavailable":
+			actual, _ := body.AgentState.AsStatusUnavailable()
+			var obj *AgentStatusUnavailable
+			if actual != nil {
+				obj = decodeAgentStatusUnavailableTransportToAgentStatusUnavailable(actual)
+			}
+			u := out.AgentState
+			u.SetStatusUnavailable((*AgentStatusUnavailable)(obj))
+			out.AgentState = u
+		case "paused":
+			actual, _ := body.AgentState.AsPaused()
+			var obj *PausedAgentWork
+			if actual != nil {
+				obj = decodePausedAgentWorkTransportToPausedAgentWork(actual)
+			}
+			u := out.AgentState
+			u.SetPaused((*PausedAgentWork)(obj))
+			out.AgentState = u
+		case "idle":
+			actual, _ := body.AgentState.AsIdle()
+			var obj *AgentIdle
+			if actual != nil {
+				obj = decodeAgentIdleTransportToAgentIdle(actual)
+			}
+			u := out.AgentState
+			u.SetIdle((*AgentIdle)(obj))
+			out.AgentState = u
+		}
+		switch string(body.LaunchAction.Kind()) {
+		case "start":
+			actual, _ := body.LaunchAction.AsStart()
+			var obj *AgentStart
+			if actual != nil {
+				obj = decodeAgentStartTransportToAgentStart(actual)
+			}
+			u := out.LaunchAction
+			u.SetStart((*AgentStart)(obj))
+			out.LaunchAction = u
+		case "restart":
+			actual, _ := body.LaunchAction.AsRestart()
+			var obj *AgentRestart
+			if actual != nil {
+				obj = decodeAgentRestartTransportToAgentRestart(actual)
+			}
+			u := out.LaunchAction
+			u.SetRestart((*AgentRestart)(obj))
+			out.LaunchAction = u
+		case "blocked":
+			actual, _ := body.LaunchAction.AsBlocked()
+			var obj *AgentLaunchBlocked
+			if actual != nil {
+				obj = decodeAgentLaunchBlockedTransportToAgentLaunchBlocked(actual)
+			}
+			u := out.LaunchAction
+			u.SetBlocked((*AgentLaunchBlocked)(obj))
+			out.LaunchAction = u
 		}
 		out.ManagedTerminalIDs = make([]string, len(body.ManagedTerminalIDs))
 		for i, val := range body.ManagedTerminalIDs {
@@ -138902,6 +141258,101 @@ func DecodeTerminalOutputFrame(data []byte) (out *TerminalOutputFrame, err error
 	{
 		out = &TerminalOutputFrame{
 			Data: body.Data,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTerminalPrompt turns a service value into JSON using the field names in the Goa design.
+func EncodeTerminalPrompt(in *TerminalPrompt) ([]byte, error) {
+	if err := checkTerminalPromptValue(in); err != nil {
+		return nil, fmt.Errorf("encode TerminalPrompt JSON: %w", err)
+	}
+	if err := validateTerminalPromptOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+	var body *jsonTerminalPromptTransport
+	{
+		body = &jsonTerminalPromptTransport{
+			Reason:   &in.Reason,
+			Terminal: &in.Terminal,
+			Title:    in.Title,
+			Message:  in.Message,
+			Since:    in.Since,
+		}
+	}
+	if err := validatejsonTerminalPromptTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TerminalPrompt JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TerminalPrompt JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTerminalPromptValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTerminalPromptValue(in *TerminalPrompt) error {
+	if err := checkTerminalPromptValue(in); err != nil {
+		return fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+	if err := validateTerminalPromptOriginal(in); err != nil {
+		return fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TerminalPrompt")
+	}
+
+	var body *jsonTerminalPromptTransport
+	{
+		body = &jsonTerminalPromptTransport{
+			Reason:   &in.Reason,
+			Terminal: &in.Terminal,
+			Title:    in.Title,
+			Message:  in.Message,
+			Since:    in.Since,
+		}
+	}
+	if err := validatejsonTerminalPromptTransport(body); err != nil {
+		return fmt.Errorf("validate TerminalPrompt value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTerminalPrompt checks JSON field names from the Goa design and returns a service value.
+func DecodeTerminalPrompt(data []byte) (out *TerminalPrompt, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TerminalPrompt JSON: %w", err)
+	}
+	if err := validateTeamRoleStateJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TerminalPrompt JSON: %w", err)
+	}
+	var body *jsonTerminalPromptTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TerminalPrompt JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TerminalPrompt JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TerminalPrompt JSON after first value: %w", err)
+	}
+	if err := validatejsonTerminalPromptTransport(body); err != nil {
+		return out, fmt.Errorf("validate TerminalPrompt JSON: %w", err)
+	}
+	{
+		out = &TerminalPrompt{
+			Reason:   *body.Reason,
+			Terminal: *body.Terminal,
+			Title:    body.Title,
+			Message:  body.Message,
+			Since:    body.Since,
 		}
 	}
 	return out, nil
@@ -144138,7 +146589,7 @@ func DecodeUnavailableBuildWorker(data []byte) (out *UnavailableBuildWorker, err
 	if err != nil {
 		return out, fmt.Errorf("decode UnavailableBuildWorker JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue51("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue54("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnavailableBuildWorker JSON: %w", err)
 	}
 	var body *jsonUnavailableBuildWorkerTransport
@@ -145888,7 +148339,7 @@ func DecodeVerificationAttempt(data []byte) (out *VerificationAttempt, err error
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationAttempt JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue34("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue38("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationAttempt JSON: %w", err)
 	}
 	var body *jsonVerificationAttemptTransport
@@ -146103,7 +148554,7 @@ func DecodeVerificationCheckLocation(data []byte) (out *VerificationCheckLocatio
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationCheckLocation JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue39("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue42("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationCheckLocation JSON: %w", err)
 	}
 	var body *jsonVerificationCheckLocationTransport
@@ -146413,7 +148864,7 @@ func DecodeVerificationFailure(data []byte) (out *VerificationFailure, err error
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationFailure JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue37("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue40("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationFailure JSON: %w", err)
 	}
 	var body *jsonVerificationFailureTransport
@@ -146812,7 +149263,7 @@ func DecodeVerificationPreparation(data []byte) (out *VerificationPreparation, e
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationPreparation JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue42("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue45("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationPreparation JSON: %w", err)
 	}
 	var body *jsonVerificationPreparationTransport
@@ -146899,7 +149350,7 @@ func DecodeVerificationRepairBuilder(data []byte) (out *VerificationRepairBuilde
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationRepairBuilder JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue38("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue41("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationRepairBuilder JSON: %w", err)
 	}
 	var body *jsonVerificationRepairBuilderTransport
@@ -148310,7 +150761,7 @@ func DecodeVerificationScenarios(data []byte) (out *VerificationScenarios, err e
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationScenarios JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue43("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue47("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationScenarios JSON: %w", err)
 	}
 	var body *jsonVerificationScenariosTransport
@@ -148475,7 +150926,7 @@ func DecodeVerificationStartupFailure(data []byte) (out *VerificationStartupFail
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationStartupFailure JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue44("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue48("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationStartupFailure JSON: %w", err)
 	}
 	var body *jsonVerificationStartupFailureTransport
@@ -149042,7 +151493,7 @@ func DecodeWorkingCopyBranch(data []byte) (out *WorkingCopyBranch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode WorkingCopyBranch JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue54("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue58("", root, ""); err != nil {
 		return out, fmt.Errorf("decode WorkingCopyBranch JSON: %w", err)
 	}
 	var body *jsonWorkingCopyBranchTransport
@@ -150205,7 +152656,7 @@ func DecodeWorkingCopyReview(data []byte) (out *WorkingCopyReview, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode WorkingCopyReview JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue52("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue55("", root, ""); err != nil {
 		return out, fmt.Errorf("decode WorkingCopyReview JSON: %w", err)
 	}
 	var body *jsonWorkingCopyReviewTransport
@@ -154478,6 +156929,22 @@ func decodeAgentExecutableTransportToAgentExecutable(v *jsonAgentExecutableTrans
 	return res
 }
 
+func decodeAgentIdleTransportToAgentIdle(v *jsonAgentIdleTransport) *AgentIdle {
+	res := &AgentIdle{
+		Session: *v.Session,
+	}
+
+	return res
+}
+
+func decodeAgentLaunchBlockedTransportToAgentLaunchBlocked(v *jsonAgentLaunchBlockedTransport) *AgentLaunchBlocked {
+	res := &AgentLaunchBlocked{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
 func decodeAgentPolicyTransportToAgentPolicy(v *jsonAgentPolicyTransport) *AgentPolicy {
 	res := &AgentPolicy{
 		AgentID:             *v.AgentID,
@@ -154488,6 +156955,14 @@ func decodeAgentPolicyTransportToAgentPolicy(v *jsonAgentPolicyTransport) *Agent
 		KeepRecentTurns:     int(*v.KeepRecentTurns),
 		CacheAfterSystem:    *v.CacheAfterSystem,
 		CacheAfterTools:     *v.CacheAfterTools,
+	}
+
+	return res
+}
+
+func decodeAgentRecoveryTransportToAgentRecovery(v *jsonAgentRecoveryTransport) *AgentRecovery {
+	res := &AgentRecovery{
+		Reason: *v.Reason,
 	}
 
 	return res
@@ -154537,11 +157012,46 @@ func decodeAgentReportTransportToAgentReport(v *jsonAgentReportTransport) *Agent
 	return res
 }
 
+func decodeAgentRestartTransportToAgentRestart(v *jsonAgentRestartTransport) *AgentRestart {
+	res := &AgentRestart{}
+
+	return res
+}
+
+func decodeAgentStartTransportToAgentStart(v *jsonAgentStartTransport) *AgentStart {
+	res := &AgentStart{}
+
+	return res
+}
+
+func decodeAgentStartingTransportToAgentStarting(v *jsonAgentStartingTransport) *AgentStarting {
+	res := &AgentStarting{}
+
+	return res
+}
+
+func decodeAgentStatusUnavailableTransportToAgentStatusUnavailable(v *jsonAgentStatusUnavailableTransport) *AgentStatusUnavailable {
+	res := &AgentStatusUnavailable{
+		Reason: *v.Reason,
+	}
+	if v.LastReport != nil {
+		res.LastReport = decodeAgentReportTransportToAgentReport(v.LastReport)
+	}
+
+	return res
+}
+
 func decodeAgentToolWorkTransportToAgentToolWork(v *jsonAgentToolWorkTransport) *AgentToolWork {
 	res := &AgentToolWork{
 		AgentID: *v.AgentID,
 		Name:    *v.Name,
 	}
+
+	return res
+}
+
+func decodeAgentWorkingTransportToAgentWorking(v *jsonAgentWorkingTransport) *AgentWorking {
+	res := &AgentWorking{}
 
 	return res
 }
@@ -155417,6 +157927,22 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *jsonBuildTargetP
 			continue
 		}
 		res.RunningAttachedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+	}
+	res.QueuedServices = make([]*QueuedServiceWork, len(v.QueuedServices))
+	for i, val := range v.QueuedServices {
+		if val == nil {
+			res.QueuedServices[i] = nil
+			continue
+		}
+		res.QueuedServices[i] = decodeQueuedServiceWorkTransportToQueuedServiceWork(val)
+	}
+	res.AssignedWorkers = make([]*BuildWorker, len(v.AssignedWorkers))
+	for i, val := range v.AssignedWorkers {
+		if val == nil {
+			res.AssignedWorkers[i] = nil
+			continue
+		}
+		res.AssignedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
 	}
 	res.WorkerBlockers = make([]*BuildWorkerBlocker, len(v.WorkerBlockers))
 	for i, val := range v.WorkerBlockers {
@@ -158356,6 +160882,14 @@ func decodePassedDependencyCheckTransportToPassedDependencyCheck(v *jsonPassedDe
 	return res
 }
 
+func decodePausedAgentWorkTransportToPausedAgentWork(v *jsonPausedAgentWorkTransport) *PausedAgentWork {
+	res := &PausedAgentWork{
+		TargetID: BuildTargetID(*v.TargetID),
+	}
+
+	return res
+}
+
 func decodePausedBuildResumeTransportToPausedBuildResume(v *jsonPausedBuildResumeTransport) *PausedBuildResume {
 	res := &PausedBuildResume{}
 
@@ -158942,6 +161476,16 @@ func decodeQuestionEditReviseTransportToQuestionEditRevise(v *jsonQuestionEditBr
 	res.Options = make([]string, len(v.Options))
 	for i, val := range v.Options {
 		res.Options[i] = *val
+	}
+
+	return res
+}
+
+func decodeQueuedServiceWorkTransportToQueuedServiceWork(v *jsonQueuedServiceWorkTransport) *QueuedServiceWork {
+	res := &QueuedServiceWork{
+		TargetID:   BuildTargetID(*v.TargetID),
+		ServiceKey: *v.ServiceKey,
+		Reason:     *v.Reason,
 	}
 
 	return res
@@ -161882,6 +164426,8 @@ func decodeTeamRoleProgressTransportToTeamRoleProgress(v *jsonTeamRoleProgressTr
 
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
+		State:                 *v.State,
+		Attention:             *v.Attention,
 		Availability:          RoleAvailability(*v.Availability),
 		FirstTurnWithoutTools: *v.FirstTurnWithoutTools,
 		Role:                  *v.Role,
@@ -161889,9 +164435,7 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		Handle:                *v.Handle,
 		HasTerminal:           *v.HasTerminal,
 		TerminalManaged:       *v.TerminalManaged,
-		State:                 *v.State,
 		StateSince:            v.StateSince,
-		Attention:             *v.Attention,
 		Assignment:            *v.Assignment,
 		AttachedClient:        v.AttachedClient,
 		ActiveChangeID:        v.ActiveChangeID,
@@ -161906,6 +164450,109 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
+	}
+	switch string(v.AgentState.Kind()) {
+	case "needs_terminal_input":
+		actual, _ := v.AgentState.AsNeedsTerminalInput()
+		var obj *TerminalPrompt
+		if actual != nil {
+			obj = decodeTerminalPromptTransportToTerminalPrompt(actual)
+		}
+		u := res.AgentState
+		u.SetNeedsTerminalInput((*TerminalPrompt)(obj))
+		res.AgentState = u
+	case "recovery":
+		actual, _ := v.AgentState.AsRecovery()
+		var obj *AgentRecovery
+		if actual != nil {
+			obj = decodeAgentRecoveryTransportToAgentRecovery(actual)
+		}
+		u := res.AgentState
+		u.SetRecovery((*AgentRecovery)(obj))
+		res.AgentState = u
+	case "starting":
+		actual, _ := v.AgentState.AsStarting()
+		var obj *AgentStarting
+		if actual != nil {
+			obj = decodeAgentStartingTransportToAgentStarting(actual)
+		}
+		u := res.AgentState
+		u.SetStarting((*AgentStarting)(obj))
+		res.AgentState = u
+	case "working":
+		actual, _ := v.AgentState.AsWorking()
+		var obj *AgentWorking
+		if actual != nil {
+			obj = decodeAgentWorkingTransportToAgentWorking(actual)
+		}
+		u := res.AgentState
+		u.SetWorking((*AgentWorking)(obj))
+		res.AgentState = u
+	case "queued":
+		actual, _ := v.AgentState.AsQueued()
+		var obj *QueuedServiceWork
+		if actual != nil {
+			obj = decodeQueuedServiceWorkTransportToQueuedServiceWork(actual)
+		}
+		u := res.AgentState
+		u.SetQueued((*QueuedServiceWork)(obj))
+		res.AgentState = u
+	case "status_unavailable":
+		actual, _ := v.AgentState.AsStatusUnavailable()
+		var obj *AgentStatusUnavailable
+		if actual != nil {
+			obj = decodeAgentStatusUnavailableTransportToAgentStatusUnavailable(actual)
+		}
+		u := res.AgentState
+		u.SetStatusUnavailable((*AgentStatusUnavailable)(obj))
+		res.AgentState = u
+	case "paused":
+		actual, _ := v.AgentState.AsPaused()
+		var obj *PausedAgentWork
+		if actual != nil {
+			obj = decodePausedAgentWorkTransportToPausedAgentWork(actual)
+		}
+		u := res.AgentState
+		u.SetPaused((*PausedAgentWork)(obj))
+		res.AgentState = u
+	case "idle":
+		actual, _ := v.AgentState.AsIdle()
+		var obj *AgentIdle
+		if actual != nil {
+			obj = decodeAgentIdleTransportToAgentIdle(actual)
+		}
+		u := res.AgentState
+		u.SetIdle((*AgentIdle)(obj))
+		res.AgentState = u
+	}
+	switch string(v.LaunchAction.Kind()) {
+	case "start":
+		actual, _ := v.LaunchAction.AsStart()
+		var obj *AgentStart
+		if actual != nil {
+			obj = decodeAgentStartTransportToAgentStart(actual)
+		}
+		u := res.LaunchAction
+		u.SetStart((*AgentStart)(obj))
+		res.LaunchAction = u
+	case "restart":
+		actual, _ := v.LaunchAction.AsRestart()
+		var obj *AgentRestart
+		if actual != nil {
+			obj = decodeAgentRestartTransportToAgentRestart(actual)
+		}
+		u := res.LaunchAction
+		u.SetRestart((*AgentRestart)(obj))
+		res.LaunchAction = u
+	case "blocked":
+		actual, _ := v.LaunchAction.AsBlocked()
+		var obj *AgentLaunchBlocked
+		if actual != nil {
+			obj = decodeAgentLaunchBlockedTransportToAgentLaunchBlocked(actual)
+		}
+		u := res.LaunchAction
+		u.SetBlocked((*AgentLaunchBlocked)(obj))
+		res.LaunchAction = u
 	}
 	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
 	for i, val := range v.ManagedTerminalIDs {
@@ -162018,6 +164665,18 @@ func decodeTerminalInputFrameTransportToTerminalInputFrame(v *jsonTerminalInputF
 func decodeTerminalOutputFrameTransportToTerminalOutputFrame(v *jsonTerminalOutputFrameTransport) *TerminalOutputFrame {
 	res := &TerminalOutputFrame{
 		Data: v.Data,
+	}
+
+	return res
+}
+
+func decodeTerminalPromptTransportToTerminalPrompt(v *jsonTerminalPromptTransport) *TerminalPrompt {
+	res := &TerminalPrompt{
+		Reason:   *v.Reason,
+		Terminal: *v.Terminal,
+		Title:    v.Title,
+		Message:  v.Message,
+		Since:    v.Since,
 	}
 
 	return res
@@ -164078,6 +166737,22 @@ func encodeAgentExecutableToAgentExecutableTransport(v *AgentExecutable) *jsonAg
 	return res
 }
 
+func encodeAgentIdleToAgentIdleTransport(v *AgentIdle) *jsonAgentIdleTransport {
+	res := &jsonAgentIdleTransport{
+		Session: &v.Session,
+	}
+
+	return res
+}
+
+func encodeAgentLaunchBlockedToAgentLaunchBlockedTransport(v *AgentLaunchBlocked) *jsonAgentLaunchBlockedTransport {
+	res := &jsonAgentLaunchBlockedTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
 func encodeAgentPolicyToAgentPolicyTransport(v *AgentPolicy) *jsonAgentPolicyTransport {
 	res := &jsonAgentPolicyTransport{
 		AgentID:          &v.AgentID,
@@ -164094,6 +166769,14 @@ func encodeAgentPolicyToAgentPolicyTransport(v *AgentPolicy) *jsonAgentPolicyTra
 	res.CompressAtTurns = &compressAtTurns
 	keepRecentTurns := agentPolicyIntTransport(v.KeepRecentTurns)
 	res.KeepRecentTurns = &keepRecentTurns
+
+	return res
+}
+
+func encodeAgentRecoveryToAgentRecoveryTransport(v *AgentRecovery) *jsonAgentRecoveryTransport {
+	res := &jsonAgentRecoveryTransport{
+		Reason: &v.Reason,
+	}
 
 	return res
 }
@@ -164190,11 +166873,92 @@ func encodeAgentReportToAgentReportTransport2(v *AgentReport) *jsonAgentReportTr
 	return res
 }
 
+func encodeAgentReportToAgentReportTransport3(v *AgentReport) *jsonAgentReportTransport {
+	res := &jsonAgentReportTransport{
+		Headline:   &v.Headline,
+		ReportedAt: &v.ReportedAt,
+	}
+	res.Steps = make([]*jsonProgressStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeProgressStepToProgressStepTransport(val)
+	}
+	var subjectValue jsonAgentReportSubjectTransport
+	switch string(v.Subject.Kind()) {
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *jsonProjectActivitySubjectTransport
+		if actual != nil {
+			obj = encodeProjectActivitySubjectToProjectActivitySubjectTransport(actual)
+		}
+		u := subjectValue
+		u.SetProject((*jsonProjectActivitySubjectTransport)(obj))
+		subjectValue = u
+	case "request":
+		actual, _ := v.Subject.AsRequest()
+		obj := jsonAgentReportSubjectBranchRequestTransport(actual)
+
+		u := subjectValue
+		u.SetRequest((jsonAgentReportSubjectBranchRequestTransport)(obj))
+		subjectValue = u
+	case "build":
+		actual, _ := v.Subject.AsBuild()
+		var obj *jsonAgentBuildReportSubjectTransport
+		if actual != nil {
+			obj = encodeAgentBuildReportSubjectToAgentBuildReportSubjectTransport(actual)
+		}
+		u := subjectValue
+		u.SetBuild((*jsonAgentBuildReportSubjectTransport)(obj))
+		subjectValue = u
+	}
+	res.Subject = &subjectValue
+
+	return res
+}
+
+func encodeAgentRestartToAgentRestartTransport(v *AgentRestart) *jsonAgentRestartTransport {
+	res := &jsonAgentRestartTransport{}
+
+	return res
+}
+
+func encodeAgentStartToAgentStartTransport(v *AgentStart) *jsonAgentStartTransport {
+	res := &jsonAgentStartTransport{}
+
+	return res
+}
+
+func encodeAgentStartingToAgentStartingTransport(v *AgentStarting) *jsonAgentStartingTransport {
+	res := &jsonAgentStartingTransport{}
+
+	return res
+}
+
+func encodeAgentStatusUnavailableToAgentStatusUnavailableTransport(v *AgentStatusUnavailable) *jsonAgentStatusUnavailableTransport {
+	res := &jsonAgentStatusUnavailableTransport{
+		Reason: &v.Reason,
+	}
+	if v.LastReport != nil {
+		res.LastReport = encodeAgentReportToAgentReportTransport(v.LastReport)
+	}
+
+	return res
+}
+
 func encodeAgentToolWorkToAgentToolWorkTransport(v *AgentToolWork) *jsonAgentToolWorkTransport {
 	res := &jsonAgentToolWorkTransport{
 		AgentID: &v.AgentID,
 		Name:    &v.Name,
 	}
+
+	return res
+}
+
+func encodeAgentWorkingToAgentWorkingTransport(v *AgentWorking) *jsonAgentWorkingTransport {
+	res := &jsonAgentWorkingTransport{}
 
 	return res
 }
@@ -165723,6 +168487,22 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 		}
 		res.RunningAttachedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 	}
+	res.QueuedServices = make([]*jsonQueuedServiceWorkTransport, len(v.QueuedServices))
+	for i, val := range v.QueuedServices {
+		if val == nil {
+			res.QueuedServices[i] = nil
+			continue
+		}
+		res.QueuedServices[i] = encodeQueuedServiceWorkToQueuedServiceWorkTransport(val)
+	}
+	res.AssignedWorkers = make([]*jsonBuildWorkerTransport, len(v.AssignedWorkers))
+	for i, val := range v.AssignedWorkers {
+		if val == nil {
+			res.AssignedWorkers[i] = nil
+			continue
+		}
+		res.AssignedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+	}
 	res.WorkerBlockers = make([]*jsonBuildWorkerBlockerTransport, len(v.WorkerBlockers))
 	for i, val := range v.WorkerBlockers {
 		if val == nil {
@@ -165762,6 +168542,22 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport2(v *BuildTargetProg
 			continue
 		}
 		res.RunningAttachedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+	}
+	res.QueuedServices = make([]*jsonQueuedServiceWorkTransport, len(v.QueuedServices))
+	for i, val := range v.QueuedServices {
+		if val == nil {
+			res.QueuedServices[i] = nil
+			continue
+		}
+		res.QueuedServices[i] = encodeQueuedServiceWorkToQueuedServiceWorkTransport(val)
+	}
+	res.AssignedWorkers = make([]*jsonBuildWorkerTransport, len(v.AssignedWorkers))
+	for i, val := range v.AssignedWorkers {
+		if val == nil {
+			res.AssignedWorkers[i] = nil
+			continue
+		}
+		res.AssignedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 	}
 	res.WorkerBlockers = make([]*jsonBuildWorkerBlockerTransport, len(v.WorkerBlockers))
 	for i, val := range v.WorkerBlockers {
@@ -169766,6 +172562,14 @@ func encodePassedDependencyCheckToPassedDependencyCheckTransport(v *PassedDepend
 	return res
 }
 
+func encodePausedAgentWorkToPausedAgentWorkTransport(v *PausedAgentWork) *jsonPausedAgentWorkTransport {
+	res := &jsonPausedAgentWorkTransport{}
+	targetID := jsonBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+
 func encodePausedBuildResumeToPausedBuildResumeTransport(v *PausedBuildResume) *jsonPausedBuildResumeTransport {
 	res := &jsonPausedBuildResumeTransport{}
 
@@ -170603,6 +173407,17 @@ func encodeQuestionEditReviseToQuestionEditReviseTransport(v *QuestionEditBranch
 	return res
 }
 
+func encodeQueuedServiceWorkToQueuedServiceWorkTransport(v *QueuedServiceWork) *jsonQueuedServiceWorkTransport {
+	res := &jsonQueuedServiceWorkTransport{
+		ServiceKey: &v.ServiceKey,
+		Reason:     &v.Reason,
+	}
+	targetID := jsonBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+
+	return res
+}
+
 func encodeReadingSavedRepositoryCheckToReadingSavedRepositoryCheckTransport(v *ReadingSavedRepositoryCheck) *jsonReadingSavedRepositoryCheckTransport {
 	res := &jsonReadingSavedRepositoryCheckTransport{}
 
@@ -171068,7 +173883,7 @@ func encodeRepairFileChangeToRepairFileChangeTransport(v *RepairFileChange) *jso
 
 func encodeReportedAgentActivityToReportedAgentActivityTransport(v *ReportedAgentActivity) *jsonReportedAgentActivityTransport {
 	res := &jsonReportedAgentActivityTransport{}
-	res.LastReport = encodeAgentReportToAgentReportTransport(v.LastReport)
+	res.LastReport = encodeAgentReportToAgentReportTransport2(v.LastReport)
 
 	return res
 }
@@ -172939,7 +175754,7 @@ func encodeStoppedAgentActivityToStoppedAgentActivityTransport(v *StoppedAgentAc
 		actual, _ := v.LastReport.AsReported()
 		var obj *jsonAgentReportTransport
 		if actual != nil {
-			obj = encodeAgentReportToAgentReportTransport2(actual)
+			obj = encodeAgentReportToAgentReportTransport3(actual)
 		}
 		u := lastReportValue
 		u.SetReported((*jsonAgentReportTransport)(obj))
@@ -175052,15 +177867,15 @@ func encodeTeamRoleProgressToTeamRoleProgressTransport(v *TeamRoleProgress) *jso
 
 func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRoleStateTransport {
 	res := &jsonTeamRoleStateTransport{
+		State:                 &v.State,
+		Attention:             &v.Attention,
 		FirstTurnWithoutTools: &v.FirstTurnWithoutTools,
 		Role:                  &v.Role,
 		ServiceKey:            v.ServiceKey,
 		Handle:                &v.Handle,
 		HasTerminal:           &v.HasTerminal,
 		TerminalManaged:       &v.TerminalManaged,
-		State:                 &v.State,
 		StateSince:            v.StateSince,
-		Attention:             &v.Attention,
 		Assignment:            &v.Assignment,
 		AttachedClient:        v.AttachedClient,
 		ActiveChangeID:        v.ActiveChangeID,
@@ -175078,6 +177893,113 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
 	}
+	var agentStateValue jsonAgentStateTransport
+	switch string(v.AgentState.Kind()) {
+	case "needs_terminal_input":
+		actual, _ := v.AgentState.AsNeedsTerminalInput()
+		var obj *jsonTerminalPromptTransport
+		if actual != nil {
+			obj = encodeTerminalPromptToTerminalPromptTransport(actual)
+		}
+		u := agentStateValue
+		u.SetNeedsTerminalInput((*jsonTerminalPromptTransport)(obj))
+		agentStateValue = u
+	case "recovery":
+		actual, _ := v.AgentState.AsRecovery()
+		var obj *jsonAgentRecoveryTransport
+		if actual != nil {
+			obj = encodeAgentRecoveryToAgentRecoveryTransport(actual)
+		}
+		u := agentStateValue
+		u.SetRecovery((*jsonAgentRecoveryTransport)(obj))
+		agentStateValue = u
+	case "starting":
+		actual, _ := v.AgentState.AsStarting()
+		var obj *jsonAgentStartingTransport
+		if actual != nil {
+			obj = encodeAgentStartingToAgentStartingTransport(actual)
+		}
+		u := agentStateValue
+		u.SetStarting((*jsonAgentStartingTransport)(obj))
+		agentStateValue = u
+	case "working":
+		actual, _ := v.AgentState.AsWorking()
+		var obj *jsonAgentWorkingTransport
+		if actual != nil {
+			obj = encodeAgentWorkingToAgentWorkingTransport(actual)
+		}
+		u := agentStateValue
+		u.SetWorking((*jsonAgentWorkingTransport)(obj))
+		agentStateValue = u
+	case "queued":
+		actual, _ := v.AgentState.AsQueued()
+		var obj *jsonQueuedServiceWorkTransport
+		if actual != nil {
+			obj = encodeQueuedServiceWorkToQueuedServiceWorkTransport(actual)
+		}
+		u := agentStateValue
+		u.SetQueued((*jsonQueuedServiceWorkTransport)(obj))
+		agentStateValue = u
+	case "status_unavailable":
+		actual, _ := v.AgentState.AsStatusUnavailable()
+		var obj *jsonAgentStatusUnavailableTransport
+		if actual != nil {
+			obj = encodeAgentStatusUnavailableToAgentStatusUnavailableTransport(actual)
+		}
+		u := agentStateValue
+		u.SetStatusUnavailable((*jsonAgentStatusUnavailableTransport)(obj))
+		agentStateValue = u
+	case "paused":
+		actual, _ := v.AgentState.AsPaused()
+		var obj *jsonPausedAgentWorkTransport
+		if actual != nil {
+			obj = encodePausedAgentWorkToPausedAgentWorkTransport(actual)
+		}
+		u := agentStateValue
+		u.SetPaused((*jsonPausedAgentWorkTransport)(obj))
+		agentStateValue = u
+	case "idle":
+		actual, _ := v.AgentState.AsIdle()
+		var obj *jsonAgentIdleTransport
+		if actual != nil {
+			obj = encodeAgentIdleToAgentIdleTransport(actual)
+		}
+		u := agentStateValue
+		u.SetIdle((*jsonAgentIdleTransport)(obj))
+		agentStateValue = u
+	}
+	res.AgentState = &agentStateValue
+	var launchActionValue jsonAgentLaunchActionTransport
+	switch string(v.LaunchAction.Kind()) {
+	case "start":
+		actual, _ := v.LaunchAction.AsStart()
+		var obj *jsonAgentStartTransport
+		if actual != nil {
+			obj = encodeAgentStartToAgentStartTransport(actual)
+		}
+		u := launchActionValue
+		u.SetStart((*jsonAgentStartTransport)(obj))
+		launchActionValue = u
+	case "restart":
+		actual, _ := v.LaunchAction.AsRestart()
+		var obj *jsonAgentRestartTransport
+		if actual != nil {
+			obj = encodeAgentRestartToAgentRestartTransport(actual)
+		}
+		u := launchActionValue
+		u.SetRestart((*jsonAgentRestartTransport)(obj))
+		launchActionValue = u
+	case "blocked":
+		actual, _ := v.LaunchAction.AsBlocked()
+		var obj *jsonAgentLaunchBlockedTransport
+		if actual != nil {
+			obj = encodeAgentLaunchBlockedToAgentLaunchBlockedTransport(actual)
+		}
+		u := launchActionValue
+		u.SetBlocked((*jsonAgentLaunchBlockedTransport)(obj))
+		launchActionValue = u
+	}
+	res.LaunchAction = &launchActionValue
 	res.ManagedTerminalIDs = make([]string, len(v.ManagedTerminalIDs))
 	for i, val := range v.ManagedTerminalIDs {
 		res.ManagedTerminalIDs[i] = val
@@ -175190,6 +178112,18 @@ func encodeTerminalInputFrameToTerminalInputFrameTransport(v *TerminalInputFrame
 func encodeTerminalOutputFrameToTerminalOutputFrameTransport(v *TerminalOutputFrame) *jsonTerminalOutputFrameTransport {
 	res := &jsonTerminalOutputFrameTransport{
 		Data: v.Data,
+	}
+
+	return res
+}
+
+func encodeTerminalPromptToTerminalPromptTransport(v *TerminalPrompt) *jsonTerminalPromptTransport {
+	res := &jsonTerminalPromptTransport{
+		Reason:   &v.Reason,
+		Terminal: &v.Terminal,
+		Title:    v.Title,
+		Message:  v.Message,
+		Since:    v.Since,
 	}
 
 	return res
@@ -177912,6 +180846,78 @@ func validateAgentExecutableJSONValue(path string, value any, description string
 	return nil
 }
 
+// validateAgentIdleJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentIdleJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "session":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the agent never started, is waiting, reported an error from a live session, has stopped, or has no current session observation.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"session",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAgentLaunchBlockedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentLaunchBlockedJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The observed assignment, terminal ownership, or launch condition that prevents the action.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
 // validateAgentPolicyJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateAgentPolicyJSONValue(path string, value any, description string) error {
 	field := path
@@ -178032,6 +181038,42 @@ func validateAgentPolicyJSONValue3(path string, value any, description string) e
 	_, ok := value.(json.Number)
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
+	}
+	return nil
+}
+
+// validateAgentRecoveryJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentRecoveryJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Work needs an agent that did not start, failed to launch, stopped, or missed Highbay's tools on its first turn.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+			})
+		}
 	}
 	return nil
 }
@@ -178240,6 +181282,131 @@ func validateAgentReportJSONValue5(path string, value any, description string) e
 	return nil
 }
 
+// validateAgentRestartJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentRestartJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateAgentStartJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentStartJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateAgentStartingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentStartingJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateAgentStatusUnavailableJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentStatusUnavailableJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "last_report":
+			if err := validateAgentReportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Last accepted progress report, with its original time and subject, when the agent has reported before. It is dated evidence of previous work.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether Highbay cannot read the session, the live terminal gave no status, or competing terminals prevent it from identifying the session.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"last_report",
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
 // validateAgentToolWorkJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateAgentToolWorkJSONValue(path string, value any, description string) error {
 	field := path
@@ -178279,6 +181446,33 @@ func validateAgentToolWorkJSONValue(path string, value any, description string) 
 				"agent_id",
 				"name",
 			})
+		}
+	}
+	return nil
+}
+
+// validateAgentWorkingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAgentWorkingJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -187138,6 +190332,13 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "assigned_workers":
+			if err := validateBuildTargetProgressJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact workers with unfinished work on this target, including a Builder asked to repair a previously checked service.",
+			); err != nil {
+				return err
+			}
 		case "auto_verify_failure":
 			if err := validateAutoVerifyFailureJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -187166,22 +190367,29 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "queued_services":
+			if err := validateBuildTargetProgressJSONValue24(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved service work waiting for setup or an available Builder. Unassigned work carries the service key without an agent handle.",
+			); err != nil {
+				return err
+			}
 		case "running_attached_workers":
-			if err := validateBuildTargetProgressJSONValue2(
+			if err := validateBuildTargetProgressJSONValue46(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "User-owned worker sessions still observed running after a pause.",
 			); err != nil {
 				return err
 			}
 		case "service_startup":
-			if err := validateBuildTargetProgressJSONValue24(
+			if err := validateBuildTargetProgressJSONValue57(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Startup for project-owned commands after Highbay publishes their locations. A target with only Highbay-generated commands has no review.",
 			); err != nil {
 				return err
 			}
 		case "setup":
-			if err := validateBuildTargetProgressJSONValue30(
+			if err := validateBuildTargetProgressJSONValue33(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The saved setup outcome for the newest target.",
 			); err != nil {
@@ -187195,14 +190403,14 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 				return err
 			}
 		case "verification":
-			if err := validateBuildTargetProgressJSONValue33(
+			if err := validateBuildTargetProgressJSONValue37(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved verification attempts when this target has been checked.",
 			); err != nil {
 				return err
 			}
 		case "worker_blockers":
-			if err := validateBuildTargetProgressJSONValue45(
+			if err := validateBuildTargetProgressJSONValue49(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Assigned workers observed unable to continue after setup. An open working copy review remains visible when the build is paused.",
 			); err != nil {
@@ -187211,10 +190419,12 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"assembled_commit",
+				"assigned_workers",
 				"auto_verify_failure",
 				"paused",
 				"phase",
 				"previous_target",
+				"queued_services",
 				"running_attached_workers",
 				"service_startup",
 				"setup",
@@ -187313,30 +190523,21 @@ func validateBuildTargetProgressJSONValue24(path string, value any, description 
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "progress":
-			if err := validateBuildTargetProgressJSONValue35(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The steps waiting for the Tester or the owner, or the currently applicable setup.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"progress",
-			})
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBuildTargetProgressJSONValue35(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -187355,28 +190556,43 @@ func validateBuildTargetProgressJSONValue35(path string, value any, description 
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	discriminator, ok := typed["state"].(string)
-	if !ok {
-		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
 	}
-	branch := make(map[string]any, len(typed)-1)
-	for key, item := range typed {
-		if key != "state" {
-			branch[key] = item
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The prerequisite holding the service work.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service the Builder will work on once it can start.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Build target the saved service work belongs to.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"service_key",
+				"target_id",
+			})
 		}
 	}
-	switch discriminator {
-	case "preparing":
-		return validateBuildTargetProgressJSONValue46(path, branch, "")
-	case "first_review":
-		return validateBuildTargetProgressJSONValue57(path, branch, "")
-	case "update_review":
-		return validateBuildTargetProgressJSONValue28(path, branch, "")
-	case "approved":
-		return validateBuildTargetProgressJSONValue29(path, branch, "")
-	default:
-		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
-	}
+	return nil
 }
 
 // validateBuildTargetProgressJSONValue46 checks one value whose JSON shape is fixed by the generated Goa type.
@@ -187386,21 +190602,21 @@ func validateBuildTargetProgressJSONValue46(path string, value any, description 
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
-	typed, ok := value.(map[string]any)
+	typed, ok := value.([]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBuildTargetProgressJSONValue13(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -187426,8 +190642,108 @@ func validateBuildTargetProgressJSONValue57(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "progress":
+			if err := validateBuildTargetProgressJSONValue61(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The steps waiting for the Tester or the owner, or the currently applicable setup.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"progress",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue61 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue61(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["state"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "preparing":
+		return validateBuildTargetProgressJSONValue62(path, branch, "")
+	case "first_review":
+		return validateBuildTargetProgressJSONValue63(path, branch, "")
+	case "update_review":
+		return validateBuildTargetProgressJSONValue31(path, branch, "")
+	case "approved":
+		return validateBuildTargetProgressJSONValue32(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateBuildTargetProgressJSONValue62 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue62(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue63 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue63(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "proposal":
-			if err := validateBuildTargetProgressJSONValue58(
+			if err := validateBuildTargetProgressJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact proposed version shown for approval.",
 			); err != nil {
@@ -187442,8 +190758,8 @@ func validateBuildTargetProgressJSONValue57(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue58(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187463,21 +190779,21 @@ func validateBuildTargetProgressJSONValue58(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "commands":
-			if err := validateBuildTargetProgressJSONValue59(
+			if err := validateBuildTargetProgressJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Reviewed command package locations relative to the Go module by service key.",
 			); err != nil {
 				return err
 			}
 		case "development_sources":
-			if err := validateBuildTargetProgressJSONValue60(
+			if err := validateBuildTargetProgressJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "For each cited file, the development variable names Highbay found there and used in a binding. Only files with matches appear.",
 			); err != nil {
 				return err
 			}
 		case "setup":
-			if err := validateBuildTargetProgressJSONValue4(
+			if err := validateBuildTargetProgressJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Instructions for starting the services and local dependencies.",
 			); err != nil {
@@ -187491,7 +190807,7 @@ func validateBuildTargetProgressJSONValue58(path string, value any, description 
 				return err
 			}
 		case "source_revisions":
-			if err := validateBuildTargetProgressJSONValue27(
+			if err := validateBuildTargetProgressJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Pinned Git blob identity for each cited path relative to the Go module. A review can compare cited files without reading their contents.",
 			); err != nil {
@@ -187526,91 +190842,6 @@ func validateBuildTargetProgressJSONValue58(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue59 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue59(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue60 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue60(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if typed[key] == nil {
-			continue
-		}
-		if err := validateBuildTargetProgressJSONValue3(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue3(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateBuildTargetProgressJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuildTargetProgressJSONValue4(path string, value any, description string) error {
 	field := path
@@ -187630,26 +190861,11 @@ func validateBuildTargetProgressJSONValue4(path string, value any, description s
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		switch key {
-		case "dependencies":
-			if err := validateBuildTargetProgressJSONValue5(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
-			); err != nil {
-				return err
-			}
-		case "services":
-			if err := validateBuildTargetProgressJSONValue17(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Complete set of project-owned commands, keyed by service key.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"dependencies",
-				"services",
-			})
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -187694,6 +190910,30 @@ func validateBuildTargetProgressJSONValue6(path string, value any, description s
 		field = "$payload"
 	}
 	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
 		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
 	typed, ok := value.(map[string]any)
@@ -187707,81 +190947,25 @@ func validateBuildTargetProgressJSONValue6(path string, value any, description s
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "args":
-			if err := validateBuildTargetProgressJSONValue7(
+		case "dependencies":
+			if err := validateBuildTargetProgressJSONValue8(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+				typed[key], "Local dependencies keyed by the names services use in their bindings. Use an empty object when none are needed.",
 			); err != nil {
 				return err
 			}
-		case "data_dir":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "services":
+			if err := validateBuildTargetProgressJSONValue20(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Absolute directory in the container that receives fresh scenario-owned state.",
-			); err != nil {
-				return err
-			}
-		case "env":
-			if err := validateBuildTargetProgressJSONValue14(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Environment bindings by variable name. These may use literal text or development variable names.",
-			); err != nil {
-				return err
-			}
-		case "image":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
-			); err != nil {
-				return err
-			}
-		case "port":
-			if err := validateAgentPolicyJSONValue3(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The TCP port in the container that Highbay publishes on loopback.",
-			); err != nil {
-				return err
-			}
-		case "sources":
-			if err := validateBuildTargetProgressJSONValue15(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Committed configuration for this dependency.",
+				typed[key], "Complete set of project-owned commands, keyed by service key.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"args",
-				"data_dir",
-				"env",
-				"image",
-				"port",
-				"sources",
+				"dependencies",
+				"services",
 			})
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue7(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue8(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -187794,16 +190978,24 @@ func validateBuildTargetProgressJSONValue8(path string, value any, description s
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
-	typed, ok := value.([]any)
+	typed, ok := value.(map[string]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	for index, item := range typed {
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if typed[key] == nil {
+			continue
+		}
 		if err := validateBuildTargetProgressJSONValue9(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
 		); err != nil {
 			return err
 		}
@@ -187831,8 +191023,132 @@ func validateBuildTargetProgressJSONValue9(path string, value any, description s
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "source":
+		case "args":
 			if err := validateBuildTargetProgressJSONValue10(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Arguments for the image's existing entrypoint. Use [] when none are needed.",
+			); err != nil {
+				return err
+			}
+		case "data_dir":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Absolute directory in the container that receives fresh scenario-owned state.",
+			); err != nil {
+				return err
+			}
+		case "env":
+			if err := validateBuildTargetProgressJSONValue17(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Environment bindings by variable name. These may use literal text or development variable names.",
+			); err != nil {
+				return err
+			}
+		case "image":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Image pinned by its SHA-256 digest, such as name@sha256: followed by 64 hexadecimal digits.",
+			); err != nil {
+				return err
+			}
+		case "port":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The TCP port in the container that Highbay publishes on loopback.",
+			); err != nil {
+				return err
+			}
+		case "sources":
+			if err := validateBuildTargetProgressJSONValue18(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Committed configuration for this dependency.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"args",
+				"data_dir",
+				"env",
+				"image",
+				"port",
+				"sources",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBuildTargetProgressJSONValue11(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue11(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBuildTargetProgressJSONValue12(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "source":
+			if err := validateBuildTargetProgressJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the child input gets this fragment.",
 			); err != nil {
@@ -187847,8 +191163,8 @@ func validateBuildTargetProgressJSONValue9(path string, value any, description s
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue10(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187877,9 +191193,9 @@ func validateBuildTargetProgressJSONValue10(path string, value any, description 
 	case "literal":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Non-secret text, including an empty argument.")
 	case "service_address":
-		return validateBuildTargetProgressJSONValue11(generatedJSONChildPath(path, "value", false), branch, "Address of an endpoint of a project-owned service.")
+		return validateBuildTargetProgressJSONValue15(generatedJSONChildPath(path, "value", false), branch, "Address of an endpoint of a project-owned service.")
 	case "dependency_address":
-		return validateBuildTargetProgressJSONValue12(generatedJSONChildPath(path, "value", false), branch, "Address of a local dependency.")
+		return validateBuildTargetProgressJSONValue16(generatedJSONChildPath(path, "value", false), branch, "Address of a local dependency.")
 	case "project_file":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "A cited path relative to the candidate's Go module.")
 	case "development_env":
@@ -187889,8 +191205,8 @@ func validateBuildTargetProgressJSONValue10(path string, value any, description 
 	}
 }
 
-// validateBuildTargetProgressJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue11(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187941,8 +191257,8 @@ func validateBuildTargetProgressJSONValue11(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue12(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -187985,8 +191301,8 @@ func validateBuildTargetProgressJSONValue12(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue14(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188007,7 +191323,7 @@ func validateBuildTargetProgressJSONValue14(path string, value any, description 
 		if typed[key] == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue8(
+		if err := validateBuildTargetProgressJSONValue11(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
 		); err != nil {
@@ -188017,8 +191333,8 @@ func validateBuildTargetProgressJSONValue14(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue15(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188031,7 +191347,7 @@ func validateBuildTargetProgressJSONValue15(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue16(
+		if err := validateBuildTargetProgressJSONValue19(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -188041,8 +191357,8 @@ func validateBuildTargetProgressJSONValue15(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue16(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188085,130 +191401,6 @@ func validateBuildTargetProgressJSONValue16(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue17(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if typed[key] == nil {
-			continue
-		}
-		if err := validateBuildTargetProgressJSONValue18(
-			generatedJSONChildPath(path, key, true),
-			typed[key], description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue18(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "args":
-			if err := validateBuildTargetProgressJSONValue19(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Arguments in command-line order. Use [] when the command takes none.",
-			); err != nil {
-				return err
-			}
-		case "env":
-			if err := validateBuildTargetProgressJSONValue20(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Environment bindings by variable name. Use an empty object when none are needed.",
-			); err != nil {
-				return err
-			}
-		case "listeners":
-			if err := validateBuildTargetProgressJSONValue21(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Distinct loopback endpoints the service opens.",
-			); err != nil {
-				return err
-			}
-		case "readiness":
-			if err := validateBuildTargetProgressJSONValue22(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "How Highbay checks that this service is ready.",
-			); err != nil {
-				return err
-			}
-		case "sources":
-			if err := validateBuildTargetProgressJSONValue26(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Committed instructions for this command.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"args",
-				"env",
-				"listeners",
-				"readiness",
-				"sources",
-			})
-		}
-	}
-	return nil
-}
-
-// validateBuildTargetProgressJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue19(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue8(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // validateBuildTargetProgressJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuildTargetProgressJSONValue20(path string, value any, description string) error {
 	field := path
@@ -188231,7 +191423,7 @@ func validateBuildTargetProgressJSONValue20(path string, value any, description 
 		if typed[key] == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue8(
+		if err := validateBuildTargetProgressJSONValue21(
 			generatedJSONChildPath(path, key, true),
 			typed[key], description,
 		); err != nil {
@@ -188243,6 +191435,130 @@ func validateBuildTargetProgressJSONValue20(path string, value any, description 
 
 // validateBuildTargetProgressJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuildTargetProgressJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "args":
+			if err := validateBuildTargetProgressJSONValue22(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Arguments in command-line order. Use [] when the command takes none.",
+			); err != nil {
+				return err
+			}
+		case "env":
+			if err := validateBuildTargetProgressJSONValue23(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Environment bindings by variable name. Use an empty object when none are needed.",
+			); err != nil {
+				return err
+			}
+		case "listeners":
+			if err := validateBuildTargetProgressJSONValue25(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Distinct loopback endpoints the service opens.",
+			); err != nil {
+				return err
+			}
+		case "readiness":
+			if err := validateBuildTargetProgressJSONValue26(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How Highbay checks that this service is ready.",
+			); err != nil {
+				return err
+			}
+		case "sources":
+			if err := validateBuildTargetProgressJSONValue29(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Committed instructions for this command.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"args",
+				"env",
+				"listeners",
+				"readiness",
+				"sources",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue22(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateBuildTargetProgressJSONValue11(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue23(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if typed[key] == nil {
+			continue
+		}
+		if err := validateBuildTargetProgressJSONValue11(
+			generatedJSONChildPath(path, key, true),
+			typed[key], description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188265,8 +191581,8 @@ func validateBuildTargetProgressJSONValue21(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue22(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188286,7 +191602,7 @@ func validateBuildTargetProgressJSONValue22(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "check":
-			if err := validateBuildTargetProgressJSONValue23(
+			if err := validateBuildTargetProgressJSONValue27(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "A TCP connection or a successful HTTP response on the declared endpoint.",
 			); err != nil {
@@ -188309,8 +191625,8 @@ func validateBuildTargetProgressJSONValue22(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue23(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188337,7 +191653,7 @@ func validateBuildTargetProgressJSONValue23(path string, value any, description 
 	}
 	switch discriminator {
 	case "tcp":
-		return validateBuildTargetProgressJSONValue25(generatedJSONChildPath(path, "value", false), branch, "The endpoint accepts a TCP connection.")
+		return validateBuildTargetProgressJSONValue28(generatedJSONChildPath(path, "value", false), branch, "The endpoint accepts a TCP connection.")
 	case "http":
 		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Absolute request path on the HTTP endpoint, such as /ready.")
 	default:
@@ -188345,8 +191661,8 @@ func validateBuildTargetProgressJSONValue23(path string, value any, description 
 	}
 }
 
-// validateBuildTargetProgressJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue25(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue28(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188372,8 +191688,8 @@ func validateBuildTargetProgressJSONValue25(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue26(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue29(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188386,7 +191702,7 @@ func validateBuildTargetProgressJSONValue26(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateBuildTargetProgressJSONValue16(
+		if err := validateBuildTargetProgressJSONValue19(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -188396,8 +191712,8 @@ func validateBuildTargetProgressJSONValue26(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue27(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188425,8 +191741,8 @@ func validateBuildTargetProgressJSONValue27(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue28 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue28(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue31(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188446,7 +191762,7 @@ func validateBuildTargetProgressJSONValue28(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "previous":
-			if err := validateBuildTargetProgressJSONValue58(
+			if err := validateBuildTargetProgressJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Setup the project owner approved previously.",
 			); err != nil {
@@ -188460,7 +191776,7 @@ func validateBuildTargetProgressJSONValue28(path string, value any, description 
 				return err
 			}
 		case "proposal":
-			if err := validateBuildTargetProgressJSONValue58(
+			if err := validateBuildTargetProgressJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exact proposed version shown for approval.",
 			); err != nil {
@@ -188477,8 +191793,8 @@ func validateBuildTargetProgressJSONValue28(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue29(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue32(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188505,7 +191821,7 @@ func validateBuildTargetProgressJSONValue29(path string, value any, description 
 				return err
 			}
 		case "review":
-			if err := validateBuildTargetProgressJSONValue58(
+			if err := validateBuildTargetProgressJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Version Highbay uses for this Build.",
 			); err != nil {
@@ -188521,8 +191837,8 @@ func validateBuildTargetProgressJSONValue29(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue30(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue33(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188542,7 +191858,7 @@ func validateBuildTargetProgressJSONValue30(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue31(
+			if err := validateBuildTargetProgressJSONValue34(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The target's current setup outcome.",
 			); err != nil {
@@ -188557,8 +191873,8 @@ func validateBuildTargetProgressJSONValue30(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue31 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue31(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue34(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188586,14 +191902,14 @@ func validateBuildTargetProgressJSONValue31(path string, value any, description 
 	case "ready":
 		return validateBuildSetupReadyJSONValue(path, branch, "")
 	case "stopped":
-		return validateBuildTargetProgressJSONValue32(path, branch, "Setup stopped after the target was saved. Finish setup resumes work on the same target.")
+		return validateBuildTargetProgressJSONValue36(path, branch, "Setup stopped after the target was saved. Finish setup resumes work on the same target.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue32 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue32(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue36(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188636,8 +191952,8 @@ func validateBuildTargetProgressJSONValue32(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue33 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue33(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue37(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188657,14 +191973,14 @@ func validateBuildTargetProgressJSONValue33(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "latest_attempt":
-			if err := validateBuildTargetProgressJSONValue34(
+			if err := validateBuildTargetProgressJSONValue38(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The most recently accepted attempt for this target, including its observed state.",
 			); err != nil {
 				return err
 			}
 		case "repair_attempt":
-			if err := validateBuildTargetProgressJSONValue34(
+			if err := validateBuildTargetProgressJSONValue38(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The earlier failed attempt whose repair is being checked. Omitted when that attempt is still the newest or when the repaired inputs pass.",
 			); err != nil {
@@ -188680,8 +191996,8 @@ func validateBuildTargetProgressJSONValue33(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue34 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue34(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue38(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188708,14 +192024,14 @@ func validateBuildTargetProgressJSONValue34(path string, value any, description 
 				return err
 			}
 		case "failure_reasons":
-			if err := validateBuildTargetProgressJSONValue36(
+			if err := validateBuildTargetProgressJSONValue39(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
 			); err != nil {
 				return err
 			}
 		case "get_verification":
-			if err := validateBuildTargetProgressJSONValue40(
+			if err := validateBuildTargetProgressJSONValue43(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Arguments to call get_verification for this run. Present only if the run failed or did not finish and the agent can inspect it.",
 			); err != nil {
@@ -188743,7 +192059,7 @@ func validateBuildTargetProgressJSONValue34(path string, value any, description 
 				return err
 			}
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue41(
+			if err := validateBuildTargetProgressJSONValue44(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
@@ -188757,7 +192073,7 @@ func validateBuildTargetProgressJSONValue34(path string, value any, description 
 				return err
 			}
 		case "startup_failure":
-			if err := validateBuildTargetProgressJSONValue44(
+			if err := validateBuildTargetProgressJSONValue48(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The approved service or local dependency the person needs to address before retrying startup.",
 			); err != nil {
@@ -188796,8 +192112,8 @@ func validateBuildTargetProgressJSONValue34(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue36 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue36(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue39(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188813,7 +192129,7 @@ func validateBuildTargetProgressJSONValue36(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue37(
+		if err := validateBuildTargetProgressJSONValue40(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -188823,8 +192139,8 @@ func validateBuildTargetProgressJSONValue36(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue37 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue37(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue40(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188844,14 +192160,14 @@ func validateBuildTargetProgressJSONValue37(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "builder":
-			if err := validateBuildTargetProgressJSONValue38(
+			if err := validateBuildTargetProgressJSONValue41(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Builder who can receive a reply about this check. Omitted when there is no single current repair assignment.",
 			); err != nil {
 				return err
 			}
 		case "check":
-			if err := validateBuildTargetProgressJSONValue39(
+			if err := validateBuildTargetProgressJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Check represented by this row, when the reason comes from one public assertion.",
 			); err != nil {
@@ -188891,8 +192207,8 @@ func validateBuildTargetProgressJSONValue37(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue38 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue38(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue41(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188943,8 +192259,8 @@ func validateBuildTargetProgressJSONValue38(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue39 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue39(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue42(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -188987,8 +192303,8 @@ func validateBuildTargetProgressJSONValue39(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue40 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue40(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue43(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189023,8 +192339,8 @@ func validateBuildTargetProgressJSONValue40(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue41 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue41(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue44(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189051,16 +192367,16 @@ func validateBuildTargetProgressJSONValue41(path string, value any, description 
 	}
 	switch discriminator {
 	case "preparing":
-		return validateBuildTargetProgressJSONValue42(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateBuildTargetProgressJSONValue45(generatedJSONChildPath(path, "value", false), branch, "")
 	case "running_scenarios":
-		return validateBuildTargetProgressJSONValue43(generatedJSONChildPath(path, "value", false), branch, "")
+		return validateBuildTargetProgressJSONValue47(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue42 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue42(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue45(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189095,8 +192411,8 @@ func validateBuildTargetProgressJSONValue42(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue43 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue43(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue47(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189139,8 +192455,8 @@ func validateBuildTargetProgressJSONValue43(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue44 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue44(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue48(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189199,8 +192515,8 @@ func validateBuildTargetProgressJSONValue44(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue45 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue45(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue49(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189216,7 +192532,7 @@ func validateBuildTargetProgressJSONValue45(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue47(
+		if err := validateBuildTargetProgressJSONValue50(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -189226,8 +192542,8 @@ func validateBuildTargetProgressJSONValue45(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue47 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue47(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue50(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189247,7 +192563,7 @@ func validateBuildTargetProgressJSONValue47(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "blocker":
-			if err := validateBuildTargetProgressJSONValue48(
+			if err := validateBuildTargetProgressJSONValue51(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The observed condition that prevents this worker from continuing.",
 			); err != nil {
@@ -189270,8 +192586,8 @@ func validateBuildTargetProgressJSONValue47(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue48 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue48(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue51(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189295,20 +192611,20 @@ func validateBuildTargetProgressJSONValue48(path string, value any, description 
 	}
 	switch discriminator {
 	case "ended_managed":
-		return validateBuildTargetProgressJSONValue49(path, branch, "")
-	case "needs_attention":
-		return validateBuildTargetProgressJSONValue50(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
-	case "unavailable":
-		return validateBuildTargetProgressJSONValue51(path, branch, "")
-	case "working_copy_review":
 		return validateBuildTargetProgressJSONValue52(path, branch, "")
+	case "needs_attention":
+		return validateBuildTargetProgressJSONValue53(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the session that needs input or recovery.")
+	case "unavailable":
+		return validateBuildTargetProgressJSONValue54(path, branch, "")
+	case "working_copy_review":
+		return validateBuildTargetProgressJSONValue55(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue49 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue49(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue52(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189334,8 +192650,8 @@ func validateBuildTargetProgressJSONValue49(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue50 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue50(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue53(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189370,8 +192686,8 @@ func validateBuildTargetProgressJSONValue50(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue51 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue51(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue54(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189397,8 +192713,8 @@ func validateBuildTargetProgressJSONValue51(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue52 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue52(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue55(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189418,7 +192734,7 @@ func validateBuildTargetProgressJSONValue52(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "checkout":
-			if err := validateBuildTargetProgressJSONValue53(
+			if err := validateBuildTargetProgressJSONValue56(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether the observed commit is checked out on a branch or directly.",
 			); err != nil {
@@ -189481,7 +192797,7 @@ func validateBuildTargetProgressJSONValue52(path string, value any, description 
 				return err
 			}
 		case "paths":
-			if err := validateBuildTargetProgressJSONValue56(
+			if err := validateBuildTargetProgressJSONValue60(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Up to five ordinary uncommitted paths requiring the owner's review.",
 			); err != nil {
@@ -189513,8 +192829,8 @@ func validateBuildTargetProgressJSONValue52(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue53 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue53(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue56(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189538,16 +192854,16 @@ func validateBuildTargetProgressJSONValue53(path string, value any, description 
 	}
 	switch discriminator {
 	case "on_branch":
-		return validateBuildTargetProgressJSONValue54(path, branch, "")
+		return validateBuildTargetProgressJSONValue58(path, branch, "")
 	case "detached":
-		return validateBuildTargetProgressJSONValue55(path, branch, "")
+		return validateBuildTargetProgressJSONValue59(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue54 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue54(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue58 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue58(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189582,8 +192898,8 @@ func validateBuildTargetProgressJSONValue54(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue55 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue55(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue59 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue59(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -189609,8 +192925,8 @@ func validateBuildTargetProgressJSONValue55(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue56 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue56(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue60 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue60(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -190109,7 +193425,7 @@ func validateBuildVerificationListJSONValue21(path string, value any, descriptio
 	for _, key := range keys {
 		switch key {
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue41(
+			if err := validateBuildTargetProgressJSONValue44(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
@@ -190600,7 +193916,7 @@ func validateBuildVerificationListJSONValue11(path string, value any, descriptio
 				return err
 			}
 		case "startup_failure":
-			if err := validateBuildTargetProgressJSONValue44(
+			if err := validateBuildTargetProgressJSONValue48(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The approved resource that could not start, returned when stage is startup.",
 			); err != nil {
@@ -198246,7 +201562,7 @@ func validateChangeDetailJSONValue3(path string, value any, description string) 
 				return err
 			}
 		case "get_verification":
-			if err := validateBuildTargetProgressJSONValue40(
+			if err := validateBuildTargetProgressJSONValue43(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Arguments to call get_verification for this run. Present only if the run failed or did not finish and the agent can inspect it.",
 			); err != nil {
@@ -198260,7 +201576,7 @@ func validateChangeDetailJSONValue3(path string, value any, description string) 
 				return err
 			}
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue41(
+			if err := validateBuildTargetProgressJSONValue44(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
@@ -199518,9 +202834,9 @@ func validateCommittedChangesJSONValue2(path string, value any, description stri
 	case "compared":
 		return validateCommittedChangesJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
 	case "other_branch":
-		return validateBuildTargetProgressJSONValue54(generatedJSONChildPath(path, "value", false), branch, "The copy is checked out on a branch other than the assigned one.")
+		return validateBuildTargetProgressJSONValue58(generatedJSONChildPath(path, "value", false), branch, "The copy is checked out on a branch other than the assigned one.")
 	case "detached":
-		return validateBuildTargetProgressJSONValue55(generatedJSONChildPath(path, "value", false), branch, "The copy is checked out directly at HEAD, on no branch.")
+		return validateBuildTargetProgressJSONValue59(generatedJSONChildPath(path, "value", false), branch, "The copy is checked out directly at HEAD, on no branch.")
 	case "base_not_contained":
 		return validateBaseNotContainedJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "base_missing":
@@ -207744,6 +211060,42 @@ func validatePassedDependencyCheckJSONValue(path string, value any, description 
 	return nil
 }
 
+// validatePausedAgentWorkJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePausedAgentWorkJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The paused target the owner can resume to continue this work.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
 // validatePermissionPromptsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validatePermissionPromptsJSONValue(path string, value any, description string) error {
 	field := path
@@ -212378,14 +215730,14 @@ func validateSendTeamMessagePayloadJSONValue7(path string, value any, descriptio
 	for _, key := range keys {
 		switch key {
 		case "builder":
-			if err := validateBuildTargetProgressJSONValue38(
+			if err := validateBuildTargetProgressJSONValue41(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Repair assignment the person saw when opening their reply.",
 			); err != nil {
 				return err
 			}
 		case "check":
-			if err := validateBuildTargetProgressJSONValue39(
+			if err := validateBuildTargetProgressJSONValue42(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Check the person is replying to.",
 			); err != nil {
@@ -220677,6 +224029,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "agent_state":
+			if err := validateTeamRoleStateJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The agent's current state, derived by Highbay from its work and the observed session.",
+			); err != nil {
+				return err
+			}
 		case "assignment":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -220694,7 +224053,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		case "attention":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Reported block kind when the role needs the user. A role with unavailable terminal status has no attention. Only the previous server build sends silent for a live terminal without a status report. The CLI displays that role's status as unknown.",
+				typed[key], "Kind of block reported by the terminal, or none when it did not report a block.",
 			); err != nil {
 				return err
 			}
@@ -220740,6 +224099,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "launch_action":
+			if err := validateTeamRoleStateJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Action available to the owner for the exact agent and the currently observed managed terminal set.",
+			); err != nil {
+				return err
+			}
 		case "launched":
 			if err := validateManagedAgentLaunchJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -220748,14 +224114,14 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				return err
 			}
 		case "managed_terminal_ids":
-			if err := validateTeamRoleStateJSONValue2(
+			if err := validateTeamRoleStateJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Observed terminals Highbay started that still hold this role. The page sends this list back to authorize ending those sessions. Empty when none hold the role.",
 			); err != nil {
 				return err
 			}
 		case "milestones":
-			if err := validateTeamRoleStateJSONValue3(
+			if err := validateTeamRoleStateJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.",
 			); err != nil {
@@ -220771,7 +224137,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		case "progress":
 			if err := validateTeamRoleProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Last checklist this role's program reported, present only while Highbay sees the role working, or waiting between turns of the build assignment the checklist belongs to. Activity shows any other report as the role's dated last report. The state field still describes the terminal's current activity.",
+				typed[key], "Last checklist this role's program reported, present while Highbay sees the role working or waiting between turns of the assignment the checklist belongs to. Activity shows other reports as dated history.",
 			); err != nil {
 				return err
 			}
@@ -220799,14 +224165,14 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Current role state; unknown means herdr-core and Chorus cannot establish it.",
+				typed[key], "Raw session observation used by Highbay to derive agent_state.",
 			); err != nil {
 				return err
 			}
 		case "state_since":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.",
+				typed[key], "UTC time of the latest observed session transition, when known. Highbay uses the terminal's recorded time or the time it received the transition in the live stream.",
 			); err != nil {
 				return err
 			}
@@ -220822,6 +224188,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"active_change_id",
 				"activity",
 				"activity_since",
+				"agent_state",
 				"assignment",
 				"attached_client",
 				"attention",
@@ -220831,6 +224198,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"first_turn_without_tools",
 				"handle",
 				"has_terminal",
+				"launch_action",
 				"launched",
 				"managed_terminal_ids",
 				"milestones",
@@ -220855,6 +224223,160 @@ func validateTeamRoleStateJSONValue2(path string, value any, description string)
 		field = "$payload"
 	}
 	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "needs_terminal_input":
+		return validateTeamRoleStateJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
+	case "recovery":
+		return validateAgentRecoveryJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "starting":
+		return validateAgentStartingJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "working":
+		return validateAgentWorkingJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "queued":
+		return validateBuildTargetProgressJSONValue35(generatedJSONChildPath(path, "value", false), branch, "")
+	case "status_unavailable":
+		return validateAgentStatusUnavailableJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "paused":
+		return validatePausedAgentWorkJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "idle":
+		return validateAgentIdleJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateTeamRoleStateJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleStateJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "message":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The program's reported prompt message, for the project owner.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The reported kind of block. Unspecified means the terminal reported a block without identifying what it asks for.",
+			); err != nil {
+				return err
+			}
+		case "since":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Herdr reports the terminal entered the blocked state. Optional while Highbay supports Herdr 0.1.22, whose live status events omit the timestamp.",
+			); err != nil {
+				return err
+			}
+		case "terminal":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Managed terminals accept input in the workspace. Attached terminals accept input in the owner's own terminal window.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The program's reported prompt title, for the project owner.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"message",
+				"reason",
+				"since",
+				"terminal",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTeamRoleStateJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleStateJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "start":
+		return validateAgentStartJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "restart":
+		return validateAgentRestartJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "blocked":
+		return validateAgentLaunchBlockedJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateTeamRoleStateJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleStateJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
 		return invalidGeneratedFieldTypeError(field, "array", "null", description)
 	}
 	typed, ok := value.([]any)
@@ -220872,8 +224394,8 @@ func validateTeamRoleStateJSONValue2(path string, value any, description string)
 	return nil
 }
 
-// validateTeamRoleStateJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTeamRoleStateJSONValue3(path string, value any, description string) error {
+// validateTeamRoleStateJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleStateJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -227131,6 +230653,66 @@ func checkAgentExecutableAgentExecutableValue(in *AgentExecutable, active map[an
 	return "", nil
 }
 
+// checkAgentIdleValue checks text and cycles before conversion.
+func checkAgentIdleValue(in *AgentIdle) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentIdleAgentIdleValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentIdleAgentIdleValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentIdleAgentIdleValue(in *AgentIdle, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Session)) {
+			return generatedJSONChildPath("", "session", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkAgentLaunchBlockedValue checks text and cycles before conversion.
+func checkAgentLaunchBlockedValue(in *AgentLaunchBlocked) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentLaunchBlockedAgentLaunchBlockedValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentLaunchBlockedAgentLaunchBlockedValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentLaunchBlockedAgentLaunchBlockedValue(in *AgentLaunchBlocked, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
 // checkAgentPolicyValue checks text and cycles before conversion.
 func checkAgentPolicyValue(in *AgentPolicy) error {
 	if in == nil {
@@ -227156,6 +230738,36 @@ func checkAgentPolicyAgentPolicyValue(in *AgentPolicy, active map[any]bool) (str
 	if in != nil {
 		if !utf8.ValidString(string(in.AgentID)) {
 			return generatedJSONChildPath("", "agent_id", false), fmt.Errorf("invalid UTF-8")
+		}
+	}
+	return "", nil
+}
+
+// checkAgentRecoveryValue checks text and cycles before conversion.
+func checkAgentRecoveryValue(in *AgentRecovery) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentRecoveryAgentRecoveryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentRecoveryAgentRecoveryValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentRecoveryAgentRecoveryValue(in *AgentRecovery, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -227268,6 +230880,120 @@ func checkAgentReportAgentReportSubjectRequestValue(in AgentReportSubjectBranchR
 	return "", nil
 }
 
+// checkAgentRestartValue checks text and cycles before conversion.
+func checkAgentRestartValue(in *AgentRestart) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentRestartAgentRestartValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentRestartAgentRestartValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentRestartAgentRestartValue(in *AgentRestart, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkAgentStartValue checks text and cycles before conversion.
+func checkAgentStartValue(in *AgentStart) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentStartAgentStartValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentStartAgentStartValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentStartAgentStartValue(in *AgentStart, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkAgentStartingValue checks text and cycles before conversion.
+func checkAgentStartingValue(in *AgentStarting) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentStartingAgentStartingValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentStartingAgentStartingValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentStartingAgentStartingValue(in *AgentStarting, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return "", nil
+}
+
+// checkAgentStatusUnavailableValue checks text and cycles before conversion.
+func checkAgentStatusUnavailableValue(in *AgentStatusUnavailable) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentStatusUnavailableAgentStatusUnavailableValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentStatusUnavailableAgentStatusUnavailableValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentStatusUnavailableAgentStatusUnavailableValue(in *AgentStatusUnavailable, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
+		}
+		if suffix, err := checkAgentReportAgentReportValue(in.LastReport, active); err != nil {
+			return generatedJSONChildPath("", "last_report", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
 // checkAgentToolWorkValue checks text and cycles before conversion.
 func checkAgentToolWorkValue(in *AgentToolWork) error {
 	if in == nil {
@@ -227297,6 +231023,33 @@ func checkAgentToolWorkAgentToolWorkValue(in *AgentToolWork, active map[any]bool
 		if !utf8.ValidString(string(in.Name)) {
 			return generatedJSONChildPath("", "name", false), fmt.Errorf("invalid UTF-8")
 		}
+	}
+	return "", nil
+}
+
+// checkAgentWorkingValue checks text and cycles before conversion.
+func checkAgentWorkingValue(in *AgentWorking) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkAgentWorkingAgentWorkingValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkAgentWorkingAgentWorkingValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkAgentWorkingAgentWorkingValue(in *AgentWorking, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
 	}
 	return "", nil
 }
@@ -232113,6 +235866,20 @@ func checkBuildTargetProgressBuildTargetProgressValue(in *BuildTargetProgress, a
 				return generatedJSONChildPath(generatedJSONChildPath("", "running_attached_workers", false), strconv.Itoa(index1), true) + suffix, err
 			}
 		}
+		for index1, item1 := range in.QueuedServices {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBuildTargetProgressQueuedServiceWorkValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "queued_services", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+		for index1, item1 := range in.AssignedWorkers {
+			_ = index1
+			_ = item1
+			if suffix, err := checkBuildTargetProgressBuildWorkerValue(item1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "assigned_workers", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
 		for index1, item1 := range in.WorkerBlockers {
 			_ = index1
 			_ = item1
@@ -232219,6 +235986,30 @@ func checkBuildTargetProgressBuildWorkerValue(in *BuildWorker, active map[any]bo
 			if !utf8.ValidString(string(*in.ServiceKey)) {
 				return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
 			}
+		}
+	}
+	return "", nil
+}
+
+// checkBuildTargetProgressQueuedServiceWorkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkBuildTargetProgressQueuedServiceWorkValue(in *QueuedServiceWork, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, active); err != nil {
+			return generatedJSONChildPath("", "target_id", false) + suffix, err
+		}
+		if !utf8.ValidString(string(in.ServiceKey)) {
+			return generatedJSONChildPath("", "service_key", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
 		}
 	}
 	return "", nil
@@ -243807,6 +247598,36 @@ func checkPassedDependencyCheckPassedDependencyCheckValue(in *PassedDependencyCh
 	return "", nil
 }
 
+// checkPausedAgentWorkValue checks text and cycles before conversion.
+func checkPausedAgentWorkValue(in *PausedAgentWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkPausedAgentWorkPausedAgentWorkValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkPausedAgentWorkPausedAgentWorkValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkPausedAgentWorkPausedAgentWorkValue(in *PausedAgentWork, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if suffix, err := checkAgentBuildReportSubjectBuildTargetIDValue(in.TargetID, active); err != nil {
+			return generatedJSONChildPath("", "target_id", false) + suffix, err
+		}
+	}
+	return "", nil
+}
+
 // checkPausedBuildResumeValue checks text and cycles before conversion.
 func checkPausedBuildResumeValue(in *PausedBuildResume) error {
 	if in == nil {
@@ -244737,6 +248558,18 @@ func checkQuestionCarryValue(in *QuestionCarry) error {
 	}
 	active := make(map[any]bool)
 	if suffix, err := checkChangeCardQuestionCarryValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
+}
+
+// checkQueuedServiceWorkValue checks text and cycles before conversion.
+func checkQueuedServiceWorkValue(in *QueuedServiceWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkBuildTargetProgressQueuedServiceWorkValue(in, active); err != nil {
 		return fmt.Errorf("%s%s: %w", "$", suffix, err)
 	}
 	return nil
@@ -251570,6 +255403,78 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if !utf8.ValidString(string(in.State)) {
+			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Attention)) {
+			return generatedJSONChildPath("", "attention", false), fmt.Errorf("invalid UTF-8")
+		}
+		if branch1, ok := in.AgentState.AsNeedsTerminalInput(); ok {
+			_ = branch1
+			if suffix, err := checkTeamRoleStateTerminalPromptValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.AgentState.AsRecovery(); ok {
+			_ = branch1
+			if suffix, err := checkAgentRecoveryAgentRecoveryValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.AgentState.AsStarting(); ok {
+			_ = branch1
+			if suffix, err := checkAgentStartingAgentStartingValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.AgentState.AsWorking(); ok {
+			_ = branch1
+			if suffix, err := checkAgentWorkingAgentWorkingValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.AgentState.AsQueued(); ok {
+			_ = branch1
+			if suffix, err := checkBuildTargetProgressQueuedServiceWorkValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.AgentState.AsStatusUnavailable(); ok {
+			_ = branch1
+			if suffix, err := checkAgentStatusUnavailableAgentStatusUnavailableValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.AgentState.AsPaused(); ok {
+			_ = branch1
+			if suffix, err := checkPausedAgentWorkPausedAgentWorkValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.AgentState.AsIdle(); ok {
+			_ = branch1
+			if suffix, err := checkAgentIdleAgentIdleValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "agent_state", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.LaunchAction.AsStart(); ok {
+			_ = branch1
+			if suffix, err := checkAgentStartAgentStartValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "launch_action", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.LaunchAction.AsRestart(); ok {
+			_ = branch1
+			if suffix, err := checkAgentRestartAgentRestartValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "launch_action", false), "value", false) + suffix, err
+			}
+		}
+		if branch1, ok := in.LaunchAction.AsBlocked(); ok {
+			_ = branch1
+			if suffix, err := checkAgentLaunchBlockedAgentLaunchBlockedValue(branch1, active); err != nil {
+				return generatedJSONChildPath(generatedJSONChildPath("", "launch_action", false), "value", false) + suffix, err
+			}
+		}
 		for index1, item1 := range in.ManagedTerminalIDs {
 			_ = index1
 			_ = item1
@@ -251596,16 +255501,10 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 		if !utf8.ValidString(string(in.Handle)) {
 			return generatedJSONChildPath("", "handle", false), fmt.Errorf("invalid UTF-8")
 		}
-		if !utf8.ValidString(string(in.State)) {
-			return generatedJSONChildPath("", "state", false), fmt.Errorf("invalid UTF-8")
-		}
 		if in.StateSince != nil {
 			if !utf8.ValidString(string(*in.StateSince)) {
 				return generatedJSONChildPath("", "state_since", false), fmt.Errorf("invalid UTF-8")
 			}
-		}
-		if !utf8.ValidString(string(in.Attention)) {
-			return generatedJSONChildPath("", "attention", false), fmt.Errorf("invalid UTF-8")
 		}
 		if !utf8.ValidString(string(in.Assignment)) {
 			return generatedJSONChildPath("", "assignment", false), fmt.Errorf("invalid UTF-8")
@@ -251649,6 +255548,42 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, active map[any]bool
 			_ = item1
 			if suffix, err := checkProgressMilestoneProgressMilestoneValue(item1, active); err != nil {
 				return generatedJSONChildPath(generatedJSONChildPath("", "milestones", false), strconv.Itoa(index1), true) + suffix, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// checkTeamRoleStateTerminalPromptValue checks one generated value on the active path, returning the failing JSON path suffix only on error.
+func checkTeamRoleStateTerminalPromptValue(in *TerminalPrompt, active map[any]bool) (string, error) {
+	if in == nil {
+		return "", nil
+	}
+	if active[in] {
+		return "", fmt.Errorf("cyclic Go value")
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return generatedJSONChildPath("", "reason", false), fmt.Errorf("invalid UTF-8")
+		}
+		if !utf8.ValidString(string(in.Terminal)) {
+			return generatedJSONChildPath("", "terminal", false), fmt.Errorf("invalid UTF-8")
+		}
+		if in.Title != nil {
+			if !utf8.ValidString(string(*in.Title)) {
+				return generatedJSONChildPath("", "title", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Message != nil {
+			if !utf8.ValidString(string(*in.Message)) {
+				return generatedJSONChildPath("", "message", false), fmt.Errorf("invalid UTF-8")
+			}
+		}
+		if in.Since != nil {
+			if !utf8.ValidString(string(*in.Since)) {
+				return generatedJSONChildPath("", "since", false), fmt.Errorf("invalid UTF-8")
 			}
 		}
 	}
@@ -251936,6 +255871,18 @@ func checkTerminalOutputFrameTerminalOutputFrameValue(in *TerminalOutputFrame, a
 	if in != nil {
 	}
 	return "", nil
+}
+
+// checkTerminalPromptValue checks text and cycles before conversion.
+func checkTerminalPromptValue(in *TerminalPrompt) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if suffix, err := checkTeamRoleStateTerminalPromptValue(in, active); err != nil {
+		return fmt.Errorf("%s%s: %w", "$", suffix, err)
+	}
+	return nil
 }
 
 // checkTerminalResizeValue checks text and cycles before conversion.
