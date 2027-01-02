@@ -73,8 +73,8 @@ type (
 		// so it needs no binaries and builds no runtime state.
 		Declare func() (eval.Suite, error)
 		// Suite returns the generated suite whose scenarios run the given
-		// pinned binaries. The verifier matches scenario identity and holdout
-		// tags against Declare. Set either Suite or Setup for verification.
+		// pinned binaries. The verifier matches scenario identity against
+		// Declare. Set either Suite or Setup for verification.
 		Suite func(pinned map[string]candidate.Artifact) (eval.Suite, error)
 		// Setup starts resources shared by the run and returns the generated
 		// suite. Success transfers ownership through a required close function,
@@ -124,11 +124,7 @@ type (
 	DeclaredScenario struct {
 		// ID is the scenario identifier.
 		ID string `json:"id"`
-		// Tags are the scenario's declared tags. The tag "holdout" marks a
-		// scenario that verify.Report.ForBuilders, the report view given to
-		// builders, shows only as an anonymous outcome. That redaction is the
-		// only protection: the suite's source and raw output still name the
-		// scenario to anyone who can read them.
+		// Tags are the scenario's declared tags, which --tag selects by.
 		Tags []string `json:"tags"`
 	}
 

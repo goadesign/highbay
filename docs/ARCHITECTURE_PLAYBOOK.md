@@ -569,7 +569,7 @@ When the Builder verifies an assembled candidate or the owner chooses
 **Check again**, the control plane checks the accepted target and supplies
 its candidate, selected tests, and ordered agreements to
 `internal/verifyrun`. The saved request pins that target and keeps its
-Story and public test mapping. A later target can accept work while the
+Story and test mapping. A later target can accept work while the
 earlier run's result remains readable.
 
 The control plane rechecks the chosen target and run when it records approval
@@ -1284,7 +1284,7 @@ A slice saves its carry findings and its latest local check failure
 separately. A passing working-tree check clears the local failure. A clean
 check that seals the slice clears its carry findings. For a verification
 repair, the control plane reads the saved failed run by `last_repaired_run_id`
-and serves Builder-safe evidence to the slices the run reopened. Advancing
+and serves its failure reasons to the slices the run reopened. Advancing
 the dependency base keeps that evidence available during the repair.
 
 The server's agent record maps each role to its folder and credential file. The build file holds no credential, and neither store writes the other's data.
@@ -1393,15 +1393,12 @@ Setting an agreement aside can end the build without moving its branches.
 Git ownership checks read build branches to identify another build's work.
 
 **Repair.** When a verification run of the assembled commit fails, the
-control plane decides which slices to reopen using only the Builders' view of
-the report, in which each hidden scenario is renamed `holdout-1`,
-`holdout-2` and so on. A failure of public scenarios that trace cleanly, through
-their flows, Areas, calls and Pulse jobs, to some services reopens only those
-slices and wakes only their Builders. The trace uses the design saved with the
-build's own revision, so a newer agreement doesn't change who repairs it. Any
-other failure, including one of hidden scenarios only, reopens
-every slice and wakes every Builder alike, so no Builder learns which hidden
-scenario failed.
+control plane decides which slices to reopen from the report's failed
+scenarios. When each of them traces to some services, through its flow, Areas,
+calls and Pulse jobs or through the service folder its failed check names, only
+those slices reopen and only their Builders wake. The trace uses the design
+saved with the build's own revision, so a newer agreement doesn't change who
+repairs it. Any other failure reopens every slice and wakes every Builder.
 
 The project owner can prepare a comparison for any still-eligible passed
 run. The control plane reads the run and checked-out branch and integrates the

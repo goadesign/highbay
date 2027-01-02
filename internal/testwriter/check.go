@@ -189,9 +189,6 @@ const (
 	// from the copy's base. The message names the file, the base commit and
 	// the required working-copy contents without a Git recipe.
 	FindingOutsideModule FindingKind = "outside_module"
-	// FindingHiddenTag means a declared scenario is tagged holdout. Tests in
-	// files the builder can read are not hidden.
-	FindingHiddenTag FindingKind = "hidden_tag"
 	// FindingWorkingCopy means the test writer's working copy is not on the
 	// build's tests branch, has a Git operation in progress, or its tip no
 	// longer belongs to that build. The message names the copy's state and
@@ -213,8 +210,6 @@ const (
 	// maxOutsideFindings bounds how many changed files outside the test
 	// module a verdict names one by one; one more finding counts the rest.
 	maxOutsideFindings = 20
-	// holdoutTag is the scenario tag that marks a hidden test.
-	holdoutTag = "holdout"
 
 	// maxFindingBytes bounds one finding's message.
 	maxFindingBytes = 8 << 10
@@ -336,11 +331,10 @@ func WithoutAbsolutePaths(text string) string {
 // module, the generation (including a module that does not declare exactly
 // one evaluation suite), a copy that changed before the generated files could
 // be written into it (publishOnBranch), dependencies, the build (quoting the
-// compiler, which names a missing hook method), the listing, or each declared
-// scenario tagged holdout and each required scenario not declared. A build
-// that does not finish within buildProgramLimit, or a listing within
-// listTestsLimit, is a finding too. No finding holds an absolute path
-// (WithoutAbsolutePaths).
+// compiler, which names a missing hook method), the listing, or each required
+// scenario not declared. A build that does not finish within
+// buildProgramLimit, or a listing within listTestsLimit, is a finding too. No
+// finding holds an absolute path (WithoutAbsolutePaths).
 //
 // The working copy receives the files the check generated, the same bytes
 // an accepted verdict records, before the generated suite is built, so the
@@ -480,11 +474,6 @@ func (c *Checker) Check(
 	ids := make([]string, 0, len(declared))
 	for _, sc := range declared {
 		ids = append(ids, sc.ID)
-		if slices.Contains(sc.Tags, holdoutTag) {
-			findings = append(findings, Finding{Kind: FindingHiddenTag, Message: fmt.Sprintf(
-				"Scenario %q is tagged %s. Tests in files the builder can read are not hidden: "+
-					"remove the tag from the test module's design, then report again.", sc.ID, holdoutTag)})
-		}
 	}
 	for _, r := range in.required {
 		if !slices.Contains(ids, r.Scenario) {

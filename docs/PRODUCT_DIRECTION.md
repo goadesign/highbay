@@ -91,8 +91,7 @@ The Architect drafts the design. The Skeptic reviews it independently.
 Builders implement the agreed contracts. The Tester writes tests from the
 accepted behavior independently of the Builders. Highbay generates the
 plumbing and runs verification against the candidate build. Builders see
-the feedback they need for repairs, and held-out verification cases stay
-private to the verifier.
+every failed test and its reason, so they can repair it.
 
 A verdict describes the exact result that was checked and what passed,
 failed, or remains unverified. The person can inspect that evidence and try

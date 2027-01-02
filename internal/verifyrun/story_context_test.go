@@ -38,9 +38,9 @@ func TestWaitForCompletionObservesDetachedLock(t *testing.T) {
 	require.NoError(t, WaitForCompletion(t.Context(), root, req))
 }
 
-// TestRunPassedRequiresPublicStoryTests covers declared, absent, and private
-// scenarios, and distinguishes suites without a recorded Story mapping.
-func TestRunPassedRequiresPublicStoryTests(t *testing.T) {
+// TestRunPassedRequiresStoryTests covers declared and absent scenarios, and
+// distinguishes suites without a recorded Story mapping.
+func TestRunPassedRequiresStoryTests(t *testing.T) {
 	stories := []designeval.StorySummary{{
 		Name: "Orders",
 		Flows: []designeval.StoryFlow{
@@ -55,12 +55,10 @@ func TestRunPassedRequiresPublicStoryTests(t *testing.T) {
 		declared    []verify.Scenario
 		wantMissing bool
 	}{
-		{"a public match serves the finished flow", verify.TestsWritten, StoryRecorded,
+		{"a match serves the finished flow", verify.TestsWritten, StoryRecorded,
 			[]verify.Scenario{{ID: "place_order"}, {ID: "smoke_test"}}, false},
 		{"a smoke test cannot replace it", verify.TestsWritten, StoryRecorded,
 			[]verify.Scenario{{ID: "smoke_test"}}, true},
-		{"a holdout cannot attest to the required public test", verify.TestsWritten, StoryRecorded,
-			[]verify.Scenario{{ID: "place_order", Holdout: true}, {ID: "private_case", Holdout: true}}, true},
 		{"the configured evaluator owns its scenario set", verify.TestsEvaluator, StoryRecorded,
 			[]verify.Scenario{{ID: "another_test"}}, false},
 		{"a legacy run with no Story has no mapping", verify.TestsWritten, StoryNotRecorded,

@@ -2313,7 +2313,7 @@ type (
 	}
 	// BuilderRepair is a nested type used by the generated JSON contract.
 	BuilderRepair = struct {
-		// Material for the repair, including the Builder-safe verification findings.
+		// Material for the repair, including the verification findings.
 		Assignment *BuilderAssignment
 	}
 	// BuilderReplaced is a nested type used by the generated JSON contract.
@@ -2357,21 +2357,6 @@ type (
 		LastCheckAt *string
 		// Number of repair or check findings currently open on this slice.
 		FindingCount int
-	}
-	// BuilderVerificationReport is a nested type used by the generated JSON contract.
-	BuilderVerificationReport = struct {
-		// SHA-256 digest of the full report the evaluator saved; approve_merge and
-		// highbay approve take this digest.
-		ReportDigest string
-		// Every declared scenario, counted by outcome.
-		Counts *VerificationCounts
-		// The verdict: true only when every declared scenario passed and the suite ran
-		// cleanly.
-		Passed bool
-		// Whether the evaluator suite itself failed or ended abnormally.
-		SuiteFailed bool
-		// Every declared scenario in declaration order.
-		Scenarios []*VerificationScenario
 	}
 	// BuilderWaiting is a nested type used by the generated JSON contract.
 	BuilderWaiting = struct {
@@ -5002,9 +4987,8 @@ type (
 		// A bounded summary for a failed or unfinished attempt. Open the result for
 		// the full report.
 		FailureReasons []*VerificationFailure
-		// Number of required public Story scenarios the suite did not declare.
-		// Returned only when the completed report omitted one or more known
-		// requirements.
+		// Number of required Story scenarios the suite did not declare. Returned only
+		// when the completed report omitted one or more known requirements.
 		MissingRequiredTestCount *int
 		// The approved service or local dependency the person needs to address before
 		// retrying startup.
@@ -5042,7 +5026,7 @@ type (
 	}
 	// VerificationCheckLocation is a nested type used by the generated JSON contract.
 	VerificationCheckLocation = struct {
-		// Identifier of the public scenario that ran the check.
+		// Identifier of the scenario that ran the check.
 		ScenarioID string
 		// Zero-based position in the saved scenario's complete, unfiltered check list.
 		CheckIndex int
@@ -5053,10 +5037,10 @@ type (
 		SuiteID string
 		// Dependency profile the suite ran the candidate with, such as sim.
 		Environment string
-		// The builder view of the report.
-		Report *BuilderVerificationReport
-		// Finished Story flows whose required public scenarios the suite did not
-		// declare. Empty when no known requirement is missing.
+		// The verdict, the counts and every declared scenario.
+		Report *VerificationReport
+		// Finished Story flows whose required scenarios the suite did not declare.
+		// Empty when no known requirement is missing.
 		MissingRequiredTests []*MissingStoryTest
 	}
 	// VerificationCounts is a nested type used by the generated JSON contract.
@@ -5081,8 +5065,7 @@ type (
 		FlowKey *string
 		// Agreed service checked by the failure, when the run records an exact match.
 		ServiceKey *string
-		// Check represented by this row, when the reason comes from one public
-		// assertion.
+		// Check represented by this row, when the reason comes from one assertion.
 		Check *VerificationCheckLocation
 		// Builder who can receive a reply about this check. Omitted when there is no
 		// single current repair assignment.
@@ -5113,6 +5096,21 @@ type (
 		ServiceKey string
 		// Identity derived from the saved repair assignment.
 		Generation string
+	}
+	// VerificationReport is a nested type used by the generated JSON contract.
+	VerificationReport = struct {
+		// SHA-256 digest of the full report the evaluator saved; approve_merge and
+		// highbay approve take this digest.
+		ReportDigest string
+		// Every declared scenario, counted by outcome.
+		Counts *VerificationCounts
+		// The verdict: true only when every declared scenario passed and the suite ran
+		// cleanly.
+		Passed bool
+		// Whether the evaluator suite itself failed or ended abnormally.
+		SuiteFailed bool
+		// Every declared scenario in declaration order.
+		Scenarios []*VerificationScenario
 	}
 	// VerificationReview is a nested type used by the generated JSON contract.
 	VerificationReview = struct {
@@ -5200,21 +5198,21 @@ type (
 	}
 	// VerificationScenario is a nested type used by the generated JSON contract.
 	VerificationScenario = struct {
-		// Scenario name for a repair scenario, or holdout-<n> for a holdout.
+		// Name the suite declares the scenario with.
 		ID string
 		// How the scenario ended.
 		Outcome string
-		// The repair scenario's checks; empty for holdouts.
+		// The scenario's checks in the order it ran them; empty when it ran none.
 		Checks []*VerificationCheck
-		// The repair scenario's environment error; empty for holdouts.
+		// Why the scenario could not be evaluated. Omitted when its checks alone
+		// explain the outcome.
 		Error *string
 	}
 	// VerificationScenarios is a nested type used by the generated JSON contract.
 	VerificationScenarios = struct {
 		// Current work after reading the scenario declaration.
 		Stage VerificationStage
-		// Number of declared scenarios, including hidden scenarios. This count does
-		// not identify any scenario.
+		// Number of declared scenarios.
 		ScenarioTotal int
 	}
 	// VerificationStage is a nested type used by the generated JSON contract.

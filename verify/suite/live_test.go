@@ -111,7 +111,7 @@ func TestLiveFollowsTheSuiteCommandContract(t *testing.T) {
 			wantCode: ExitError, wantStderr: `live target URL "http://10.0.0.1:4100" is not an http://127.0.0.1:<port> origin`},
 		{name: "with describe", args: []string{"--live", "--describe"}, key: "k1",
 			wantCode: ExitError, wantStderr: "--live cannot be combined with --describe, --scenario or --tag"},
-		{name: "with tag", args: []string{"--live", artifact, "--tag", "holdout"}, key: "k1",
+		{name: "with tag", args: []string{"--live", artifact, "--tag", "slow"}, key: "k1",
 			wantCode: ExitError, wantStderr: "--live cannot be combined"},
 		{name: "missing artifact", args: []string{"--live"}, key: "k1", fake: liveConfig{url: "http://127.0.0.1:4100"},
 			wantCode: ExitError, wantStderr: "--artifact app=<path> is required"},

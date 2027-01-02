@@ -503,7 +503,7 @@ func TestInitReadmeFirstRunSnippetsMatchTheProject(t *testing.T) {
 	assert.NotContains(t, draft, "`check_project`")
 	assert.Contains(t, readme, "-binary bakery=./services/bakery/cmd/bakery")
 	assert.Contains(t, readme, "-suite-command ./gen/cmd/bakery-evals")
-	assert.Contains(t, readme, "-report-dir \"$REPORT_DIR\" -builder-view")
+	assert.Contains(t, readme, "-report-dir \"$REPORT_DIR\"\n")
 
 	// Highbay keeps project state outside the project, so the starter ignores
 	// only its own build and report output.
@@ -845,22 +845,13 @@ func between(t *testing.T, s, start, end string) string {
 	return body
 }
 
-// TestStarterHidesNoScenarioAndWritesNoProgram reads both variants' templates:
-// no scenario is tagged holdout, because tests in files a builder can read are
-// not hidden, and the evaluator module has no hand-written program, because
-// the generator writes its only one.
-func TestStarterHidesNoScenarioAndWritesNoProgram(t *testing.T) {
+// TestStarterWritesNoEvaluatorProgram reads both variants' templates: the
+// evaluator module has no hand-written program, because the generator writes
+// its only one.
+func TestStarterWritesNoEvaluatorProgram(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, fs.WalkDir(templatesFS, "templates", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
+	require.NoError(t, fs.WalkDir(templatesFS, "templates", func(p string, _ fs.DirEntry, err error) error {
 		assert.NotContains(t, p, "/eval/cmd/", "%s is a hand-written evaluator program", p)
-		raw, err := templatesFS.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		assert.NotContains(t, string(raw), `Tags("holdout")`, p)
-		return nil
+		return err
 	}))
 }

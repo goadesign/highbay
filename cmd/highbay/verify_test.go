@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -19,7 +18,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"goa.design/goa-ai/eval"
 
 	"github.com/goadesign/highbay/internal/verify"
 )
@@ -53,8 +51,8 @@ func TestStandaloneVerifyToolsEnvPreservesShellSelection(t *testing.T) {
 	assert.Empty(t, env)
 }
 
-// TestParseVerifyFlagsBuildsTheExplicitPlan checks required inputs and every
-// supported spelling of the report-view flag without starting a run.
+// TestParseVerifyFlagsBuildsTheExplicitPlan checks required inputs without
+// starting a run.
 func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 	complete := []string{
 		"-candidate-repo", "/repos/candidate",
@@ -91,15 +89,11 @@ func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 	}
 
 	cases := []struct {
-		name            string
-		args            []string
-		wantBuilderView bool
-		wantErr         string
+		name    string
+		args    []string
+		wantErr string
 	}{
-		{name: "omitted builder view defaults to true", args: complete, wantBuilderView: true},
-		{name: "bare builder view", args: append([]string{"-builder-view"}, complete...), wantBuilderView: true},
-		{name: "explicit true builder view", args: append([]string{"-builder-view=true"}, complete...), wantBuilderView: true},
-		{name: "explicit false prints full report", args: append([]string{"-builder-view=false"}, complete...)},
+		{name: "complete", args: complete},
 		{
 			name:    "no flags names every required flag",
 			args:    nil,
@@ -115,7 +109,7 @@ func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			plan, timeout, builderView, err := parseVerifyFlags(tc.args)
+			plan, timeout, err := parseVerifyFlags(tc.args)
 			if tc.wantErr != "" {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tc.wantErr)
@@ -124,11 +118,10 @@ func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, wantPlan, plan)
 			assert.Zero(t, timeout, "highbay verify imposes no time limit unless -timeout is given")
-			assert.Equal(t, tc.wantBuilderView, builderView)
 		})
 	}
 	t.Run("module directories default to the repository root", func(t *testing.T) {
-		plan, _, _, err := parseVerifyFlags(without(without(complete, "-candidate-module"), "-suite-module"))
+		plan, _, err := parseVerifyFlags(without(without(complete, "-candidate-module"), "-suite-module"))
 		require.NoError(t, err)
 		want := wantPlan
 		want.CandidateModule, want.SuiteModule = ".", "."
@@ -136,188 +129,78 @@ func TestParseVerifyFlagsBuildsTheExplicitPlan(t *testing.T) {
 	})
 }
 
+// TestWriteVerifyReportPrintsBeforeFailing checks that stdout gets the whole
+// report as JSON, including when the command then fails.
 func TestWriteVerifyReportPrintsBeforeFailing(t *testing.T) {
 	report := verify.Report{
 		Digest: "abc123",
 		Counts: verify.Counts{Required: 2, Passed: 1, Failed: 1},
 		Scenarios: []verify.ScenarioResult{
 			{ID: "refund_within_limit", Outcome: verify.OutcomePassed},
-			{ID: "cross_customer_refund_refused", Holdout: true, Outcome: verify.OutcomeFailed},
+			{ID: "cross_customer_refund_refused", Outcome: verify.OutcomeFailed},
 		},
 	}
-	cases := []struct {
-		name        string
-		passed      bool
-		builderView bool
-		wantIDs     []string
-		wantErr     string
+	for _, tc := range []struct {
+		name    string
+		passed  bool
+		wantErr string
 	}{
-		{name: "passed full report", passed: true, wantIDs: []string{"refund_within_limit", "cross_customer_refund_refused"}},
-		{name: "failed full report", wantIDs: []string{"refund_within_limit", "cross_customer_refund_refused"}, wantErr: "verification did not pass (report abc123)"},
-		{name: "failed builder view hides holdout names", builderView: true, wantIDs: []string{"refund_within_limit", "holdout-1"}, wantErr: "verification did not pass (report abc123)"},
-	}
-	for _, tc := range cases {
+		{name: "passed", passed: true},
+		{name: "failed", wantErr: "verification did not pass (report abc123)"},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := report
 			r.Passed = tc.passed
 			var out bytes.Buffer
-			err := writeVerifyReport(&out, r, tc.builderView)
+			err := writeVerifyReport(&out, r)
 			if tc.wantErr != "" {
 				require.EqualError(t, err, tc.wantErr)
 			} else {
 				require.NoError(t, err)
 			}
-			var printed struct {
-				Scenarios []struct {
-					ID string `json:"id"`
-				} `json:"scenarios"`
-			}
-			require.NoError(t, json.Unmarshal(out.Bytes(), &printed))
-			ids := make([]string, 0, len(printed.Scenarios))
-			for _, s := range printed.Scenarios {
-				ids = append(ids, s.ID)
-			}
-			assert.Equal(t, tc.wantIDs, ids)
-			if tc.builderView {
-				assert.NotContains(t, out.String(), "cross_customer_refund_refused")
-			}
-		})
-	}
-
-	// A repair scenario whose record of the binaries it ran failed Highbay's
-	// artifact check: the check's detail quotes what the test program
-	// reported, so only the full report prints it.
-	const planted = "FAKE_HOLDOUT_refund_over_limit_417"
-	mismatched, err := verify.Assemble(
-		verify.Binding{
-			CandidateCommit: "abc", RequestRevision: "rev-1", SuiteID: "orders_acceptance",
-			SuiteCommit: "suite-1", Artifacts: map[string]string{"orders": "d1"}, Environment: "sim",
-		},
-		verify.Suite{ID: "orders_acceptance", Environment: "sim", Scenarios: []verify.Scenario{{ID: "refund_within_limit"}}},
-		eval.Report{SuiteID: "orders_acceptance", Scenarios: []eval.ScenarioReport{{
-			ID: "refund_within_limit", StartedAt: time.Now(), Passed: true,
-			Result: &eval.Result{
-				Checks:    []eval.Check{{Name: "check", Passed: true}},
-				Artifacts: []eval.Artifact{{Name: "candidate:orders", URI: "sha256:" + planted}},
-			},
-		}}}, 0)
-	require.NoError(t, err)
-	views := []struct {
-		name        string
-		builderView bool
-		want        string
-		wantAbsent  []string
-	}{
-		{
-			name: "full report keeps the artifact check's detail",
-			want: "scenario executed orders with digest " + planted + ", bound d1",
-		},
-		{
-			name:        "builder view names the failed artifact check only",
-			builderView: true,
-			want: "The test program's record of the binaries it ran does not match what Highbay built " +
-				"(it recorded a binary whose digest is not that of the binary Highbay built), " +
-				"so no check of this scenario counts; the full detail is in the saved report named by report_digest.",
-			wantAbsent: []string{planted, "candidate:"},
-		},
-	}
-	for _, tc := range views {
-		t.Run(tc.name, func(t *testing.T) {
-			var out bytes.Buffer
-			err := writeVerifyReport(&out, mismatched, tc.builderView)
-			require.EqualError(t, err, "verification did not pass (report "+mismatched.Digest+")")
-			var printed struct {
-				Scenarios []struct {
-					Outcome string `json:"outcome"`
-					Error   string `json:"error"`
-					Detail  struct {
-						Error string `json:"error"`
-					} `json:"detail"`
-				} `json:"scenarios"`
-			}
-			require.NoError(t, json.Unmarshal(out.Bytes(), &printed))
-			require.Len(t, printed.Scenarios, 1)
-			assert.Equal(t, "harness_error", printed.Scenarios[0].Outcome)
-			// The builder view carries the error on the scenario; the full
-			// report carries it in the scenario's detail.
-			assert.Equal(t, tc.want, printed.Scenarios[0].Error+printed.Scenarios[0].Detail.Error)
-			for _, absent := range tc.wantAbsent {
-				assert.NotContains(t, out.String(), absent)
-			}
+			want, err := json.Marshal(r)
+			require.NoError(t, err)
+			assert.JSONEq(t, string(want), out.String())
 		})
 	}
 }
 
-// TestWriteVerifySummaryKeepsJSONOnStdoutAndHoldoutsHidden verifies the one
+// TestWriteVerifySummaryNamesEveryScenarioThatDidNotPass verifies the one
 // human-readable line highbay verify writes to stderr: it gives the verdict,
 // counts and non-passing scenarios with each ID quoted, so an ID containing a
-// line break keeps it on one line; the report on stdout stays decodable JSON
-// on its own, and the parsed default never prints a holdout's name. Explicit
-// -builder-view=false preserves the full report and summary.
-func TestWriteVerifySummaryKeepsJSONOnStdoutAndHoldoutsHidden(t *testing.T) {
-	args := []string{
-		"-candidate-repo", "/repos/candidate",
-		"-candidate-commit", strings.Repeat("1", 40),
-		"-binary", "orders=./cmd/orders",
-		"-suite-repo", "/repos/suite",
-		"-suite-commit", strings.Repeat("2", 40),
-		"-suite-command", "./cmd/fixture-evals",
-		"-request-revision", "rev-1",
-		"-work-dir", "/private/work",
-		"-report-dir", "/private/reports",
-	}
+// line break keeps it on one line.
+func TestWriteVerifySummaryNamesEveryScenarioThatDidNotPass(t *testing.T) {
 	report := verify.Report{
 		Digest: "abc123",
 		Counts: verify.Counts{Required: 3, Passed: 1, Failed: 1, NotRun: 1},
 		Scenarios: []verify.ScenarioResult{
 			{ID: "refund_within_limit", Outcome: verify.OutcomePassed},
-			{ID: "cross_customer_refund_refused", Holdout: true, Outcome: verify.OutcomeFailed},
+			{ID: "cross_customer_refund_refused", Outcome: verify.OutcomeFailed},
 			{ID: "slow\nrefund", Outcome: verify.OutcomeNotRun},
 		},
 	}
-	cases := []struct {
+	for _, tc := range []struct {
 		name      string
 		suiteExit int
-		flags     []string
 		want      string
 	}{
 		{
-			name:  "full report names every non-passing scenario",
-			flags: []string{"-builder-view=false"},
+			name: "scenarios did not pass",
 			want: "highbay: verification report did not pass: 1/3 scenarios passed; failed: 1, not run: 1, harness errors: 0; " +
 				`not passing: "cross_customer_refund_refused", "slow\nrefund" (report abc123)` + "\n",
 		},
 		{
-			name: "default builder view names holdouts only by number",
-			want: "highbay: verification report did not pass: 1/3 scenarios passed; failed: 1, not run: 1, harness errors: 0; " +
-				`not passing: "holdout-1", "slow\nrefund" (report abc123)` + "\n",
-		},
-		{
 			name: "a failed suite run is said", suiteExit: 2,
 			want: "highbay: verification report did not pass: 1/3 scenarios passed; failed: 1, not run: 1, harness errors: 0; " +
-				`the suite run itself failed; not passing: "holdout-1", "slow\nrefund" (report abc123)` + "\n",
+				`the suite run itself failed; not passing: "cross_customer_refund_refused", "slow\nrefund" (report abc123)` + "\n",
 		},
-	}
-	for _, tc := range cases {
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, builderView, err := parseVerifyFlags(append(tc.flags, args...))
-			require.NoError(t, err)
 			r := report
 			r.SuiteExit = tc.suiteExit
-			var stdout, stderr bytes.Buffer
-			// runVerify writes the JSON first and the summary after it.
-			require.Error(t, writeVerifyReport(&stdout, r, builderView), "every case is a report that did not pass")
-			writeVerifySummary(&stderr, r, builderView)
+			var stderr bytes.Buffer
+			writeVerifySummary(&stderr, r)
 			assert.Equal(t, tc.want, stderr.String())
-			assert.Equal(t, 1, strings.Count(stderr.String(), "\n"), "an ID with a line break stays on the summary's one line")
-			var wantReport any = r
-			if builderView {
-				wantReport = r.ForBuilders()
-				assert.NotContains(t, stderr.String(), "cross_customer_refund_refused")
-			}
-			wantJSON, err := json.Marshal(wantReport)
-			require.NoError(t, err)
-			assert.JSONEq(t, string(wantJSON), stdout.String(), "stdout holds only the chosen report JSON")
 		})
 	}
 
@@ -331,7 +214,7 @@ func TestWriteVerifySummaryKeepsJSONOnStdoutAndHoldoutsHidden(t *testing.T) {
 			Scenarios: []verify.ScenarioResult{{ID: "refund_within_limit", Outcome: verify.OutcomePassed}},
 		}
 		var stderr bytes.Buffer
-		writeVerifySummary(&stderr, passing, false)
+		writeVerifySummary(&stderr, passing)
 		assert.Equal(t, "highbay: verification report passed: 1/1 scenarios passed; failed: 0, not run: 0, harness errors: 0 (report def456)\n", stderr.String())
 	})
 }

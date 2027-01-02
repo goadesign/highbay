@@ -517,12 +517,12 @@ func passedRun(card *genhighbay.ChangeCard, runID, commit, digest string) *genhi
 		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		State: genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
 			SuiteID: "orders_acceptance", Environment: "sim", MissingRequiredTests: []*genhighbay.MissingStoryTest{},
-			Report: &genhighbay.BuilderVerificationReport{
+			Report: &genhighbay.VerificationReport{
 				ReportDigest: digest, Passed: true,
 				Counts: &genhighbay.VerificationCounts{Required: 2, Passed: 2},
 				Scenarios: []*genhighbay.VerificationScenario{
 					{ID: "a", Outcome: "passed", Checks: []*genhighbay.VerificationCheck{{Name: "check", Passed: true}}},
-					{ID: "holdout-1", Outcome: "passed"},
+					{ID: "b", Outcome: "passed"},
 				},
 			},
 		}),

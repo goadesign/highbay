@@ -249,9 +249,9 @@ type (
 		LatestCheckFailure *sliceCheckFailure `json:"latest_check_failure,omitempty"`
 		// ConflictPaths keeps the paths Git refused to carry to the current target.
 		ConflictPaths []string `json:"conflict_paths,omitempty"`
-		// RepairNoticeKind retains NoticeVerificationRepair or NoticeVerificationHoldout
-		// when verification failure reopens this slice so sibling Builders still receive
-		// the exact repair/holdout notice even if another slot reopened the build first.
+		// RepairNoticeKind retains NoticeVerificationRepair when verification failure
+		// reopens this slice so sibling Builders still receive the repair notice even if
+		// another slot reopened the build first.
 		RepairNoticeKind string `json:"repair_notice_kind,omitempty"`
 		// LastCheckPassed and LastCheckAt record the latest check_project on this slice.
 		LastCheckPassed *bool      `json:"last_check_passed,omitempty"`

@@ -82,7 +82,7 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 		"--artifact", "commander=" + filepath.Join(binDir, "commander"),
 	}
 
-	// 2. Run the full 6-scenario evaluation suite (including Story-generated auto_triage_and_rollback, recovery, and holdout).
+	// 2. Run the full 6-scenario evaluation suite (including Story-generated auto_triage_and_rollback).
 	runCmd := exec.CommandContext(ctx, evalBin, artifactArgs...)
 	runCmd.Env = env
 	var stdout, stderr bytes.Buffer

@@ -33030,7 +33030,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
                 check: { scenario_id: "catalog_availability", check_index: 0 } },
               { reason: "The diagnostic was shortened…", service_key: "loans",
                 check: { scenario_id: "loan_availability", check_index: 0 } },
-              { reason: "A private acceptance test did not pass." },
+              { reason: "An acceptance test did not run." },
             ],
           },
         },
@@ -33038,8 +33038,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     });
     const boundedReasons = [...detail().querySelectorAll("[data-verification-reason]")];
     assert.deepEqual(boundedReasons.map(reason => reason.textContent),
-      ["The diagnostic was shortened…", "The diagnostic was shortened…", "A private acceptance test did not pass."],
-      "Verify preserves separate truncated summaries and the safe unattributed failure in order");
+      ["The diagnostic was shortened…", "The diagnostic was shortened…", "An acceptance test did not run."],
+      "Verify preserves separate truncated summaries and the unattributed failure in order");
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps, targetID: "tgt-unattributed-failures", key: "tgt-unattributed-failures", phase: "verification_failed",
@@ -33222,7 +33222,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       failure_reasons: [
         { reason: "Orders timeout.", service_key: "orders", flow_key: "catalog-flow" },
         { reason: "Catalog mismatch.", flow_key: "catalog-flow" },
-        { reason: "A private acceptance test did not pass." },
+        { reason: "An acceptance test did not run." },
       ],
     };
     const repairBuild = {
@@ -33247,7 +33247,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal(detail().getAttribute("data-build-row"), "service:catalog");
     assert.ok(detail().textContent.includes("Catalog mismatch."),
       "a recorded flow identifies the service when an explicit service is absent");
-    assert.equal(detail().textContent.includes("A private acceptance test did not pass."), false,
+    assert.equal(detail().textContent.includes("An acceptance test did not run."), false,
       "an unattributed failure stays with the full verification result");
     assert.equal(detail().textContent.includes("Orders timeout."), false,
       "service repair panel omits failures attributed exclusively to other services");

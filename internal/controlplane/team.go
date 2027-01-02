@@ -350,11 +350,8 @@ const (
 	// NoticeSkepticFollowup wakes the Architect for a review note without a Decision.
 	NoticeSkepticFollowup = "skeptic_followup"
 	// NoticeVerificationRepair selects the fixed wakeup sentence directing one
-	// or more Studio Builders to inspect public verification findings and repair.
+	// or more Studio Builders to inspect verification findings and repair.
 	NoticeVerificationRepair = "verification_repair"
-	// NoticeVerificationHoldout selects the fixed build-level wakeup sentence
-	// sent identically to every Studio Builder when only holdout checks failed.
-	NoticeVerificationHoldout = "verification_holdout"
 	// NoticeBuilderCopyReady wakes a Builder whose copy passed the owner's recheck.
 	NoticeBuilderCopyReady = "builder_copy_ready"
 	// NoticeBuilderBuildEnded wakes the exact Builder who owes a closure read.

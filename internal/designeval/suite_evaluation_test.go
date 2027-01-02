@@ -24,7 +24,6 @@ const suiteTestDesign = `package design
 
 import (
 	_ "example.com/design/design"
-	aidsl "goa.design/goa-ai/dsl"
 	. "goa.design/goa-ai/eval/dsl"
 	"goa.design/goa/v3/dsl"
 )
@@ -34,11 +33,9 @@ var _ = Suite("incident_checks", func() {
 	dsl.Timeout("30s")
 	Scenario("intake_accepts_alert", func() {
 		dsl.Description("Checks that intake accepts a canary alert.")
-		aidsl.Tags("repair")
 	})
 	Scenario("mitigation_requires_confirmation", func() {
 		dsl.Description("Checks that a mitigation pauses for confirmation.")
-		aidsl.Tags("holdout")
 	})
 })
 `
@@ -169,7 +166,7 @@ var _ = C.this_symbol_does_not_exist
 	assert.Equal(t, base.DesignDeps, result.DesignDeps)
 	assert.Equal(t, []SuiteScenario{
 		{ID: "intake_accepts_alert"},
-		{ID: "mitigation_requires_confirmation", Holdout: true},
+		{ID: "mitigation_requires_confirmation"},
 		{ID: "inspect_case", FlowKey: "inspect-case", CoveredExampleIDs: []string{"sev_1", "sev_2"}},
 	}, result.Scenarios)
 

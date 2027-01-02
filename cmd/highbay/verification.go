@@ -87,23 +87,20 @@ func runVerifyRun(args []string) (err error) {
 	}
 }
 
-// runVerify builds the candidate commit and runs the
-// evaluator suite commit against it, through the same supervised processes
-// verify_change uses. -work-dir keeps its meaning: it receives the clones,
+// runVerify builds the candidate commit and runs the evaluator suite commit
+// against it, through the same supervised processes verify_change uses. -work-dir keeps its meaning: it receives the clones,
 // the built binaries (candidate-bin/<name>) and the evidence, and is left in
 // place. The run's own bookkeeping lives in a temporary directory removed
 // when the command ends. It waits for the run and writes the JSON report to
-// stdout: its builder view by default, or the full report with
-// -builder-view=false. stdout holds only that JSON; after it, one summary line goes to
-// stderr (see writeVerifySummary), which in the builder view names holdouts
-// only as holdout-<n>. The full report is also saved in -report-dir. A report that did not pass is still
-// printed, and the command then fails so the exit status is 1. A canceled or
-// timed-out run prints the partial report its suite saved while stopping, if
-// any, and fails with the reason. Any other run that ends without a report
+// stdout, which holds only that JSON; after it, one summary line goes to
+// stderr (see writeVerifySummary). The report is also saved in -report-dir. A
+// report that did not pass is still printed, and the command then fails so the
+// exit status is 1. A canceled or timed-out run prints the partial report its
+// suite saved while stopping, if any, and fails with the reason. Any other run that ends without a report
 // prints nothing and fails with where it stopped and the full error. SIGINT,
 // SIGTERM and SIGHUP cancel the run, and -timeout, when given, ends it.
 func (runtime projectRuntime) runVerify(args []string) error {
-	plan, timeout, builderView, err := parseVerifyFlags(args)
+	plan, timeout, err := parseVerifyFlags(args)
 	if err != nil {
 		return err
 	}
@@ -150,8 +147,8 @@ func (runtime projectRuntime) runVerify(args []string) error {
 			return err
 		}
 		// The summary follows the JSON, so it stays visible on a terminal.
-		err = writeVerifyReport(os.Stdout, partial, builderView)
-		writeVerifySummary(os.Stderr, partial, builderView)
+		err = writeVerifyReport(os.Stdout, partial)
+		writeVerifySummary(os.Stderr, partial)
 		if err != nil {
 			return fmt.Errorf("verification %s: %s (%w)", state.Result.Failure, state.Result.Summary, err)
 		}
@@ -165,8 +162,8 @@ func (runtime projectRuntime) runVerify(args []string) error {
 		return fmt.Errorf("verification %s at stage %s: %s\n%s",
 			state.Result.Failure, state.Result.Stage, state.Result.Summary, strings.TrimSpace(string(detail)))
 	}
-	err = writeVerifyReport(os.Stdout, state.Report, builderView)
-	writeVerifySummary(os.Stderr, state.Report, builderView)
+	err = writeVerifyReport(os.Stdout, state.Report)
+	writeVerifySummary(os.Stderr, state.Report)
 	return err
 }
 
@@ -200,23 +197,13 @@ func (runtime projectRuntime) standaloneVerifyToolsEnv() ([]string, error) {
 // suite passed keeps an all-passing partial report, yet the command still
 // fails as interrupted. Each scenario ID is Go-quoted, because suites may declare
 // IDs that contain spaces or line breaks and the summary must stay one line.
-// With builderView it names scenarios as the builder view does, so a holdout
-// appears only as holdout-<n>. A failed write is ignored:
-// the summary only repeats what the JSON report already says.
-func writeVerifySummary(w io.Writer, report verify.Report, builderView bool) {
-	view := report.ForBuilders()
+// A failed write is ignored: the summary only repeats what the JSON report
+// already says.
+func writeVerifySummary(w io.Writer, report verify.Report) {
 	var failing []string
-	if builderView {
-		for _, s := range view.Scenarios {
-			if s.Outcome != verify.OutcomePassed {
-				failing = append(failing, strconv.Quote(s.ID))
-			}
-		}
-	} else {
-		for _, s := range report.Scenarios {
-			if s.Outcome != verify.OutcomePassed {
-				failing = append(failing, strconv.Quote(s.ID))
-			}
+	for _, s := range report.Scenarios {
+		if s.Outcome != verify.OutcomePassed {
+			failing = append(failing, strconv.Quote(s.ID))
 		}
 	}
 	verdict := "passed"
@@ -226,7 +213,7 @@ func writeVerifySummary(w io.Writer, report verify.Report, builderView bool) {
 	c := report.Counts
 	line := fmt.Sprintf("highbay: verification report %s: %d/%d scenarios passed; failed: %d, not run: %d, harness errors: %d",
 		verdict, c.Passed, c.Required, c.Failed, c.NotRun, c.HarnessError)
-	if view.SuiteFailed {
+	if report.SuiteFailed() {
 		line += "; the suite run itself failed"
 	}
 	if len(failing) > 0 {

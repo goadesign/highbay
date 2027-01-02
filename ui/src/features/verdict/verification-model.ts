@@ -156,7 +156,7 @@ export function agreementAddress(agreement: AgreedChangeSummary): WorkspaceAddre
 }
 
 // verificationFlows groups only scenarios the report returned. Unmapped tests
-// stay together, including anonymous cases that have no public flow association.
+// stay together, including tests that belong to no agreed flow.
 export function verificationFlows(run: VerificationReviewResult): VerificationFlow[] {
   if (run.state.type !== "completed") return [];
   const { story_context: story } = run.review;

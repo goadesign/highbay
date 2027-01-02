@@ -67,22 +67,17 @@ func TestVerificationReplyUsesSavedCheckAndAssignment(t *testing.T) {
 				{ID: "reserve_stock", Outcome: verify.OutcomeFailed, Detail: &eval.ScenarioReport{
 					Result: &eval.Result{Checks: []eval.Check{{Name: "status", Diagnostic: "Expected OK"}}},
 				}},
-				{ID: "private_scenario", Holdout: true, Outcome: verify.OutcomeFailed, Detail: &eval.ScenarioReport{
-					Result: &eval.Result{Checks: []eval.Check{{Name: "private check", Diagnostic: "Private diagnostic"}}},
-				}},
 			},
 		}},
 	}
 	reasons, err := verificationFailureReasons(build, run)
 	require.NoError(t, err)
-	require.Len(t, reasons, 3)
+	require.Len(t, reasons, 2)
 	assert.Equal(t, reasons[0].Reason, reasons[1].Reason)
 	assert.Equal(t, &genhighbay.VerificationCheckLocation{ScenarioID: "show_catalog", CheckIndex: 1}, reasons[0].Check)
 	assert.Equal(t, &genhighbay.VerificationCheckLocation{ScenarioID: "reserve_stock", CheckIndex: 0}, reasons[1].Check)
-	assert.Equal(t, "A private acceptance test did not pass.", reasons[2].Reason)
-	assert.Nil(t, reasons[2].Check)
 
-	for i, reason := range reasons[:2] {
+	for i, reason := range reasons {
 		builder, err := verificationRepairBuilder(build, record.owner, record.systemEval, run, reason.Check.ScenarioID)
 		require.NoError(t, err)
 		require.NotNil(t, builder)

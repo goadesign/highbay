@@ -5312,38 +5312,6 @@ func ValidateBuilderSliceProgressTransport(body *BuilderSliceProgressTransport) 
 	return
 }
 
-// ValidateBuilderVerificationReportTransport runs the validations defined on BuilderVerificationReportTransport.
-func ValidateBuilderVerificationReportTransport(body *BuilderVerificationReportTransport) (err error) {
-	if body.ReportDigest == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
-	}
-	if body.Counts == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
-	}
-	if body.Passed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
-	}
-	if body.SuiteFailed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
-	}
-	if body.Scenarios == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
-	}
-	if body.Counts != nil {
-		if err2 := ValidateVerificationCountsTransport(body.Counts); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range body.Scenarios {
-		if e != nil {
-			if err2 := ValidateVerificationScenarioTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
 // ValidateBuilderWaitingTransport runs the validations defined on BuilderWaitingTransport.
 func ValidateBuilderWaitingTransport(body *BuilderWaitingTransport) (err error) {
 	if body.ChangeID == nil {
@@ -11717,7 +11685,7 @@ func ValidateVerificationCompletedTransport(body *VerificationCompletedTransport
 		err = goa.MergeErrors(err, goa.MissingFieldError("missing_required_tests", "body"))
 	}
 	if body.Report != nil {
-		if err2 := ValidateBuilderVerificationReportTransport(body.Report); err2 != nil {
+		if err2 := ValidateVerificationReportTransport(body.Report); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -11840,6 +11808,38 @@ func ValidateVerificationRepairBuilderTransport(body *VerificationRepairBuilderT
 	}
 	if body.Generation != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.generation", *body.Generation, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateVerificationReportTransport runs the validations defined on VerificationReportTransport.
+func ValidateVerificationReportTransport(body *VerificationReportTransport) (err error) {
+	if body.ReportDigest == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report_digest", "body"))
+	}
+	if body.Counts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("counts", "body"))
+	}
+	if body.Passed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
+	}
+	if body.SuiteFailed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suite_failed", "body"))
+	}
+	if body.Scenarios == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenarios", "body"))
+	}
+	if body.Counts != nil {
+		if err2 := ValidateVerificationCountsTransport(body.Counts); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Scenarios {
+		if e != nil {
+			if err2 := ValidateVerificationScenarioTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }

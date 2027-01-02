@@ -61,7 +61,7 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	failed.Report.Counts.Required, failed.Report.Counts.Passed = 2, 1
 	failed.Report.Scenarios = []*genhighbay.VerificationScenario{
 		{ID: "refund_limit", Outcome: "failed", Error: new("A refund above the limit was accepted.")},
-		{ID: "holdout_01", Outcome: "passed"},
+		{ID: "refund_smoke", Outcome: "passed"},
 	}
 	fixture.earlier.Review.StoryContext = genhighbay.NewRunStoryEvidenceRecorded(&genhighbay.RecordedRunStory{
 		BuildNumber: 1, BuildStartedAt: fixture.earlier.AcceptedAt,
@@ -147,7 +147,7 @@ await until(() => page.text("main").includes("1 scenario failed"), "the earlier 
 expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("tab=evidence") && page.win.location.search.includes("run=" + input.earlier),
   "the evidence address lost the originating verdict or the selected check");
 expect(!findButton(page, "Approve and merge"), "the earlier failed report offered approval");
-expect(!page.text("main").includes("holdout_01"), "the report leaked the anonymous scenario identifier");
+expect(!page.text("main").includes("refund_smoke"), "the report showed a scenario identifier");
 expect(page.text('li[data-outcome="failed"] div p:first-child') === "A refund above the limit was accepted.",
   "the failed scenario did not lead with its observed failure");
 let attemptedDetails;
@@ -849,16 +849,16 @@ func newVerificationPageFixture(t *testing.T) *verificationPageFixture {
 	}
 }
 
-// pageVerification supplies a saved result with a public or anonymous scenario identifier.
+// pageVerification supplies a saved result with one passed or failed scenario.
 func pageVerification(
 	runID string, targetID genhighbay.BuildTargetID, agreements []*genhighbay.AgreedChangeSummary, passed bool,
 ) *genhighbay.VerificationReviewResult {
 	latest := agreements[len(agreements)-1]
 	counts := &genhighbay.VerificationCounts{Required: 1}
-	outcome, scenario := "failed", "holdout_01"
+	outcome := "failed"
 	approval := genhighbay.NewRunApprovalObservationBlocked(&genhighbay.RunApprovalBlocked{Reason: "This check failed."})
 	if passed {
-		counts.Passed, outcome, scenario = 1, "passed", "refund_limit"
+		counts.Passed, outcome = 1, "passed"
 		approval = genhighbay.NewRunApprovalObservationAvailable(&genhighbay.RunApprovalAvailable{})
 	} else {
 		counts.Failed = 1
@@ -871,9 +871,9 @@ func pageVerification(
 		TestSource: genhighbay.NewVerificationTestSourceEvaluator(&genhighbay.OperatorEvaluatorTests{}),
 		State: genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
 			SuiteID: "refund-tests", Environment: "simulated devices", MissingRequiredTests: []*genhighbay.MissingStoryTest{},
-			Report: &genhighbay.BuilderVerificationReport{
+			Report: &genhighbay.VerificationReport{
 				ReportDigest: strings.Repeat("c", 64), Passed: passed, Counts: counts,
-				Scenarios: []*genhighbay.VerificationScenario{{ID: scenario, Outcome: outcome}},
+				Scenarios: []*genhighbay.VerificationScenario{{ID: "refund_limit", Outcome: outcome}},
 			},
 		}),
 		Review: &genhighbay.VerificationReview{

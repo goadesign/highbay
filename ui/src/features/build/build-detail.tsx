@@ -165,7 +165,7 @@ function failureTargetName(
   return { service, flow: flow?.title, qualifier: flow?.qualifier === title ? undefined : flow?.qualifier };
 }
 
-// VerificationAttemptSummary renders one verification attempt and its holdout-safe failure reasons.
+// VerificationAttemptSummary renders one verification attempt and its failure reasons.
 function VerificationAttemptSummary({
   attempt, label, tone, nowMs, showAge = true, serviceTitles, flowLabels, verificationReplies, singleServiceKey,
 }: {

@@ -84,8 +84,8 @@ func (c *ControlPlane) verificationReplySource(
 }
 
 // verificationRepairBuilder derives one current assignee from the service scope
-// a public scenario has in the build's design, which buildDesign returned for
-// the same build. Text that happens to name a service path cannot establish
+// a scenario has in the build's design, which buildDesign returned for the same
+// build. Text that happens to name a service path cannot establish
 // the recipient. The saved assignment is definitive. The result is nil when no
 // single Builder of owner's build is repairing the scenario.
 func verificationRepairBuilder(

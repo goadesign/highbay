@@ -39,7 +39,7 @@ var BuilderAssigned = Type("BuilderAssigned", func() {
 // BuilderRepair carries the assignment that a failed verification reopened.
 var BuilderRepair = Type("BuilderRepair", func() {
 	Description("A verification sent this Builder's slice back for repair. Read its findings, fix the affected service, and check the slice again.")
-	Attribute("assignment", BuilderAssignment, "Material for the repair, including the Builder-safe verification findings.")
+	Attribute("assignment", BuilderAssignment, "Material for the repair, including the verification findings.")
 	Required("assignment")
 })
 

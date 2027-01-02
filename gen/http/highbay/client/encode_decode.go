@@ -31946,7 +31946,7 @@ func unmarshalVerificationCompletedResponseBodyToHighbayVerificationCompleted(v 
 		SuiteID:     *v.SuiteID,
 		Environment: *v.Environment,
 	}
-	res.Report = unmarshalBuilderVerificationReportResponseBodyToHighbayBuilderVerificationReport(v.Report)
+	res.Report = unmarshalVerificationReportResponseBodyToHighbayVerificationReport(v.Report)
 	res.MissingRequiredTests = make([]*highbay.MissingStoryTest, len(v.MissingRequiredTests))
 	for i, val := range v.MissingRequiredTests {
 		if val == nil {
@@ -31959,11 +31959,11 @@ func unmarshalVerificationCompletedResponseBodyToHighbayVerificationCompleted(v 
 	return res
 }
 
-// unmarshalBuilderVerificationReportResponseBodyToHighbayBuilderVerificationReport
-// builds a value of type *highbay.BuilderVerificationReport from a value of
-// type *BuilderVerificationReportResponseBody.
-func unmarshalBuilderVerificationReportResponseBodyToHighbayBuilderVerificationReport(v *BuilderVerificationReportResponseBody) *highbay.BuilderVerificationReport {
-	res := &highbay.BuilderVerificationReport{
+// unmarshalVerificationReportResponseBodyToHighbayVerificationReport builds a
+// value of type *highbay.VerificationReport from a value of type
+// *VerificationReportResponseBody.
+func unmarshalVerificationReportResponseBodyToHighbayVerificationReport(v *VerificationReportResponseBody) *highbay.VerificationReport {
+	res := &highbay.VerificationReport{
 		ReportDigest: *v.ReportDigest,
 		Passed:       *v.Passed,
 		SuiteFailed:  *v.SuiteFailed,

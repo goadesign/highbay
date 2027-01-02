@@ -143,7 +143,7 @@ func studioSliceNotice(saved buildFile, slice sliceAssignment, handle string) (A
 		err        error
 	)
 	if noticeKind != "" && saved.LastRepairedRunID != "" {
-		generation, err = studioRepairGeneration(saved, saved.LastRepairedRunID, noticeKind, slice.WorkerSlot)
+		generation, err = studioRepairGeneration(saved, saved.LastRepairedRunID, slice.WorkerSlot)
 	} else {
 		generation, err = assignmentGeneration(struct {
 			Change, Revision                  string

@@ -159,7 +159,7 @@ func buildVerificationAttempt(
 
 // verificationFailureReasons gives the Build summary and Builder repair up to
 // three recorded failure reasons. Missing Story tests have a separate count
-// in the Build summary. A holdout contributes only an anonymous reason.
+// in the Build summary.
 func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighbay.VerificationFailure, error) {
 	const maxReasons = 3
 	reasons := make([]*genhighbay.VerificationFailure, 0, maxReasons)
@@ -184,13 +184,8 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 	if report.SuiteError != "" || (report.SuiteExit != suitecmd.ExitPassed && report.SuiteExit != suitecmd.ExitFailed) {
 		reasons = append(reasons, &genhighbay.VerificationFailure{Reason: "The test suite could not finish."})
 	}
-	hiddenFailure := false
-	for _, scenario := range report.ForBuilders().Scenarios {
+	for _, scenario := range report.Scenarios {
 		if scenario.Outcome == verify.OutcomePassed {
-			continue
-		}
-		if scenario.Holdout {
-			hiddenFailure = true
 			continue
 		}
 		reason, check := scenarioFailureReason(scenario)
@@ -210,9 +205,6 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 			return reasons, nil
 		}
 	}
-	if hiddenFailure {
-		reasons = append(reasons, &genhighbay.VerificationFailure{Reason: "A private acceptance test did not pass."})
-	}
 	if len(reasons) == 0 {
 		// A suite can exit with a failure even after every scenario passes.
 		reasons = append(reasons, &genhighbay.VerificationFailure{Reason: "The test suite reported a failure."})
@@ -221,17 +213,17 @@ func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighb
 }
 
 // scenarioFailureReason gives the same line for the UI and the quoted post.
-// Only a public failed assertion can carry a location in the saved check list.
-func scenarioFailureReason(s verify.BuilderScenario) (string, *genhighbay.VerificationCheckLocation) {
+// Only a failed assertion can carry a location in the saved check list.
+func scenarioFailureReason(s verify.ScenarioResult) (string, *genhighbay.VerificationCheckLocation) {
 	switch {
-	case strings.TrimSpace(s.Error) != "":
-		return conciseVerificationReason(s.Error), nil
+	case strings.TrimSpace(s.Reason()) != "":
+		return conciseVerificationReason(s.Reason()), nil
 	case s.Outcome == verify.OutcomeNotRun:
 		return "An acceptance test did not run.", nil
 	case s.Outcome == verify.OutcomeHarnessError:
 		return "An acceptance test could not finish.", nil
 	}
-	for i, check := range s.Checks {
+	for i, check := range s.Checks() {
 		if !check.Passed {
 			line := check.Diagnostic
 			if strings.TrimSpace(line) == "" {

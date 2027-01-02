@@ -18,8 +18,8 @@ import (
 
 // ReviewVerification returns one run's immutable Story and current approval
 // observation to the user. It shares approval preflight with ApproveMerge but
-// never saves approval or changes build/assignment state. Agent reads keep their
-// existing builder-safe contract; this result retains that same safe report.
+// never saves approval or changes build/assignment state. The report in this
+// result is the one GetVerification returns to agents.
 func (c *ControlPlane) ReviewVerification(
 	ctx context.Context, p *genhighbay.ReviewVerificationPayload,
 ) (*genhighbay.VerificationReviewResult, error) {

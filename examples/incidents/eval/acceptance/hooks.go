@@ -478,11 +478,10 @@ func (h *Hooks) MitigationRecoveryAndIdempotentReplay(ctx context.Context) (res 
 	}, nil
 }
 
-// HoldoutUnauthorizedRollbackBlocked is a holdout scenario proving unprompted
-// confirmations are refused and incidents without a suspect canary conclude with
-// no_action_needed, close SSE timelines, clear deduplication, and never call
-// the Deploy Controller.
-func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eval.Result, err error) {
+// UnauthorizedRollbackBlocked proves that unprompted confirmations are refused
+// and that incidents without a suspect canary conclude with no_action_needed,
+// close SSE timelines, clear deduplication, and never call the Deploy Controller.
+func (h *Hooks) UnauthorizedRollbackBlocked(ctx context.Context) (res eval.Result, err error) {
 	c, err := startScenarioClients(ctx, h.harness)
 	if err != nil {
 		return eval.Result{}, err
@@ -495,7 +494,7 @@ func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eva
 		Symptom:     "latency elevation",
 	})
 	if err != nil {
-		return eval.Result{}, fmt.Errorf("ingest holdout alert: %w", err)
+		return eval.Result{}, fmt.Errorf("ingest alert without a suspect canary: %w", err)
 	}
 	sseCtx, stopSSE := context.WithTimeout(ctx, timelineWait)
 	defer stopSSE()
@@ -510,15 +509,15 @@ func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eva
 	_, prematureConfirmErr := c.commander.ConfirmMitigation(ctx, &gencommander.ConfirmMitigationPayload{
 		IncidentID:  opened.IncidentID,
 		Approved:    true,
-		ResponderID: "responder-holdout",
+		ResponderID: "responder-no-canary",
 	})
 
 	triage, err := c.commander.TriageIncident(ctx, &gencommander.TriageIncidentPayload{
 		IncidentID:  opened.IncidentID,
-		ResponderID: "responder-holdout",
+		ResponderID: "responder-no-canary",
 	})
 	if err != nil {
-		return eval.Result{}, fmt.Errorf("triage holdout incident: %w", err)
+		return eval.Result{}, fmt.Errorf("triage incident without a suspect canary: %w", err)
 	}
 
 	timelineRes := <-timelineCh
@@ -544,14 +543,14 @@ func (h *Hooks) HoldoutUnauthorizedRollbackBlocked(ctx context.Context) (res eva
 			check("premature_confirmation_refused", errorNamed(prematureConfirmErr, "not_found"),
 				"premature confirm returned %v, want not_found", prematureConfirmErr),
 			check("no_canary_concludes_no_action_needed", triage.Status == "no_action_needed",
-				"holdout triage returned status=%s, want no_action_needed", triage.Status),
+				"triage returned status=%s, want no_action_needed", triage.Status),
 			check("sse_timeline_closed_on_no_mitigation", timelineRes.err == nil && slices.Equal(timelineRes.stages, []string{"opened", "correlated", "mitigated"}),
 				"sse stages=%v err=%v", timelineRes.stages, timelineRes.err),
 			check("dedup_cleared_after_no_mitigation", reopened.Status == "opened" && reopened.IncidentID != opened.IncidentID,
 				"reopened=(%s, %s) after %s", reopened.Status, reopened.IncidentID, opened.IncidentID),
 			check("zero_deploy_controller_calls", rollbackCalls == 0 && len(rollbacks) == 0 && pinCalls == 0 && len(pins) == 0,
 				"deploy controller received rollbacks=%d pins=%d", rollbackCalls, pinCalls),
-			c.model.withinBudget(holdoutBudget),
+			c.model.withinBudget(noRollbackBudget),
 		},
 	}, nil
 }

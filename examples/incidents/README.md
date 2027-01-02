@@ -52,7 +52,7 @@ highbay gen -dir examples/incidents/eval
 ```
 
 `examples/incidents/eval` builds and pins all three service binaries, runs the
-six acceptance scenarios (the Story-derived `auto_triage_and_rollback` flow,
-four targeted contract and post-commit recovery scenarios, and one `holdout`
-scenario) against isolated native Redis and Temporal namespaces, and verifies
-`--live` prompt discovery and overrides on `commander.incident-commander.system`.
+six acceptance scenarios (the Story-derived `auto_triage_and_rollback` flow and
+five targeted contract, refusal and post-commit recovery scenarios) against
+isolated native Redis and Temporal namespaces, and verifies `--live` prompt
+discovery and overrides on `commander.incident-commander.system`.

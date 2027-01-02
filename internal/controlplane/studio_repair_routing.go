@@ -1,7 +1,7 @@
 // This file routes Studio verification failures to the Builder slices and
-// worker slots that owe repair, using only Builder-safe Report.ForBuilders()
-// diagnostics plus agreed Story flow and C4/Pulse transitive service ownership,
-// and reopens checked slices while preserving each Builder worktree's branch.
+// worker slots that owe repair, using the report's failed scenarios plus agreed
+// Story flow and C4/Pulse transitive service ownership, and reopens checked
+// slices while preserving each Builder worktree's branch.
 package controlplane
 
 import (
@@ -31,7 +31,7 @@ import (
 type builderRepairMaterial struct {
 	// runID also lets the marking read detect a new repair while Git is running.
 	runID string
-	// findings contains the bounded, Builder-safe reasons for this slice.
+	// findings contains the bounded reasons for this slice.
 	findings []*genhighbay.VerificationFailure
 }
 
@@ -62,7 +62,7 @@ func (c *ControlPlane) readBuilderRepairMaterial(held heldBuild, slot int) (buil
 		return builderRepairMaterial{}, err
 	}
 	run := verifyrun.Run{Request: req, State: state}
-	_, services, _ := studioFailedRepairTargets(held.file, design, run)
+	services, _ := studioFailedRepairTargets(held.file, design, run)
 	if slices.Contains(services, work.ServiceKey) {
 		material.findings, err = verificationFailureReasons(held.file, run)
 		if err != nil {
@@ -109,21 +109,17 @@ func (build buildFile) isPublishedRepairTarget(targetID string) bool {
 	return false
 }
 
-// studioFailedRepairTargets classifies a failed current verification run of an
-// assembled Studio build using ONLY run.State.Kind, verify.Report.ForBuilders(),
-// and the Story flow / C4 transitive service ownership in design, which
-// buildDesign returned for the same build (never raw holdout scenario names,
-// evidence, or operator diagnostics). It returns the fixed
-// wakeup notice kind, the service keys to reopen for repair, and the registered
-// Builder slots to wake. Holdout-only failures always reopen every slice and
-// wake every Builder slot identically so zero holdout detail or failing service
-// leaks. Public failures narrow only when EVERY failed public scenario and
-// independent check attributes cleanly; any non-assertion outcome (not_run or
-// harness_error) or unattributed failure falls back to every slice and slot.
+// studioFailedRepairTargets attributes a failed current verification run of an
+// assembled Studio build to services, using the report's failed scenarios and
+// the Story flow / C4 transitive service ownership in design, which buildDesign
+// returned for the same build. It returns the service keys to reopen for repair
+// and the registered Builder slots to wake. It narrows only when EVERY failed
+// scenario and independent check attributes cleanly; a suite that could not
+// finish, any non-assertion outcome (not_run or harness_error) or an
+// unattributed failure falls back to every slice and slot.
 func studioFailedRepairTargets(
 	saved buildFile, design *designeval.SystemEvaluation, run verifyrun.Run,
-) (noticeKind string, targetServices []string, targetSlots []savedBuilderWorkerSlot) {
-	noticeKind = NoticeVerificationRepair
+) (targetServices []string, targetSlots []savedBuilderWorkerSlot) {
 	allServices := make([]string, 0, len(saved.Slices))
 	for _, sl := range saved.Slices {
 		if sl.ServiceKey != "" {
@@ -133,54 +129,35 @@ func studioFailedRepairTargets(
 	targetServices = allServices
 	targetSlots = saved.WorkerSlots
 
-	if run.State.Kind == verifyrun.StateCompleted {
-		builderView := run.State.Report.ForBuilders()
-		suiteClean := run.State.Report.SuiteError == "" &&
-			(run.State.Report.SuiteExit == suitecmd.ExitPassed || run.State.Report.SuiteExit == suitecmd.ExitFailed)
-		var nonPassedHoldout, nonPassedPublic int
-		for _, s := range builderView.Scenarios {
-			if s.Outcome == verify.OutcomePassed {
-				continue
-			}
-			if s.Holdout {
-				nonPassedHoldout++
-			} else {
-				nonPassedPublic++
-			}
-		}
-		// ForBuilders sets SuiteFailed whenever SuiteExit != 0 (including normal
-		// ExitFailed == 1 scenario failures), so holdout-only classification and
-		// public failure narrowing require no suite-level error or abnormal exit.
-		if suiteClean && nonPassedHoldout > 0 && nonPassedPublic == 0 {
-			noticeKind = NoticeVerificationHoldout
-		} else if suiteClean && nonPassedPublic > 0 {
-			locations := run.Request.StoryContext.ServiceLocations
-			if matchedSvcs, matchedSlots := matchPublicFailureTargets(saved, design, builderView, locations); len(matchedSvcs) > 0 && len(matchedSlots) > 0 {
-				targetServices = matchedSvcs
-				targetSlots = matchedSlots
-			}
+	// A suite whose scenarios failed exits with ExitFailed, so only a suite
+	// error or another exit status means the report may be incomplete.
+	report := run.State.Report
+	if run.State.Kind == verifyrun.StateCompleted && report.SuiteError == "" &&
+		(report.SuiteExit == suitecmd.ExitPassed || report.SuiteExit == suitecmd.ExitFailed) {
+		locations := run.Request.StoryContext.ServiceLocations
+		if matchedSvcs, matchedSlots := matchFailureTargets(saved, design, report, locations); len(matchedSvcs) > 0 && len(matchedSlots) > 0 {
+			targetServices = matchedSvcs
+			targetSlots = matchedSlots
 		}
 	}
-	return noticeKind, targetServices, targetSlots
+	return targetServices, targetSlots
 }
 
 // studioRepairGeneration computes the stable unread-assignment generation for
 // one Studio verification repair wakeup so pre-reopen and post-reopen reads
 // emit the exact same generation digest and avoid duplicate sibling pings.
-func studioRepairGeneration(saved buildFile, runID, noticeKind string, slot int) (string, error) {
+func studioRepairGeneration(saved buildFile, runID string, slot int) (string, error) {
 	return assignmentGeneration(struct {
 		BuildNumber    int
 		AttemptID      string
 		BaseGeneration int
 		RunID          string
-		NoticeKind     string
 		Slot           int
 	}{
 		BuildNumber:    saved.Number,
 		AttemptID:      saved.AttemptID,
 		BaseGeneration: saved.BaseGeneration,
 		RunID:          runID,
-		NoticeKind:     noticeKind,
 		Slot:           slot,
 	})
 }
@@ -193,14 +170,14 @@ func studioVerificationRepairUnread(
 	if saved.TestWriterOnly || len(saved.WorkerSlots) == 0 || saved.AssembledCommit == "" {
 		return nil, nil
 	}
-	noticeKind, _, targetSlots := studioFailedRepairTargets(saved, design, run)
+	_, targetSlots := studioFailedRepairTargets(saved, design, run)
 
 	out := make([]AssignmentGeneration, 0, len(targetSlots))
 	for _, ws := range targetSlots {
 		if ws.Handle == "" {
 			continue
 		}
-		gen, err := studioRepairGeneration(saved, run.Request.RunID, noticeKind, ws.Slot)
+		gen, err := studioRepairGeneration(saved, run.Request.RunID, ws.Slot)
 		if err != nil {
 			return nil, err
 		}
@@ -208,15 +185,15 @@ func studioVerificationRepairUnread(
 			Role:       "builder",
 			Handle:     ws.Handle,
 			Generation: gen,
-			NoticeKind: noticeKind,
+			NoticeKind: NoticeVerificationRepair,
 			Delivery:   AssignmentUnreadWork,
 		})
 	}
 	return out, nil
 }
 
-// matchPublicFailureTargets attributes EVERY non-passed public scenario in
-// report independently:
+// matchFailureTargets attributes EVERY non-passed scenario in report
+// independently:
 //   - OutcomeNotRun and OutcomeHarnessError always return (nil, nil) because a
 //     crashing sibling service or failed artifact check can prevent unrelated
 //     scenarios from running with path-free diagnostics.
@@ -231,8 +208,8 @@ func studioVerificationRepairUnread(
 //   - With a design, all attributed services expand transitively across
 //     C4/Pulse serviceDeps so a caller path on a non-Story scenario never
 //     strands a broken downstream slice.
-func matchPublicFailureTargets(
-	saved buildFile, design *designeval.SystemEvaluation, report verify.BuilderReport,
+func matchFailureTargets(
+	saved buildFile, design *designeval.SystemEvaluation, report verify.Report,
 	locations map[string]importguard.ServiceLocation,
 ) ([]string, []savedBuilderWorkerSlot) {
 	sliceServices := make(map[string]bool, len(saved.Slices))
@@ -255,7 +232,7 @@ func matchPublicFailureTargets(
 	matchedServices := make(map[string]bool)
 
 	for _, s := range report.Scenarios {
-		if s.Outcome == verify.OutcomePassed || s.Holdout {
+		if s.Outcome == verify.OutcomePassed {
 			continue
 		}
 		if s.Outcome != verify.OutcomeFailed {
@@ -319,18 +296,17 @@ func matchPublicFailureTargets(
 }
 
 // attributeUnmappedScenarioChecks verifies that EVERY independent failure item
-// in an unmapped public scenario (its non-empty Error, every failed check, or
-// its ID when neither is present) names at least one slice by its saved
-// paths. It returns (nil, false) if any independent failure lacks
-// explicit attribution.
+// in an unmapped scenario (its non-empty Reason, every failed check, or its ID
+// when neither is present) names at least one slice by its saved paths. It
+// returns (nil, false) if any independent failure lacks explicit attribution.
 func attributeUnmappedScenarioChecks(
-	slices []sliceAssignment, locations map[string]importguard.ServiceLocation, s verify.BuilderScenario,
+	slices []sliceAssignment, locations map[string]importguard.ServiceLocation, s verify.ScenarioResult,
 ) (map[string]bool, bool) {
 	out := make(map[string]bool)
 	sawItem := false
-	if s.Error != "" {
+	if reason := s.Reason(); reason != "" {
 		sawItem = true
-		matched := scanSliceServicePaths(slices, locations, s.Error)
+		matched := scanSliceServicePaths(slices, locations, reason)
 		if len(matched) == 0 {
 			return nil, false
 		}
@@ -338,7 +314,7 @@ func attributeUnmappedScenarioChecks(
 			out[svc] = true
 		}
 	}
-	for _, chk := range s.Checks {
+	for _, chk := range s.Checks() {
 		if chk.Passed {
 			continue
 		}
@@ -364,12 +340,12 @@ func attributeUnmappedScenarioChecks(
 }
 
 // matchScenarioServicePaths extracts every slice service key referenced via
-// its recorded paths in the text of one failed public scenario.
+// its recorded paths in the text of one failed scenario.
 func matchScenarioServicePaths(
-	slices []sliceAssignment, locations map[string]importguard.ServiceLocation, s verify.BuilderScenario,
+	slices []sliceAssignment, locations map[string]importguard.ServiceLocation, s verify.ScenarioResult,
 ) map[string]bool {
-	matched := scanSliceServicePaths(slices, locations, s.ID, s.Error)
-	for _, chk := range s.Checks {
+	matched := scanSliceServicePaths(slices, locations, s.ID, s.Reason())
+	for _, chk := range s.Checks() {
 		if chk.Passed {
 			continue
 		}
@@ -605,17 +581,17 @@ func (c *ControlPlane) studioSlotNeedsRepair(
 	if err != nil {
 		return false, err
 	}
-	_, _, targets := studioFailedRepairTargets(saved, design, failed)
+	_, targets := studioFailedRepairTargets(saved, design, failed)
 	return slices.ContainsFunc(targets, func(worker savedBuilderWorkerSlot) bool { return worker.Slot == slot }), nil
 }
 
-// reopenStudioSlicesForRepair transitions failing (or all, on holdout-only
-// or unattributed public failure) checked Studio slices back to active/queued
-// and clears AssembledCommit when a Builder reads its assignment after a failed
-// current verification run, preserving every slice's existing branch commits
-// and recording RepairNoticeKind on active reopened slices so sibling Builders
-// still receive the exact repair/holdout notice while queued slices stay free
-// to generate fresh wakeups. The caller supplies workspace while holding
+// reopenStudioSlicesForRepair transitions failing (or all, on an unattributed
+// failure) checked Studio slices back to active/queued and clears
+// AssembledCommit when a Builder reads its assignment after a failed current
+// verification run, preserving every slice's existing branch commits and
+// recording RepairNoticeKind on active reopened slices so sibling Builders
+// still receive the repair notice while queued slices stay free to generate
+// fresh wakeups. The caller supplies workspace while holding
 // c.workspaceMu.RLock() (so this helper never recursively reacquires
 // c.workspaceMu), and all Git / verifyrun.List disk I/O runs outside c.mu.Lock.
 func (c *ControlPlane) reopenStudioSlicesForRepair(
@@ -686,7 +662,7 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 	if err != nil {
 		return err
 	}
-	noticeKind, targetServices, _ := studioFailedRepairTargets(saved, design, *failed)
+	targetServices, _ := studioFailedRepairTargets(saved, design, *failed)
 	if len(targetServices) == 0 {
 		return nil
 	}
@@ -770,7 +746,7 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 		if idx < 0 || !reopenSet[saved.Slices[idx].ServiceKey] {
 			continue
 		}
-		reopenSlice(&saved.Slices[idx], "active", ws.Slot, ws.Handle, noticeKind)
+		reopenSlice(&saved.Slices[idx], "active", ws.Slot, ws.Handle, NoticeVerificationRepair)
 		reopened[idx] = true
 		slotBusy[ws.Slot] = true
 	}
@@ -783,7 +759,7 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 		}
 		prevSlot := saved.Slices[i].WorkerSlot
 		if h, valid := slotHandle[prevSlot]; valid && !slotBusy[prevSlot] {
-			reopenSlice(&saved.Slices[i], "active", prevSlot, h, noticeKind)
+			reopenSlice(&saved.Slices[i], "active", prevSlot, h, NoticeVerificationRepair)
 			slotBusy[prevSlot] = true
 		} else {
 			reopenSlice(&saved.Slices[i], "queued", -1, "", "")
@@ -795,7 +771,7 @@ func (c *ControlPlane) reopenStudioSlicesForRepair(
 		if slotBusy[ws.Slot] {
 			continue
 		}
-		if claimed, _ := claimQueuedSliceForSlot(&saved, ws.Slot, ws.Handle, noticeKind); claimed != "" {
+		if claimed, _ := claimQueuedSliceForSlot(&saved, ws.Slot, ws.Handle, NoticeVerificationRepair); claimed != "" {
 			slotBusy[ws.Slot] = true
 		}
 	}
