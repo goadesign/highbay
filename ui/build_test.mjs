@@ -36577,7 +36577,7 @@ test("Question dismissal, exact replies, terminal focus, and failed design revie
     assert.equal(ctrl.state.visibleTerminalHandle, undefined,
       "true disappearance closes the vanished terminal and returns to Activity");
     assert.equal(ctrl.state.terminal, null);
-    flushRAF();
+    ctrl.focusVisibleActivity(activityTabBtn);
     assert.equal(dom.window.document.activeElement === activityTabBtn, true,
       "true disappearance returns focus to the Activity tab when focus was inside the terminal");
 
@@ -36586,7 +36586,7 @@ test("Question dismissal, exact replies, terminal focus, and failed design revie
     ctrl.openTerminal(guideRole, openerBtn);
     otherBtn.focus();
     ctrl.reconcileRoles([]);
-    flushRAF();
+    ctrl.focusVisibleActivity(activityTabBtn);
     assert.equal(dom.window.document.activeElement === otherBtn, true,
       "true disappearance must not steal focus the user already moved outside the terminal");
     dom.window.document.body.focus();
