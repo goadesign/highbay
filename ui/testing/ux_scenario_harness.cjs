@@ -7341,7 +7341,7 @@ async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captu
     width === 390 && (height === 844 || height === 667));
   for (const phone of phones) {
     await setViewportAndTheme(tab, phone, phone.height === 667 ? themes.at(-1) : themes[0]);
-    await setQuestionActivity(tab, true, true);
+    await closeAgentsDock(tab);
     await armQuestionArrival(tab);
     await openNeedsYouQuestion(tab);
     await checkQuestionArrival(tab, `first Build question at ${phone.height}px`, false);
@@ -7350,7 +7350,7 @@ async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captu
     const build = await until(tab, `document.querySelector("main[data-view=build]") !== null &&
       location.search === "?change=" + encodeURIComponent(${JSON.stringify(changeID)})`);
     if (build.timed_out) throw new Error("the question's single-change Build did not open");
-    await setQuestionActivity(tab, true, true);
+    await closeAgentsDock(tab);
     await armQuestionArrival(tab);
     await openNeedsYouQuestion(tab);
     await checkQuestionArrival(tab, `return from the same Build at ${phone.height}px`, false);
@@ -7827,7 +7827,9 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         const work = await until(reader, 'document.querySelector("main[data-view=project]") !== null');
         if (work.timed_out) throw new Error("answer-receipt: the project link did not return to Work");
         await waitForRenderedVersion(reader, origin, "Work before opening a question");
-        await setQuestionActivity(reader, true);
+        // The Work link can open a question while Activity is visible. The
+        // bottom bar on a phone can only open Team once Activity has closed.
+        await setQuestionActivity(reader, entry === "work");
         await armQuestionArrival(reader);
         if (entry === "needs-you") {
           await openNeedsYouQuestion(reader);
@@ -7835,7 +7837,7 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
           const link = 'Array.from(document.querySelectorAll(".project-band a")).find(link => link.textContent.includes("Question open"))';
           const ready = await until(reader, `Boolean(${link})`);
           if (ready.timed_out) throw new Error("answer-receipt: the Work question link did not render");
-          await evaluate(reader, `${link}.click()`);
+          await pressEnterOn(reader, link);
         }
         // Check the arrival position before the existing choice check scrolls the answer into view.
         const reviewVisible = await until(reader, `(() => {
