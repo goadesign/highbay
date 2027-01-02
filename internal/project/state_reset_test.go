@@ -322,6 +322,16 @@ func TestResetRefusesWithoutRemovingAnything(t *testing.T) {
 				require.NoError(t, os.MkdirAll(state.AttachmentsDir(), 0o700))
 				require.NoError(t, os.WriteFile(filepath.Join(state.AttachmentsDir(), "late.png"), []byte("img"), 0o600))
 			}},
+		{name: "a draft folder Highbay did not make", refusal: "Move it out of the project folder, then run highbay reset again",
+			prepare: func(t *testing.T, state *State, _ string) {
+				require.NoError(t, os.Mkdir(filepath.Join(state.Record.Directory, ".highbay-draft"), 0o700))
+			}},
+		{name: "a draft folder made after confirmation", inspected: true, refusal: ErrResetScopeChanged.Error(),
+			prepare: func(t *testing.T, state *State, _ string) {
+				draft := filepath.Join(state.Record.Directory, ".highbay-draft")
+				require.NoError(t, os.Mkdir(draft, 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(draft, ".gitignore"), []byte("# highbay draft 1\n*\n"), 0o600))
+			}},
 		{name: "a check whose files remain found after confirmation", inspected: true, refusal: ErrResetScopeChanged.Error(),
 			prepare: func(t *testing.T, state *State, _ string) {
 				heldCheckOperation(t, state, "f")
@@ -608,7 +618,7 @@ func TestResetReportsUnconfirmedMoveAndCompletedCleanup(t *testing.T) {
 			if !tc.zero {
 				removed = []stateCheckout{{path: checkout}}
 			}
-			err := resetRetirementFailure(removed, tc.outcome, tc.cause)
+			err := resetRetirementFailure(removed, "", tc.outcome, tc.cause)
 			require.ErrorContains(t, err, tc.message)
 			assert.Equal(t, !tc.zero, strings.Contains(err.Error(), "Reset removed the checkout "+checkout+"."))
 			if tc.cause != nil {

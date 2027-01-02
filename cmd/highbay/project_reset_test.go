@@ -69,9 +69,12 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 		// running starts the server before the preview, and late adds an
 		// agent once the server is stopping.
 		running, late bool
-		refusal       string
+		// draft gives the project an Architect's draft folder.
+		draft   bool
+		refusal string
 	}{
 		{name: "the folder name typed", answer: "shop\n", interactive: true},
+		{name: "a project with a draft", answer: "shop\n", interactive: true, draft: true},
 		{name: "a nested project reset keeps its parent", answer: "shop\n", interactive: true, keepParent: true},
 		{name: "another name typed", answer: "shop2\n", interactive: true, refusal: "the folder name did not match. The reset did not proceed"},
 		{name: "a space before the name", answer: " shop\n", interactive: true, refusal: "the folder name did not match. The reset did not proceed"},
@@ -179,6 +182,15 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			if tc.folder != "" {
 				t.Chdir(filepath.Join(workspace, tc.folder))
 			}
+			var moves, moved string
+			if tc.draft {
+				draft := filepath.Join(workspace, ".highbay-draft")
+				require.NoError(t, os.Mkdir(draft, 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(draft, ".gitignore"), []byte("# highbay draft 1\n*\n"), 0o600))
+				moves = "Moves:   the Architect's draft folder from .highbay-draft to .highbay-draft-old in the project folder. " +
+					"It can hold design edits that aren't saved anywhere else.\n"
+				moved = " The Architect's old draft is in " + draft + "-old."
+			}
 
 			var out bytes.Buffer
 			err = runtime.reset(tc.args, &out)
@@ -207,11 +219,14 @@ func TestResetAsksForTheFolderNameBeforeRemovingTheProject(t *testing.T) {
 			assert.Equal(t, "Reset Highbay for the project in "+workspace+". This cannot be undone.\n\n"+
 				"Removes: every change Highbay saved for this project, with its design, builds, verification results and questions; "+
 				"the credentials its agents use; its promotion settings.\n"+
-				"Stops:   this project's Architect in Herdr.\n"+
+				"Stops:   this project's Architect in Herdr.\n"+moves+
 				"Keeps:   the project's files, every Git branch and commit, your other projects and their agents, "+
 				"and agent sessions you started yourself (they lose access to this project).\n\n"+
 				`Type the folder name "shop" to confirm: `, strings.SplitAfter(out.String(), "to confirm: ")[0])
-			assert.True(t, strings.HasSuffix(out.String(), "Highbay's saved state for "+workspace+" is removed. Ended 1 agent.\n"))
+			assert.True(t, strings.HasSuffix(out.String(), "Highbay's saved state for "+workspace+" is removed. Ended 1 agent."+moved+"\n"))
+			if tc.draft {
+				assert.FileExists(t, filepath.Join(workspace, ".highbay-draft-old", ".gitignore"))
+			}
 			assert.Contains(t, events, "hc.kill:t1")
 			assert.NotContains(t, events, "hc.kill:t2", "another project's agent keeps running")
 			assert.NoDirExists(t, state.Dir)
