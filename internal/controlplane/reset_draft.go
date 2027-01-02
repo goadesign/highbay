@@ -13,6 +13,8 @@ import (
 	"strconv"
 
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/renameat"
+	"golang.org/x/sys/unix"
 )
 
 // DraftMove is the new place highbay reset gives the Architect's draft folder.
@@ -66,19 +68,17 @@ func InspectDraftMove(workspace string) (_ DraftMove, retErr error) {
 	}
 }
 
-// Apply renames the draft folder in workspace. It does nothing for the zero
-// move. A folder can't replace a file or a folder with content, so the rename
-// fails rather than overwrite something saved at the new name meanwhile.
-func (m DraftMove) Apply(workspace string) (retErr error) {
+// Apply renames the draft folder in workspace, an absolute path. It does
+// nothing for the zero move. The rename fails rather than replace anything
+// saved at the new name meanwhile. It is the only step, so an error always
+// means that the draft is still at its old name.
+func (m DraftMove) Apply(workspace string) error {
 	if m == (DraftMove{}) {
 		return nil
 	}
-	project, err := os.OpenRoot(workspace)
-	if err != nil {
-		return fmt.Errorf("open the project folder: %w", err)
-	}
-	defer func() { retErr = errors.Join(retErr, project.Close()) }()
-	if err := project.Rename(m.From, m.To); err != nil {
+	if err := renameat.NoReplace(
+		unix.AT_FDCWD, filepath.Join(workspace, m.From), unix.AT_FDCWD, filepath.Join(workspace, m.To),
+	); err != nil {
 		return fmt.Errorf("move the Architect's draft folder: %w", err)
 	}
 	return nil

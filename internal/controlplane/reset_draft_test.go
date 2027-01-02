@@ -49,18 +49,27 @@ func TestDraftMoveKeepsTheDraftUnderTheFirstFreeName(t *testing.T) {
 	}
 }
 
-// TestDraftMoveNeverReplacesSavedFiles saves a folder at the new name after
-// the move was chosen.
+// TestDraftMoveNeverReplacesSavedFiles saves something at the new name after
+// the move was chosen. An ordinary rename would put one file in place of
+// another.
 func TestDraftMoveNeverReplacesSavedFiles(t *testing.T) {
 	t.Parallel()
-	project := t.TempDir()
-	writeWorkspaceFiles(t, project, map[string]string{".highbay-draft/.gitignore": "# highbay draft 1\n*\n"})
-	move, err := InspectDraftMove(project)
-	require.NoError(t, err)
-	writeWorkspaceFiles(t, project, map[string]string{".highbay-draft-old/notes.txt": "kept"})
-	require.ErrorContains(t, move.Apply(project), "move the Architect's draft folder")
-	assert.FileExists(t, filepath.Join(project, ".highbay-draft", ".gitignore"))
-	assert.FileExists(t, filepath.Join(project, ".highbay-draft-old", "notes.txt"))
+	for name, files := range map[string]map[string]string{
+		"a folder at the new name": {".highbay-draft/.gitignore": "# highbay draft 1\n*\n", ".highbay-draft-old/notes.txt": "kept"},
+		"a file at both names":     {".highbay-draft": "first", ".highbay-draft-old": "second"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			project := t.TempDir()
+			writeWorkspaceFiles(t, project, files)
+			move := DraftMove{From: ".highbay-draft", To: ".highbay-draft-old"}
+			require.ErrorContains(t, move.Apply(project), "move the Architect's draft folder")
+			for path, want := range files {
+				got, err := os.ReadFile(filepath.Join(project, path))
+				require.NoError(t, err)
+				assert.Equal(t, want, string(got))
+			}
+		})
+	}
 }
 
 // TestDraftMoveRefusesWhatHighbayDidNotMake checks each thing a person can

@@ -687,10 +687,12 @@ the new folder under `Moves:`, for example `.highbay-draft-old`, or
 `.highbay-draft-old-2` when that name is taken. The last line of a successful
 reset gives its full path. Git ignores the folder, and Highbay no longer uses
 it. Delete it when you don't need its edits. If the reset stops after it moved
-the draft, the message says where the draft is. Run `highbay reset` again to
-finish. If `.highbay-draft` is a link, a file, or a folder without Highbay's
-marker, the reset stops before it removes anything. Move it out of the project
-folder, then run the command again.
+the draft, the message says where the draft is. When the message says the saved
+project is kept, run `highbay reset` again to finish. When it says the project
+was reset but files are left, [`highbay down`](#highbay-down) removes them, as
+described at the end of this section. If `.highbay-draft` is a link, a file, or
+a folder without Highbay's marker, the reset stops before it removes anything.
+Move it out of the project folder, then run the command again.
 
 When a finished check left temporary files outside Highbay's private folders,
 the preview adds a `Leaves:` section. It counts the checks whose files Highbay
