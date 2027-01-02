@@ -29127,6 +29127,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const offlineTracker = conv.messageDeliveryStatus([msgToBuilder], [offlineBilling], "#shop");
   assert.equal(offlineTracker?.phase, "offline");
   const messageKey = conv.teamMessageRefKey(conv.teamMessageToRef(msgToBuilder));
+  rolesOnRestartRead = [offlineBilling];
   failStart = true;
   const beforeDeliveryStart = restartRequests.length;
   const deliveryStart = ctrl.startModelRole("builder", "billing", undefined, messageKey);
