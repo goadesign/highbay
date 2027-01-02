@@ -268,6 +268,14 @@ async function openPage(origin, { link, hidden, storage, historyState, historyEn
     $: (selector) => doc.querySelector(selector),
     $$: (selector) => Array.from(doc.querySelectorAll(selector)),
     text: (selector) => (doc.querySelector(selector) || { textContent: "" }).textContent,
+    async projectOption(label) {
+      const trigger = await until(() => doc.querySelector('button[aria-label="Project options"]'), "Project options did not appear");
+      trigger.focus();
+      trigger.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      const item = await until(() => Array.from(doc.querySelectorAll('[role="menuitem"]'))
+        .find((entry) => entry.textContent.trim() === label), "Project options did not offer " + label);
+      item.click();
+    },
     state: () => doc.getElementById("highbay-workspace-view").dataset.stage,
     status: () => doc.getElementById("highbay-workspace-status").textContent,
     // sent returns the recorded requests to method and path, in order.

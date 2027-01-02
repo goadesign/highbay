@@ -242,21 +242,21 @@
 }
 
 /* The selection and its details follow the diagram and take the room they need.
-   While the diagram reaches below the window, they stay above the Agents box, or
-   at the end of the stage when the Agents panel is open. */
+   While the diagram reaches below the window, they stay above the bottom bar, or
+   at the end of the stage when Activity is open. */
 :is([data-details-layout="below"], [data-details-layout="beside"], [data-details-layout="instead"]) .diagram-card {
   position: sticky;
-  inset-block-end: var(--workspace-activity-h);
+  inset-block-end: var(--workspace-team-clearance);
   z-index: 25;
   display: flex;
   flex-direction: column;
   min-block-size: 0;
 }
 
-/* The Agents box floats above the window's edge here. */
+/* Keep a gap between the diagram card and the bottom bar on wide screens. */
 @media (width >= 1360px) {
   :is([data-details-layout="below"], [data-details-layout="beside"], [data-details-layout="instead"]) .diagram-card {
-    inset-block-end: calc(var(--workspace-activity-h) + var(--s6));
+    inset-block-end: calc(var(--workspace-team-clearance) + var(--s6));
   }
 }
 
@@ -270,7 +270,7 @@ dialog :is([data-details-layout="below"], [data-details-layout="beside"], [data-
 
 :is([data-details-layout="below"], [data-details-layout="beside"], [data-details-layout="instead"]) .diagram-card-panel {
   margin-block-start: var(--s2);
-  max-block-size: min(46dvh, calc(100dvh - var(--topbar-h) - var(--workspace-activity-h) - var(--workspace-dock-h)));
+  max-block-size: min(46dvh, calc(100dvh - var(--topbar-h) - var(--workspace-team-clearance) - var(--workspace-dock-h)));
   box-shadow: var(--shadow-lg);
 }
 

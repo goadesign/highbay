@@ -8,7 +8,7 @@ import { serviceBuilderTitle } from "../../domain/roles";
 import { compareStartup } from "../../domain/service-startup";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorker, BuildWorkerBlocker,
-  TeamRoleState, WorkspaceAgentActivity,
+  TeamRoleState, WorkspaceAgentActivity, WorkspaceServiceStartup,
 } from "../../types";
 import type { BuildRunActionState, WorkspaceActionAvailability, WorkspaceRequest } from "../../workspace-route";
 import {
@@ -117,6 +117,7 @@ interface BuildViewProps {
   onFocusAgent?: (role: TeamRoleState, opener: HTMLButtonElement) => void;
   onVerifyNow?: () => void;
   serviceStartup?: BuildTargetProgress["service_startup"];
+  startupAction?: WorkspaceServiceStartup["action"];
   buildFocus?: BuildAddress;
   onApproveStartup?: (version: string) => void;
   onMessageTester?: () => void;
@@ -379,7 +380,7 @@ export function PauseBuildDialog({ build, availability, onClose }: {
 export function BuildView({
   projectName, targetID, replacedBuild = false, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, prepareTests, testerRole, testerActivity, testerReport, testerBlocker,
-  verification, verificationReplies, autoVerifyFailure, serviceStartup, buildFocus,
+  verification, verificationReplies, autoVerifyFailure, serviceStartup, startupAction, buildFocus,
   included, waiting, onSetAside, proposals, discarded, onNavigate,
   offline = false, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
@@ -503,7 +504,7 @@ export function BuildView({
   const deferVerifyForLoad = loadingSlices && verification === undefined && phase === "implementing";
   if (!preparing && !setupStopped && !deferVerifyForLoad) {
     const verifyMeta = buildVerifySummary(
-      phase, verification, autoVerifyFailure, allReady, paused, serviceStartup, startupChanges?.changed.length,
+      phase, verification, autoVerifyFailure, allReady, paused, serviceStartup, startupChanges?.changed.length, startupAction,
     );
     const summary = verifyMeta.status !== "pending" ? verifyMeta.summary : paused ? "Paused"
       : servicesChecked ? "Waiting for the acceptance tests" : "Waiting for service checks";
@@ -793,6 +794,7 @@ export function BuildView({
             verification={verification}
             verificationReplies={verificationReplies}
             serviceStartup={serviceStartup}
+            startupAction={startupAction}
             startupChanges={startupChanges}
             autoVerifyFailure={autoVerifyFailure}
             hasRecovery={recovery !== undefined}

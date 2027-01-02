@@ -1,4 +1,4 @@
-// Drive the real workspace overlays through a detail pane taking the wide dock's place.
+// Drive the real Project channel while a second reader covers it.
 const assert = require("node:assert/strict");
 const { MessageChannel } = require("node:worker_threads");
 const path = require("node:path");
@@ -166,7 +166,7 @@ module.exports = async function testWaitingChannel() {
   try {
     await act(agents.openChannel);
     await act(() => agents.setChannelWords("Keep this draft"));
-    const dock = find("#highbay-agents");
+    const channelPane = find(".dp:has(.workspace-channel)");
     const transcript = find(".workspace-transcript");
     const composer = find('textarea[aria-label="Message the agents"]');
     const details = find("main button");
@@ -175,21 +175,20 @@ module.exports = async function testWaitingChannel() {
     Object.defineProperty(transcript, "clientHeight", { value: 100 });
     transcript.scrollTop = height;
     await act(() => { details.focus(); details.click(); });
-    const detailHeading = find("[data-detail-pane] h2");
+    const detailHeading = find('[data-detail-pane]:has(button[aria-label="Close Details"]) h2');
     assert.ok(win.document.activeElement === detailHeading, "opening Details moves focus to its heading");
 
     height = 600;
     await act(() => arrive("When should the owner be notified?"));
     assert.equal(transcript.scrollTop, 400, "a hidden transcript must not follow new messages");
-    assert.equal(dock.hidden, true, "the waiting dock is hidden from its controls and focus restoration");
-    assert.equal(dock.hasAttribute("inert"), true);
-    assert.equal(find("#highbay-arrival-toast").getAttribute("aria-label"), "New question from Architect");
+    assert.equal(channelPane.dataset.covered, "true", "the covered reader stays mounted");
+    assert.equal(channelPane.hasAttribute("inert"), true);
     assert.ok(win.document.activeElement === detailHeading, "a question does not move focus out of Details");
 
     // A scroll event queued before Details opened must not change follow mode.
     await act(() => transcript.dispatchEvent(new win.Event("scroll")));
     await act(() => find('[aria-label="Close Details"]').click());
-    assert.equal(dock.hidden, false);
+    assert.equal(channelPane.hasAttribute("inert"), false);
     assert.ok(composer === find('textarea[aria-label="Message the agents"]'), "the same composer stays mounted");
     assert.equal(composer.value, "Keep this draft");
     assert.equal(transcript.scrollTop, 600, "a reader following the channel sees the latest message on return");
@@ -197,7 +196,7 @@ module.exports = async function testWaitingChannel() {
 
     await act(() => { composer.focus(); openDetails(composer); });
     let focusedWhileHidden = false;
-    composer.addEventListener("focus", () => { focusedWhileHidden ||= dock.hidden; });
+    composer.addEventListener("focus", () => { focusedWhileHidden ||= channelPane.hasAttribute("inert"); });
     await act(() => find('[aria-label="Close Details"]').click());
     await act(() => new Promise((resolve) => win.requestAnimationFrame(resolve)));
     assert.ok(win.document.activeElement === composer, "Details restores its opener after revealing the dock");
@@ -219,27 +218,7 @@ module.exports = async function testWaitingChannel() {
     });
     assert.ok(win.document.activeElement === details, "an intervening focus change wins over the queued return");
 
-    width = 390;
-    const request = find('textarea[aria-label="Request"]');
-    const viewport = win.visualViewport;
-    await act(() => {
-      request.focus();
-      viewport.height = win.innerHeight - 300;
-      viewport.dispatchEvent(new win.Event("resize"));
-    });
-    assert.equal(dock.hidden, true, "the phone keyboard hides the dock while the request editor has focus");
-    assert.equal(agents.state.tab, "channel", "the phone keeps the selected channel");
-    height = 800;
     await act(() => arrive("Should the owner get a daily summary?"));
-    assert.equal(transcript.scrollTop, 600, "the keyboard-hidden channel must not follow new messages");
-    assert.ok(win.document.querySelector("#highbay-arrival-toast") === null, "a new question stays quiet while typing");
-    assert.ok(win.document.activeElement === request, "the editor keeps focus while a question arrives");
-    await act(() => {
-      viewport.height = win.innerHeight;
-      viewport.dispatchEvent(new win.Event("resize"));
-    });
-    assert.equal(dock.hidden, false, "the same dock returns when the keyboard closes");
-    assert.equal(transcript.scrollTop, 800, "reading resumes when the keyboard closes");
     assert.equal(composer.value, "Keep this draft");
 
     width = 1440;
@@ -257,9 +236,9 @@ module.exports = async function testWaitingChannel() {
 
     await act(agents.collapse);
     await act(() => new Promise((resolve) => win.requestAnimationFrame(resolve)));
-    assert.ok(!dock.isConnected, "the closed dock releases its mounted controls");
+    assert.ok(!channelPane.isConnected, "the closed channel releases its mounted controls");
     await act(agents.openChannel);
-    assert.ok(win.document.activeElement === details, "remounting the channel does not repeat the draft choice's focus");
+    assert.equal(win.document.activeElement?.textContent, "Project channel", "reopening the channel does not focus the old draft choice");
     assert.equal(moveDraft().textContent, "Switch reply");
 
     await act(() => { reply().focus(); reply().click(); });
@@ -274,35 +253,18 @@ module.exports = async function testWaitingChannel() {
     assert.equal(find('textarea[aria-label="Message the agents"]').value, "Keep this draft");
     assert.ok(win.document.querySelector(".channel-draft-feedback") === null, "cancelling clears only the choice");
 
-    // Back reopens the same proposal's review, while Reference stays open
-    // behind the dock and the composer still has focus.
-    const reopenedDock = find("#highbay-agents");
-    const reopenedComposer = find('textarea[aria-label="Message the agents"]');
+    // Back reopens the same proposal’s review without dropping a channel draft.
+    const reopenedChannel = find(".dp:has(.workspace-channel)");
     await act(prepareReviewHistory);
-    const reference = find('[data-detail-pane][data-place="side"] h2');
+    const reference = find('[data-detail-pane]:has(button[aria-label="Close How Highbay designs your system"]) h2');
     assert.equal(reference.textContent, "How Highbay designs your system");
-    const agentsToggle = find("#highbay-agents-toggle");
-    await act(() => { agentsToggle.focus(); agentsToggle.click(); });
-    await act(() => new Promise((resolve) => win.requestAnimationFrame(resolve)));
-    const waitingTab = find('#highbay-agents [role="tab"][aria-selected="true"]');
-    assert.equal(waitingTab.textContent, "Project channel", "the Agents box brings back the waiting panel on its own tab");
-    assert.ok(win.document.activeElement === waitingTab, "keyboard focus follows the Agents box into the panel");
-    await act(() => reopenedComposer.focus());
+    assert.equal(reopenedChannel.hasAttribute("inert"), true);
     await act(() => traverseHistory(-1));
     const reviewHeading = find('[data-detail-pane][data-place="overlay"] h2');
-    assert.ok(win.document.activeElement === reviewHeading, "Back opens the same proposal’s review from the dock");
-    assert.equal(reopenedDock.hidden, true);
-    assert.equal(reference.isConnected, true, "Reference remains mounted beside the review");
+    assert.equal(win.document.activeElement, reviewHeading, "Back reopens the same saved proposal’s review");
     await act(() => traverseHistory(1));
-    assert.equal(reopenedDock.hidden, true, "Reference still holds the slot when the review leaves");
-    assert.ok(win.document.activeElement === reference, "leaving the review returns focus to visible Reference");
-
-    await act(() => find("#highbay-agents-toggle").click());
-    await act(() => reopenedComposer.focus());
-    await act(() => traverseHistory(-1));
-    await act(() => details.focus());
-    await act(() => traverseHistory(1));
-    assert.ok(win.document.activeElement === details, "leaving the review keeps focus the reader moved elsewhere");
+    assert.equal(reopenedChannel.hasAttribute("inert"), true, "Reference still covers the channel when the review leaves");
+    assert.equal(find('textarea[aria-label="Message the agents"]').value, "Keep this draft");
   } finally {
     await act(unmount);
     win.close();

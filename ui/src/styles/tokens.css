@@ -157,7 +157,9 @@
   --dock-width: var(--dock-side-width);
   /* Project channel's reading column; the panel header below the stage aligns to it. */
   --channel-column-w: 840px;
-  --workspace-activity-h: 0px;
+  --workspace-team-clearance: 0px;
+  --workspace-team-bar-height: 52px;
+  --workspace-team-warning-border: light-dark(#f0d9ad, #5c4316);
   /* The band the floating notices cover while a Set aside card shows (set-aside-notice.tsx). */
   --set-aside-notice-cover: 0px;
   --answer-editor-clearance: 0px;
@@ -174,7 +176,6 @@
   --dock-close-top: initial;
   /* The height Project channel needs below the stage to show its reading
      room above its composer, measured by dock.tsx. */
-  --dock-channel-height: initial;
   /* The panel's normal height, set on the panel (dock.css). */
   --dock-normal-height: initial;
   --dock-resize-minimum: 180px;

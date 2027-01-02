@@ -237,9 +237,9 @@ threadLinks[1].focus();
 threadLinks[1].click();
 await until(() => earlier.win.document.activeElement?.id === "channel-message-" + input.channel + ":2",
   "the question link did not focus the exact original post in Project channel");
-await until(() => earlier.text("#highbay-agents").includes("The next team meeting is on Thursday."),
+await until(() => earlier.text(".workspace-channel").includes("The next team meeting is on Thursday."),
   "Project channel did not show the conversation around that post");
-earlier.$("#highbay-dock-close").click();
+earlier.$(".dp-close").click();
 await until(() => earlier.win.document.activeElement === threadLinks[1],
   "closing Project channel did not restore focus to the question that opened it");
 expect(!earlier.$$(".proposal-feedback button").some((entry) => entry.textContent === "Request a change"),
@@ -707,7 +707,7 @@ const search = "?" + new URLSearchParams({ change: input.change, revision: input
 const page = await openPage(origin, { link: input.link, search });
 const history = () => page.$$("main button").find((button) => button.textContent.startsWith("History"));
 await until(() => history(), "the current design did not offer its edit history");
-page.$("#highbay-agents-toggle").click();
+await page.projectOption("Project channel");
 const draft = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 const words = "Notify only after the customer has opted in.";
 page.type(draft, words);
@@ -733,15 +733,17 @@ await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => stat
 await until(() => card()?.textContent.includes("Applied · Wording only"), "the open history pane stayed pending after the one failed read");
 expect(page.$(".dp") !== null && page.doc.activeElement === text && card().querySelector("pre") === text &&
   text.textContent === input.edited, "the pane lost the expanded text or its focus as the edit moved into history");
-expect(page.text(".dp").includes("Earlier") && history()?.textContent === "History", "the pane and its button count disagree");
+const historyPane = () => card()?.closest(".dp");
+expect(historyPane()?.textContent.includes("Earlier") && history()?.textContent === "History", "the pane and its button count disagree");
 expect(new URLSearchParams(page.win.location.search).get("revision") === applied.status.request_revision,
   "the pane updated before the live proposal was read");
 expect(page.$(".workspace-channel textarea")?.value === words && page.sent("POST", "/team/messages").length === 0,
   "the retry changed or sent the draft");
-page.$('.dp button[aria-label="Back to your request"]').click();
-await until(() => page.$(".dp") === null, "the history pane did not close");
+historyPane().querySelector('button[aria-label="Back to your request"]').click();
+await until(() => !historyPane(), "the history pane did not close");
+expect(page.$(".workspace-channel textarea")?.value === words, "closing History lost the Project channel draft");
 history().click();
-await until(() => page.$(".dp") !== null && card()?.textContent.includes("Applied · Wording only"),
+await until(() => historyPane() && card()?.textContent.includes("Applied · Wording only"),
   "the applied edit did not appear when reopening the same pane");
 page.close();
 `)
@@ -779,7 +781,7 @@ const showsFault = () => page.text("main [role=alert] h1") === summary &&
   page.text("main [role=alert]") === summary && page.text("main .technical-details pre") === message;
 await until(showsFault, "the design fault did not appear on the selected request");
 const announcement = page.$("main [role=alert]");
-const needsYouCount = () => Number(page.text("#highbay-needs-you-toggle .workspace-count"));
+const needsYouCount = () => Number((page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] ?? ""));
 const previousCount = needsYouCount();
 await control(origin, "act", { key: "ask" });
 await until(() => needsYouCount() === previousCount + 1, "the design fault stopped a new question from reaching Needs you");

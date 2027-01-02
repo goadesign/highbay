@@ -380,7 +380,7 @@ const search = "?change=" + input.change + "&verdict=" + input.run;
 const page = await openPage(origin, {link: input.link, search});
 await until(() => page.text("main h1") === "Approved. Merge pending.", "the current approval did not open");
 await control(origin, "act", {key: "start-check"});
-page.$("#highbay-agents-toggle").click();
+await page.projectOption("Activity");
 await until(() => page.text("main h1") === "Approval on record",
   "starting a new check did not keep the addressed approval visible");
 expect(page.win.location.search === search, "the active check changed the approval address");

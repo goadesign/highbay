@@ -1,5 +1,5 @@
 // Page events connect the open workspace to the browser tab around it: the
-// skip link, the quick-message shortcut, the tab being hidden or shown,
+// skip link, the Project channel shortcut, the tab being hidden or shown,
 // leaving with unsent words, and Back or Forward.
 import { browserLink, sessionKey } from "./workspace-route";
 import type { SessionController } from "./workspace-session-controller";
@@ -9,8 +9,8 @@ import type { SessionController } from "./workspace-session-controller";
 export interface PageEventsHost {
   // view is the workspace stage that the skip link focuses.
   view: HTMLElement;
-  // toggleQuickMessage opens or closes the quick message on Cmd or Ctrl+J.
-  toggleQuickMessage: () => void;
+  // toggleProjectChannel opens or closes Project channel on Cmd or Ctrl+J.
+  toggleProjectChannel: () => void;
   // hidden stops waiting for changes while the tab is hidden.
   hidden: () => void;
   // shown renders the page, checks the session and waits for changes again.
@@ -50,7 +50,7 @@ export function listenForPageEvents(host: PageEventsHost) {
     const target = event.target;
     if (target instanceof HTMLElement && target.closest(".xterm") !== null) return;
     event.preventDefault();
-    host.toggleQuickMessage();
+    host.toggleProjectChannel();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) host.hidden();

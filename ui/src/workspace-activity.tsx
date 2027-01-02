@@ -1,11 +1,11 @@
 // The shell renders the workspace's selected activity without moving the stage.
-import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   agentActivityRestartLabel, agentActivityTone, agentReportHeading, agentReportHistoryLine, agentReportStep,
   describeActivitySubject, questionActivitySubject, selectActivityRows,
 } from "./domain/activity";
 import { checkObservation, observedCheckOperationIDs, slotCheckOperation, type CheckContactState } from "./domain/check-progress";
-import { teamMessageRefID, teamMessageRefMatches, type MessageDeliveryTracker } from "./domain/conversation";
+import { teamMessageRefID, teamMessageRefMatches } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import { agentStartResolved, matchesStart, unconfirmedLaunchMessage } from "./domain/launch-choices";
 import {
@@ -18,9 +18,9 @@ import type {
   WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityDetails, AgentsBox, Button, Dock, isNarrowEditableFocused, isVisibleTarget, LinkButton,
+  ActivityDetails, Button, Dock, isNarrowEditableFocused, isVisibleTarget, LinkButton,
   renderMessageMarkdown, useAgentsWaiting, useOpenListOrder, WorkspaceLink, WorkspaceReloadContext,
-  type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityPanelRow,
+  type ActivityPanelAction, type ActivityPanelCard, type ActivityPanelRole, type ActivityReadingPosition,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { useCheckContactState } from "./server-contact";
@@ -52,24 +52,14 @@ interface WorkspaceActivityProps {
   address: WorkspaceAddress;
   stage?: WorkspaceStageName;
   displayedChangeID: string | null;
-  delivery?: MessageDeliveryTracker;
   changes: readonly { change_id: string; summary: string }[];
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   agents: AgentsController;
-  // showAgents says whether the project has a change, a design, an agent or a
-  // channel post, so the closed panel shows the Agents box. A post in the
-  // person's inbox shows the box too.
-  showAgents: boolean;
-  // agentsAttention says an agent waits on the person; agentsWorking that a
-  // Highbay-managed agent does live work. The box's dot shows the first,
-  // else pulses for the second while the page is connected.
-  agentsAttention: boolean;
-  agentsWorking: boolean;
+  canOfferActivity: boolean;
   disabled: boolean;
   disconnected: boolean;
   answerHandoff?: AnswerHandoff;
-  channel: React.ReactNode;
   terminals: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
 }
@@ -81,12 +71,13 @@ export interface AnswerHandoff {
 }
 
 interface ActivityPresentation {
-  row: ActivityPanelRow;
+  tone: NonNullable<ActivityPanelRole["status"]>;
+  announcement: string;
   role: ActivityPanelRole;
   runID?: string;
 }
 
-// WorkspaceActivity renders the collapsed row or the shared Agents panel for this stage.
+// WorkspaceActivity renders the Activity pane and announces current work for this stage.
 export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const restoreActivity = useRef(storedValue(activityPreferenceKey) === "open");
   const offeredRepair = useRef<string | undefined>(undefined);
@@ -104,12 +95,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     return () => window.removeEventListener("storage", onStorage);
   }, [props.agents]);
 
-  const { address, displayedChangeID, workspace, observed, delivery, onNavigate, agents } = props;
+  const { address, displayedChangeID, workspace, observed, onNavigate, agents } = props;
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
   const { repositoryCheckOpID, repairCheckOpID } = observedCheckOperationIDs(observed, workspace.test_repair?.running_check?.op_id);
   const repoCheckContact = useCheckContactState(repositoryCheckOpID);
   const repairCheckContact = useCheckContactState(repairCheckOpID);
-  const { open: expanded, tab } = agents.state;
+  const { tab } = agents.state;
+  const expanded = agents.state.open && tab === "activity";
   const terminalSelected = agents.state.terminal !== null;
   const url = workspaceURL(address);
   const target = workspace.open_build?.target_progress?.target;
@@ -123,7 +115,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     if (handoff === undefined) return;
     const inPanel = observed.some(({ work }) => work.some(({ actor }) =>
       actor.type === "design_update" && actor.value.update_id === handoff.updateID));
-    if (inPanel && !agents.state.open && !window.matchMedia(phoneQuery).matches) agents.openActivity();
+    if (inPanel && props.canOfferActivity && !agents.state.open && !window.matchMedia(phoneQuery).matches) agents.openActivity();
     let motion: Animation | undefined;
     const frame = window.requestAnimationFrame(() => {
       const source = document.querySelector<HTMLElement>(".answer-receipt");
@@ -173,11 +165,6 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     const onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
     const presented = rows.flatMap((actor) => {
-      const withSubject = (item: ActivityPresentation): ActivityPresentation => {
-        // Highbay's project-level operations always belong to the project.
-        const suffix = address.kind === "project" || onPage || (subject.type === "project" && actor.type !== "agent") ? undefined : title;
-        return suffix === undefined ? item : { ...item, row: { ...item.row, detail: [item.row.detail, suffix].filter(Boolean).join(" · ") } };
-      };
       if (actor.type === "agent") {
         const agent = describeAgent(props, requiresReload, subject, actor.role, actor.value);
         const onOpen: React.MouseEventHandler<HTMLButtonElement> = (event) =>
@@ -188,11 +175,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
           const label = questionActionLabel(count);
           agent.role.actions = [{ id: "questions", label, onClick: onOpen }, ...(agent.role.actions ?? [])];
           if (agent.role.primaryAction === undefined) {
-            agent.row = {
-              ...agent.row, detail: questionCountLabel(count), tone: "you",
-              announcement: `${agent.role.title}. ${questionCountLabel(count)}`,
-              action: { label, onClick: onOpen },
-            };
+            agent.tone = "you";
+            agent.announcement = `${agent.role.title}. ${questionCountLabel(count)}`;
           }
           agent.role.settled = false;
         }
@@ -202,7 +186,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             : { kind: "verdict", id: subject.value.change_id, runID: subject.value.run_id };
           agent.role.subject = <WorkspaceLink address={destination} title={title} variant="quiet" onNavigate={onNavigate}>{title}</WorkspaceLink>;
         }
-        return [withSubject(agent)];
+        return [agent];
       }
       if (actor.type === "design_update" && subject.type === "change") {
         const { update_id, request_revision, kind, phase, has_answers } = actor.value;
@@ -229,19 +213,16 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
             } });
           },
         } satisfies ActivityPanelAction : undefined;
-        return [withSubject({
-          row: {
-            title, updateID: update_id, detail: summary, tone: "queued",
-            announcement: `${title}. ${summary}`, action: review,
-          },
+        return [{
+          tone: "queued", announcement: `${title}. ${summary}`,
           role: {
             handle: "design-update:" + update_id, updateID: update_id, title, summary,
             actions: review === undefined ? undefined : [{ ...review, id: "open" }],
           },
-        } satisfies ActivityPresentation)];
+        } satisfies ActivityPresentation];
       }
-      if (actor.type === "design_check") return [withSubject(describeDesignCheck(actor.value))];
-      if (actor.type === "repository_check") return [withSubject(describeRepositoryCheck(actor.value, repoCheckContact))];
+      if (actor.type === "design_check") return [describeDesignCheck(actor.value)];
+      if (actor.type === "repository_check") return [describeRepositoryCheck(actor.value, repoCheckContact)];
       if (actor.type !== "highbay") return [];
       const run = subject.type === "verification" ? subject.value : undefined;
       const finished = actor.value === "verification_passed";
@@ -250,9 +231,9 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         label: "Open",
         onClick: () => onNavigate({ kind: "verdict", id: run.change_id, runID: run.run_id }),
       } : undefined;
-      return [withSubject(describeOperation(actor.value, open, run?.run_id, workspace, repairCheckContact))];
+      return [describeOperation(actor.value, open, run?.run_id, workspace, repairCheckContact)];
     });
-    return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, onPage, presented }];
+    return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, presented }];
   });
   // A saved question remains available even if the asker has finished or
   // the stage already shows their work elsewhere.
@@ -263,7 +244,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     if (group?.presented.some((item) => item.role.handle === question.handle)) continue;
     if (group === undefined) {
       const onPage = id === visible || !onBuild && subject.type === "change" && subject.value === displayedChangeID;
-      group = { id, title: onPage ? undefined : title, onPage, presented: [] };
+      group = { id, title: onPage ? undefined : title, presented: [] };
       groups.push(group);
     }
     const name = formatSenderName(question.role, question.service_key, props.serviceTitles, props.singleServiceKey);
@@ -271,23 +252,14 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     const detail = questionCountLabel(count);
     const onOpen: React.MouseEventHandler<HTMLButtonElement> = (event) =>
       agents.openAgentActivity({ role: question, subject }, event.currentTarget);
-    const rowDetail = [detail, address.kind === "project" || group.onPage ? undefined : group.title]
-      .filter(Boolean).join(" · ");
     group.presented.push({
-      row: { title: name, detail: rowDetail, tone: "you", announcement: `${name}. ${detail}`, action: { label: questionActionLabel(count), onClick: onOpen } },
+      tone: "you", announcement: `${name}. ${detail}`,
       role: { handle: question.handle, title: name, status: "you", onOpen,
         actions: [{ id: "questions", label: questionActionLabel(count), onClick: onOpen }] },
     });
   }
   const visibleIndex = groups.findIndex((group) => group.id === visible);
   if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
-  const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
-    !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
-    ? describeAgent(props, requiresReload, { type: "project", value: {} }, delivery.agent, {
-      handle: delivery.agent.handle, state: { type: "current", value: { status: "waiting_to_open", steps: [] } },
-    })
-    : undefined;
-  if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, onPage: false, presented: [deliveryOnly] });
 
   const requestedFocus = props.agents.state.activityFocusHandle;
   const focusSubject = observed.find(({ work }) => work.some(({ actor }) =>
@@ -311,8 +283,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     expanded ? groups.flatMap(({ id, title, presented }) => presented.map(item => ({ id, title, item }))) : [],
     ({ id, item }) => JSON.stringify([url, id, item.role.handle]),
   );
-  // Completed-only roles stay off the collapsed row and remain available
-  // when a person opens Activity.
+  // Group the rows in the reader's current order.
   const groupedRows = new Map<string, (typeof orderedRows)[number][]>();
   for (const row of orderedRows) {
     const group = groupedRows.get(row.id);
@@ -320,18 +291,12 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     else group.push(row);
   }
   const activityRows = Array.from(groupedRows.values()).flat();
-  // The collapsed row shows the most urgent unfinished item on this page or in
-  // the project, which has no page of its own (see summaryRank). Other
-  // subjects follow in their order.
-  const unfinished = groups.flatMap(({ id, title, onPage, presented }) =>
-    presented.filter(({ role }) => !role.settled).map(item => ({ id, title, here: onPage || id === "project", item })));
-  const ranked = [
-    ...unfinished.filter(({ here }) => here).sort((a, b) => summaryRank(a.item) - summaryRank(b.item)),
-    ...unfinished.filter(({ here }) => !here),
-  ];
-  const summaryRows = expanded ? activityRows : ranked;
-  const first = summaryRows[0]?.item;
-  const workingAgents = new Set(summaryRows.filter(({ item }) => item.role.working).map(({ item }) => item.role.handle)).size;
+  const first = activityRows[0]?.item;
+  // The server reports check progress independently of the open pane and the agents.
+  const checks = groups.flatMap(({ presented }) => presented).filter(({ role }) =>
+    role.handle === designCheckHandle || role.handle === "repository_check" && repositoryCheckOpID !== undefined ||
+    role.handle === "repair_check" && repairCheckOpID !== undefined);
+  const announcement = props.disconnected ? "" : checks.map((check) => check.announcement).join(" ") || first?.announcement || "";
   const blockedAgents = new Set<string>();
   let terminalRequests = 0;
   for (const { request } of workspace.waiting) {
@@ -340,9 +305,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     if (kind === "error" || kind === "first_turn_without_tools") blockedAgents.add(handle);
     else terminalRequests++;
   }
-  // The counts share the panel's header row with its tabs and Models. Beside
-  // the stage that row is 440 px wide, so the blocked count reads like the
-  // working count ("1 blocked") and names the agents for screen readers only.
+  // The header reports requests associated with Activity, in urgency order.
   const attention: { kind: string; label: React.ReactNode }[] = [
     { kind: "blocked", label: blockedAgents.size === 0 ? "" : <>
       {blockedAgents.size}<span className="highbay-visually-hidden">{blockedAgents.size === 1 ? " agent" : " agents"}</span> blocked
@@ -351,13 +314,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     { kind: "terminal", label: terminalRequests === 0 ? "" : `${terminalRequests} in terminal` },
   ].filter(({ label }) => label !== "");
   const hasAttention = attention.length > 0;
-  const unsentLabel = drafts.length === 1 ? "Unsent reply" : `${drafts.length} unsent replies`;
-  const row: ActivityPanelRow | undefined = first === undefined ? drafts.length === 0 ? undefined : {
-    title: unsentLabel, detail: "", tone: "idle", announcement: unsentLabel,
-  } : address.kind === "project" && workingAgents > 1 && first.role.working ? {
-    ...first.row, detail: `${workingAgents} agents working`,
-  } : first.row;
   const selection = agents.state.selectedAgentActivity;
+  // Visiting Project channel unmounts Activity's dock, but keeps its reading
+  // place for this open workspace surface and its selected role.
+  const listReading = useMemo(() => ({ top: 0, left: 0 }), [agents.state.open]);
+  const selectedReading = useMemo(() => ({ top: 0, left: 0 }), [agents.state.open, selection]);
   const showingSelection = selection !== undefined && !terminalSelected;
   const selectedReply = selection?.question === undefined ? undefined : personReplyKey(selection.question);
   const composingIndex = activityRows.findIndex(({ item }) => item.role.composer !== undefined);
@@ -416,6 +377,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       offeredRepair.current !== repair.repair_id && !window.matchMedia(phoneQuery).matches &&
       workspace.team.roles.some((agent) => agent.role === "test_repair" && agent.availability === "running" &&
         groups.some((group) => group.presented.some(({ role }) => role.handle === agent.handle && !role.settled)));
+    if (!props.canOfferActivity) return;
     if (offerRepair) {
       offeredRepair.current = repair.repair_id;
       if (!expanded && storedValue(activityPreferenceKey) !== "closed") {
@@ -424,7 +386,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         return;
       }
     }
-    if (!restoreActivity.current || row === undefined) return;
+    if (!restoreActivity.current || groups.every(({ presented }) => presented.length === 0)) return;
     restoreActivity.current = false;
     if (!expanded && storedValue(activityPreferenceKey) === "open") agents.offerActivity();
   });
@@ -432,52 +394,38 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);
   }
-  // "New messages" follows the box's most urgent item, or "Agents" alone.
-  const newMessages = agents.state.newMessages;
-  const announcement = [row?.announcement, newMessages ? "New messages in Project channel." : undefined]
-    .filter(Boolean).join(" ");
-
-  const activityDotTone: ActivityPanelRow["tone"] = props.disconnected ? "idle"
-    : hasAttention ? "you" : ranked[0]?.item.row.tone ?? "idle";
   return <>
     <span className="highbay-visually-hidden" role="status">{announcement}</span>
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
-    {(!props.showAgents && !agents.state.inboxHasPost) || (expanded && !waitingForSlot) || keyboard ? null : (
-      <AgentsBox row={row} onOpen={agents.openPanel}
-        beacon={props.agentsAttention ? "attention" : !props.disconnected && props.agentsWorking ? "working" : "idle"}
-        onNewMessages={newMessages ? agents.openNewMessages : undefined} />
-    )}
     <Dock<AgentsTab>
       open={expanded}
       expanded={tab === "activity" && terminalSelected && agents.state.terminalExpanded}
       terminal={tab === "activity" && terminalSelected}
       hidden={keyboard}
-      label="Agents"
-      value={tab}
-      onChange={agents.selectTab}
+      label="Activity"
+      value="activity"
+      onChange={() => {}}
       onClose={() => {
-        if (tab === "activity" && first?.row.tone === "done" && first.runID !== undefined) acknowledgeResult(first.runID);
+        if (tab === "activity" && first?.tone === "done" && first.runID !== undefined) acknowledgeResult(first.runID);
         agents.close();
       }}
       headerExtra={<LinkButton variant="text" onClick={(event) => agents.openModels(event.currentTarget)}>Models</LinkButton>}
-      status={workingAgents === 0 && !hasAttention ? undefined : <span className="activity-panel-working">
+      status={!hasAttention ? undefined : <span className="activity-panel-attention">
         {attention.map(({ kind, label }, index) => <span key={kind} data-activity-count={index}>
           {index === 0 ? "" : " · "}{label}
         </span>)}
-        {workingAgents === 0 ? null : <span data-background-count={hasAttention || undefined}>
-          {hasAttention ? " · " : ""}{workingAgents} working
-        </span>}
       </span>}
       tabs={[
         {
           id: "activity",
           label: <>
-            <span className="activity-panel-dot" data-tone={activityDotTone} aria-hidden="true" />
+            <span className="activity-panel-dot" data-tone={props.disconnected ? "idle" : hasAttention ? "you" : first?.tone ?? "idle"} aria-hidden="true" />
             Activity
           </>,
           content: <>
             <ActivityDetails hidden={terminalSelected || showingSelection}
               active={activityActive && !showingSelection}
+              reading={listReading}
               intro={replies.length === 0 || showingSelection ? undefined : <div>{replies.map(({ view }) => view)}</div>}
               cards={details} stageWorkMessage={stageWorkMessage} focusHandle={focusHandle}
               focusSubjectID={focusSubject === undefined ? undefined : describeActivitySubject(focusSubject, props.changes).id}
@@ -490,13 +438,12 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
                 </Button>;
               })} />
             {showingSelection ? <SelectedAgentActivity selection={selection} props={props}
-              questions={questions} active={activityActive}
+              questions={questions} active={activityActive} reading={selectedReading}
               unsent={selectedReply !== agents.state.agentComposerKey ? undefined :
                 replies.find(({ key }) => key === selectedReply)?.view} /> : null}
             {terminalSelected ? props.terminals : null}
           </>,
         },
-        { id: "channel", label: "Project channel", content: props.channel },
       ]}
     />
   </>;
@@ -540,11 +487,12 @@ function questionActionLabel(count: number): string {
 
 // SelectedAgentActivity shows one role's work and the questions it has kept
 // open on this subject. A Build can include questions on its saved requests.
-function SelectedAgentActivity({ selection, props, questions, active, unsent }: {
+function SelectedAgentActivity({ selection, props, questions, active, reading, unsent }: {
   selection: AgentActivitySelection;
   props: WorkspaceActivityProps;
   questions: readonly PersonQuestionRequest[];
   active: boolean;
+  reading: ActivityReadingPosition;
   unsent?: React.ReactNode;
 }) {
   const { workspace, agents, disabled, serviceTitles, singleServiceKey, changes } = props;
@@ -589,7 +537,7 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
       actions: scopedQuestions.length > 0 || postedReplyID !== undefined ? actions : [...actions, {
         id: "channel", label: role === undefined ? "Project channel" : `Find ${name} in Project channel`,
         onClick: (event) => {
-          channelOpener.current = event.currentTarget;
+          rememberChannelOpener(event.currentTarget);
           if (role === undefined) agents.openChannel();
           else agents.focusAgentInChannel(role, undefined, workspace.team.recent_messages);
         },
@@ -611,8 +559,17 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
       </>,
     },
   };
+  // The last scroll event can arrive after the click starts closing Activity.
+  function rememberChannelOpener(opener: HTMLButtonElement) {
+    channelOpener.current = opener;
+    const viewport = opener.closest<HTMLElement>(".activity-panel-details");
+    if (viewport !== null) {
+      reading.top = viewport.scrollTop;
+      reading.left = viewport.scrollLeft;
+    }
+  }
   function openQuestionPost(event: React.MouseEvent<HTMLButtonElement>, id: string) {
-    channelOpener.current = event.currentTarget;
+    rememberChannelOpener(event.currentTarget);
     agents.focusChannelMessage(id);
   }
   // Follow only a reply submitted from its editor or one of the editor's controls.
@@ -653,6 +610,7 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
     return () => window.cancelAnimationFrame(frame);
   }, [active]);
   useEffect(() => {
+    if (reading.top !== 0 || reading.left !== 0) return;
     const exact = panel.current?.querySelector<HTMLElement>("[data-current-question]") ??
       panel.current?.querySelector<HTMLElement>("[data-activity-panel-question]");
     const card = panel.current?.querySelector<HTMLElement>("[data-activity-role]");
@@ -663,10 +621,10 @@ function SelectedAgentActivity({ selection, props, questions, active, unsent }: 
       if (top < frame.top || top >= frame.bottom) viewport.scrollTop += top - frame.top;
     }
     (exact ?? card)?.focus({ preventScroll: true });
-  }, [selection]);
+  }, [selection, reading]);
 
   return <section className="activity-panel-selected" aria-label={`${name} activity`} ref={panel}>
-    <ActivityDetails active={active} hidden={false} cards={[card]} focusHandle={null} onFocusHandled={agents.consumeActivityFocus} />
+    <ActivityDetails active={active} hidden={false} cards={[card]} reading={reading} focusHandle={null} onFocusHandled={agents.consumeActivityFocus} />
   </section>;
 }
 
@@ -704,7 +662,7 @@ function AgentQuestion({ name, question, subjectTitle, primary, props, onRead, o
               const questions = document.querySelectorAll<HTMLElement>("#highbay-agents [data-activity-panel-question]");
               const exact = Array.from(questions).find((item) => item.dataset.activityPanelQuestion === question.question_id);
               const button = exact?.querySelector<HTMLButtonElement>("[data-activity-compose]:not(:disabled)") ?? null;
-              return isVisibleTarget(button) ? button : document.getElementById("highbay-agents-toggle");
+              return isVisibleTarget(button) ? button : document.getElementById("highbay-team-toggle");
             });
           }}>{hasSavedQuestionDraft(agents.state.agentMessageDrafts, question) ? "Continue" : "Respond"}</Button>}
         <LinkButton variant="text" onClick={(event) => onRead(event, teamMessageRefID(question.message))}>
@@ -725,7 +683,7 @@ function describeAgent(
   props: WorkspaceActivityProps, requiresReload: boolean, subject: ObservedActivity["subject"], role: TeamRoleState,
   work: WorkspaceAgentActivity,
 ): ActivityPresentation {
-  const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
+  const { workspace, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const { state } = work;
   const roleKind = role.role;
@@ -745,7 +703,6 @@ function describeAgent(
   const restartError = restartFailure?.handle !== role.handle ? undefined
     : restartFailure.source === "workspace" ? restartFailure.message
     : showStart ? `Couldn't restart ${name}. ${restartFailure.message}` : undefined;
-  const firstTurnRecovery = role.agent_state.type === "recovery" && role.agent_state.value.reason === "first_turn_without_tools";
   const restartLabel = launch?.kind === "restart"
     ? "Restart" : agentActivityRestartLabel(role, name);
   const restart = restartLabel !== undefined ? {
@@ -780,30 +737,6 @@ function describeAgent(
   const tone = agentActivityTone(role, state);
   const action = tone === "you" && role.agent_state.type === "needs_terminal_input" ? terminal : undefined;
   const recovery = restart ?? (role.agent_state.type === "recovery" ? start : undefined);
-  const shelfAction = firstTurnRecovery && recovery !== undefined && agents.state.restartingHandle !== role.handle
-    ? { ...recovery, compact: { verb: "Restart", subject: name } }
-    : recovery ?? action;
-
-  // Only the collapsed row carries the message receipt. A stopped role or
-  // a role that needs the person keeps its own reason and recovery action.
-  let receipt: string | undefined;
-  if ((tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent) {
-    switch (delivery.phase) {
-      case "waking":
-      case "blocked":
-        receipt = "Message sent";
-        break;
-      case "unread":
-        receipt = "Message unread";
-        break;
-      case "read_unknown":
-        receipt = "No read receipt";
-        break;
-      case "offline":
-        receipt = delivery.agent.availability === "stopped" ? "Agent not running" : "No read receipt";
-        break;
-    }
-  }
   const step = state.type === "current" ? agentReportStep(state.value) : undefined;
   const pendingStep = tone === "working" || step?.title === undefined ? undefined
     : step.count === undefined ? step.title : `Step ${step.count} · ${step.title}`;
@@ -836,13 +769,9 @@ function describeAgent(
   };
   const inNeedsYou = role.agent_state.type === "needs_terminal_input" || role.agent_state.type === "recovery";
   return {
-    row: {
-      title: name,
-      detail: inNeedsYou || shelfAction !== undefined ? "" : receipt ?? (tone === "working" ? step?.title ?? detail : detail),
-      tone, action: shelfAction,
-      announcement: tone === "working" ? `${name} has work in progress`
-        : inNeedsYou || detail === "" ? `${name}.` : `${name}. ${detail}`,
-    },
+    tone,
+    announcement: tone === "working" ? `${name} has work in progress`
+      : inNeedsYou || detail === "" ? `${name}.` : `${name}. ${detail}`,
     role: { ...roleView, settled: state.type === "idle" && roleView.error == null && roleView.notice === undefined },
   };
 }
@@ -859,22 +788,12 @@ function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, labe
   };
 }
 
-// summaryRank orders the collapsed row's candidates: what needs the person,
-// then Highbay's design check, then agents' live work, then the rest. The check
-// comes before agents because the design waits on it and no agent's row
-// shows it.
-function summaryRank({ row, role }: ActivityPresentation): number {
-  if (row.tone === "you") return 0;
-  if (role.handle === designCheckHandle) return 1;
-  return row.tone === "working" || row.tone === "unconfirmed" ? 2 : 3;
-}
-
 // describeDesignCheck shows Highbay's check of the Architect's draft and only
 // the stage it is in: a check skips stages its draft does not need.
 function describeDesignCheck({ step }: DesignCheckProgress): ActivityPresentation {
   const detail = designCheckSteps[step];
   return {
-    row: { title: "Highbay", detail, tone: "working", announcement: `Highbay is checking the design. ${detail}.` },
+    tone: "working", announcement: `Highbay is checking the design. ${detail}.`,
     role: {
       handle: designCheckHandle, title: "Highbay", summary: detail, actions: [],
     },
@@ -900,11 +819,11 @@ function describeOperation(
     verification_passed: "Verification passed",
   }[kind];
   const running = kind === "repair_check" ? workspace.test_repair?.running_check : undefined;
-  const { summary, detail, tone: checkTone } = checkObservation(operation, running, contact);
+  const { summary, tone: checkTone } = checkObservation(operation, running, contact);
   const tone = kind === "verification_passed" ? "done" : checkTone;
   return {
     runID,
-    row: { title: "Highbay", detail, tone, announcement: summary, action: open },
+    tone, announcement: summary,
     role: {
       handle: kind, title: "Highbay", summary,
       actions: open === undefined ? [] : [{ id: "result", ...open }],
@@ -922,9 +841,9 @@ function describeRepositoryCheck(
   { state }: RepositoryCheckActivity, contact: CheckContactState | undefined,
 ): ActivityPresentation {
   const { operation, running } = slotCheckOperation(state);
-  const { summary, detail, tone } = checkObservation(operation, running, contact);
+  const { summary, tone } = checkObservation(operation, running, contact);
   return {
-    row: { title: "Highbay", detail, tone, announcement: summary },
+    tone, announcement: summary,
     role: { handle: "repository_check", title: "Highbay", summary, actions: [] },
   };
 }

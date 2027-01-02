@@ -4,6 +4,7 @@
 import React, { useEffect, useRef } from "react";
 import { changeRevisionKey, type BuildAddress, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import { serviceBuilderTitle } from "./domain/roles";
+import { startupActionForTarget } from "./domain/service-startup";
 import type { BuildFlowLabel } from "./features/build/build-detail";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
@@ -395,6 +396,7 @@ export function WorkspaceBuildStage({
           : opener === undefined ? agents.openChannel() : agents.openChannelFrom(opener),
       }}
       serviceStartup={targetProgress.service_startup}
+      startupAction={startupActionForTarget(workspace.waiting, activeTarget.id)}
       buildFocus={buildFocus}
       autoVerifyFailure={autoVerifyFailure}
       proposals={proposals}
@@ -410,8 +412,8 @@ export function WorkspaceBuildStage({
         visibleTerminal: agents.state.visibleTerminalHandle,
         restarting: agents.state.restartRole,
         message: (role) => {
-          if (role.role === "builder") agents.openQuickMessage({ to: "builder", serviceKey: role.service_key });
-          if (role.role === "test_writer") agents.openQuickMessage({ to: "test_writer" });
+          if (role.role === "builder") agents.composeChannel({ to: "builder", serviceKey: role.service_key });
+          if (role.role === "test_writer") agents.composeChannel({ to: "test_writer" });
         },
         terminal: agents.toggleTerminal,
         restart: (role) => void agents.restartTerminal(role),
@@ -428,7 +430,7 @@ export function WorkspaceBuildStage({
       onApproveStartup={(version) => onUpdateBuild({
         operation: "approve_service_startup", payload: { target_id: activeTarget.id, version },
       })}
-      onMessageTester={() => agents.openQuickMessage({ to: "test_writer" })}
+      onMessageTester={() => agents.composeChannel({ to: "test_writer" })}
       files={files}
       onReviewFiles={(serviceKey, lastCheckPath, opener) => {
         const service = stageServices.find(({ id }) => id === serviceKey);

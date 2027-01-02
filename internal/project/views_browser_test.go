@@ -1210,7 +1210,8 @@ func checkFirstBriefInBrowser(t *testing.T) {
 			HeadSeq: 1,
 			Messages: []*genchorus.Message{{
 				Seq: 1, Sender: skeptic.Handle, SentAtMs: time.Now().UnixMilli(),
-				Text: "I checked what happens when a package arrives without a scan. The warehouse team needs a way to flag it.",
+				Text: "I checked what happens when a package arrives without a scan. The warehouse team needs a way to flag it.\n\n" +
+					strings.Repeat("The parcel label still needs its carrier, tracking number, arrival window, and route for exceptions. ", 7),
 			}},
 		}}
 	})
@@ -1224,7 +1225,7 @@ func checkFirstBriefInBrowser(t *testing.T) {
 		refuse := r.URL.Query().Get("refuse") == "true"
 		if refuse {
 			// Keep a real saved report so the stopped role still has a row
-			// in Activity while the person opens Quick message.
+			// in Activity while the person opens Project channel.
 			handle := server.guide(record, roles).Handle
 			server.state.mu.Lock()
 			session := server.state.sessions[handle]

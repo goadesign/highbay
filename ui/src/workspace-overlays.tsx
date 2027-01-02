@@ -15,16 +15,15 @@ import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
 import { ReloadDraftDialog, UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
-import { QuickMessagePopover, type DeliveryStartAction } from "./features/agents/quick-message";
+import type { DeliveryStartAction } from "./features/agents/channel-delivery";
 import { ModelsView, RestartRoleDialog } from "./features/agents/models-view";
-import { hasSavedQuestionDraft } from "./features/agents/message-draft";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import {
-  ArrivalToast, Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog, NeedsYouTray,
-  Select, TerminalPane, finishLiveLayout, useAgentsWaiting, useFocusOnRemoval,
+  Button, CopyRecoveryDialog, DetailPane, Icon, LinkButton, ModalDialog,
+  Select, TerminalPane, finishLiveLayout, useFocusOnRemoval,
 } from "./ui";
 import { activeRepositoryChecks, baselineEvidenceForOperation } from "./domain/adoption";
-import { channelReplyParent, showsChannelMessage, teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
+import { teamMessageRefKey } from "./domain/conversation";
 import { displayFilePath } from "./domain/file-paths";
 import { agentStartResolved, matchesStart } from "./domain/launch-choices";
 import {
@@ -38,11 +37,9 @@ import { phoneQuery, WorkspaceActivity, type AnswerHandoff } from "./workspace-a
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import type { createWorkspaceDraftRecovery } from "./workspace-draft-recovery";
-import type { WorkspaceNavigationOptions } from "./workspace-navigation";
 import { PlacementNotices, type PlacementNotice } from "./workspace-placement-actions";
 import { WorkspaceDesignNoteModal } from "./workspace-proposal-feedback";
 import {
-  proposalReviewArrival, stageKeyFor,
   type ProposalArrival, type SelectedChangeContent, type SessionStatus, type WorkspaceActionAvailability,
 } from "./workspace-route";
 
@@ -137,12 +134,6 @@ export interface WorkspaceOverlaysProps {
   displayedChangeID: string | null;
   backgroundWork: readonly ObservedActivity[];
   stageAgents: readonly TeamRoleState[];
-  // showAgents says whether the closed panel shows the Agents box.
-  // agentsAttention says an agent waits on the person, and agentsWorking
-  // that a Highbay-managed agent does live work; the box's dot shows them.
-  showAgents: boolean;
-  agentsAttention: boolean;
-  agentsWorking: boolean;
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
   answerHandoff?: AnswerHandoff;
@@ -159,8 +150,8 @@ export interface WorkspaceOverlaysProps {
   setAsideOffers: readonly SetAsideSelection[];
   onCloseSetAside: () => void;
   // setAsideNotices report Set aside presses that settled outside their
-  // confirmation, at most one per request, in the order they arrived; they
-  // float in one card beside the arrival toast until dismissed.
+  // confirmation, at most one per request, in the order they arrived and
+  // float in one card until dismissed.
   setAsideNotices: readonly SetAsideNotice[];
   onDismissSetAsideNotice: (id: string) => void;
   // home names Work as the page shows it: Work, or the project's name before
@@ -180,6 +171,7 @@ export interface WorkspaceOverlaysProps {
   adoption: AdoptionController;
   request: Transport;
   agents: AgentsController;
+  rightPaneOpen: boolean;
   companion: CompanionController;
   onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null,
     options?: import("./workspace-navigation").WorkspaceNavigationOptions) => void;
@@ -254,11 +246,11 @@ export function announceProposalUpdate(previous: SelectedChangeContent | null, n
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, displayedChangeID, backgroundWork, stageAgents, showAgents, agentsAttention, agentsWorking, stage, disconnected = false, answerHandoff, proposalArrival,
+  address, displayedChangeID, backgroundWork, stageAgents, stage, disconnected = false, answerHandoff, proposalArrival,
   actionAvailability, buildAvailability, buildToPause,
   onClosePauseBuild, setAside, setAsideOutcome, setAsideOffers, onCloseSetAside, setAsideNotices, onDismissSetAsideNotice, home,
   card, selected, subjectLoadFailed = false, mergedDesign, session, workspace, working, changes, buildStatus,
-  serviceTitles, singleServiceKey, adoption, request, agents, companion, onNavigate, onRender,
+  serviceTitles, singleServiceKey, adoption, request, agents, rightPaneOpen, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const disabled = actionAvailability !== "available";
   const { team } = workspace;
@@ -307,9 +299,7 @@ export function WorkspaceOverlays({
     ? companionState.openDesignUpdates : null;
   const selectedUpdate = openedUpdates?.updateID ?? addressedUpdate;
   const deliveryTracker = agents.deliveryTracker(team);
-  const quickStage = stageKeyFor(stage);
-  const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
-  const channelVisible = agents.channelVisible(useAgentsWaiting());
+  const channelOpen = agentsState.open && agentsState.tab === "channel";
   const waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) =>
     request.type === "person_question" && request.value.message !== undefined
       ? [teamMessageRefKey(request.value.message)]
@@ -321,20 +311,6 @@ export function WorkspaceOverlays({
           askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey),
         }] as const]
       : []));
-  const quickReplyTo = agentsState.quickMessageOpen ? agentsState.channelDraft.replyTo : undefined;
-  const quickParent = quickReplyTo === undefined || agentsState.conversation?.team !== team.team ? undefined
-    : channelReplyParent(agentsState.conversation.messages, team.channel, quickReplyTo);
-  const arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null
-    ? workspace.waiting.find(({ request }) =>
-        request.type === "person_question" &&
-        request.value.message !== undefined && teamMessageRefKey(request.value.message) === agentsState.arrivalToastKey,
-      )
-    : undefined;
-  const arrivalRequest = arrivalMatch?.request.type === "person_question" ? arrivalMatch.request.value : null;
-  const arrivalMessage = arrivalRequest?.message === undefined
-    ? undefined
-    : agents.mergedMessages(team).find((item) => teamMessageRefMatches(item, arrivalRequest.message!));
-  const arrivalExtraCount = Math.max(0, workspace.waiting.length - 1);
   const deliveryStart: DeliveryStartAction = {
     onStart: (role, messageKey) => {
       if (isConfigurableAgentRole(role.role)) {
@@ -356,6 +332,14 @@ export function WorkspaceOverlays({
   const finder = evidence !== null && "finder" in evidence ? evidence.finder : undefined;
   const reviewed = finder === undefined ? undefined : adoption.currentReviewFiles(finder);
   const backToFiles = finder === undefined ? undefined : () => adoption.backToReviewFiles(finder);
+  const channelHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (channelOpen && channelHeading.current !== null) {
+      channelHeading.current.dataset.projectChannelHeading = "";
+      const pane = channelHeading.current.closest("[data-detail-pane]");
+      if (!pane?.contains(document.activeElement)) channelHeading.current.focus({ preventScroll: true });
+    }
+  }, [channelOpen, agents]);
   const cleanupBack = useRef<HTMLButtonElement>(null);
   const cleanupHeading = useRef<HTMLHeadingElement>(null);
   const recoverCleanupFocus = useFocusOnRemoval(cleanupHeading);
@@ -547,7 +531,7 @@ export function WorkspaceOverlays({
         address={address} stage={stage} card={card} selected={selected} subjectLoadFailed={subjectLoadFailed}
         workspace={workspace} actionAvailability={actionAvailability}
         companion={companion} onNavigate={onNavigate}
-        channelOpen={agentsState.open && agentsState.tab === "channel"} onOpenChannel={agents.openChannelFrom}
+        channelOpen={channelOpen} onOpenChannel={agents.openChannelFrom}
       />
       {companionState.referenceOpen ? (
         <DetailPane
@@ -586,7 +570,7 @@ export function WorkspaceOverlays({
         availability={actionAvailability}
         returnFocusTo={() => document.querySelector<HTMLElement>(
           '#highbay-agents[data-state="open"]:not([hidden], [inert]) [role="tab"][aria-selected="true"]',
-        ) ?? document.getElementById("highbay-agents-toggle")}
+        ) ?? document.querySelector<HTMLElement>('button[aria-label="Project options"]')}
         onClose={agents.closeModels}
       >
         <ModelsView
@@ -618,73 +602,11 @@ export function WorkspaceOverlays({
       <div className="workspace-toasts">
         <SetAsideNotices notices={setAsideNotices} home={home} onHome={address.kind === "project"}
           onNavigate={onNavigate} onDismiss={onDismissSetAsideNotice} />
-        {agentsState.needsYouOpen ? null : (
-        <ArrivalToast
-          request={arrivalRequest}
-          message={arrivalMessage}
-          extraCount={arrivalExtraCount}
-          disabled={disabled || disconnected}
-          dismissal={arrivalRequest === null ? undefined : agentsState.questionDismissals.get(arrivalRequest.question_id)}
-          serviceTitles={serviceTitles}
-          singleServiceKey={singleServiceKey}
-          onReply={(req) => agents.replyToPersonQuestion(team, req)}
-          onDismiss={(questionID) => void agents.dismissQuestion(questionID,
-            arrivalRequest?.message === undefined ? undefined : teamMessageRefKey(arrivalRequest.message))}
-          onHide={agents.hideArrivalToast}
-          onOpenTray={() => agents.setNeedsYouOpen(true)}
-        />
-        )}
       </div>
-      <QuickMessagePopover
-        open={agentsState.quickMessageOpen}
-        stage={quickStage}
-        roles={team.roles}
-        working={working}
-        words={agentsState.channelDraft.words}
-        recipient={agentsState.channelDraft.recipient}
-        reply={quickReplyTo === undefined ? undefined : {
-          message: quickParent !== undefined && showsChannelMessage(quickParent, agentsState.personQuestionMessageKeys)
-            ? quickParent : undefined,
-          onRead: (message) => agents.focusChannelMessage(message.id),
-          cancel: agents.cancelChannelReply,
-        }}
-        busy={agentsState.sendingMessage}
-        actionAvailability={actionAvailability}
-        error={agentsState.channelError}
-        sendUnconfirmed={agentsState.channelDraft.unconfirmed}
-        tracker={deliveryTracker}
-        offline={disconnected}
-        serviceTitles={serviceTitles}
-        singleServiceKey={singleServiceKey}
-        onClose={agents.closeQuickMessage}
-        onWords={agents.setChannelWords}
-        onRecipient={agents.setChannelRecipient}
-        onSend={() => void agents.sendChannelMessage()}
-        onOpenChannel={agents.openChannel}
-        onRecoverInChannel={agents.openChannelFrom}
-        startRole={deliveryStart}
-      />
-      <WorkspaceActivity
-        address={address}
-        stage={stage}
-        displayedChangeID={displayedChangeID}
-        observed={backgroundWork}
-        stageAgents={stageAgents}
-        showAgents={showAgents}
-        agentsAttention={agentsAttention}
-        agentsWorking={agentsWorking}
-        working={working}
-        answerHandoff={answerHandoff}
-        workspace={workspace}
-        delivery={backgroundDelivery}
-        changes={changes}
-        serviceTitles={serviceTitles}
-        singleServiceKey={singleServiceKey}
-        agents={agents}
-        disabled={disabled || disconnected}
-        disconnected={disconnected}
-        onNavigate={onNavigate}
-        channel={(
+      {channelOpen ? <DetailPane place="side" title="Project channel" returnTo={stage ?? "Work"}
+        returnFocusTo={agentsState.opener ?? undefined} onClose={agents.collapse}
+        fallbackFocusSelectors={['button[aria-label="Project options"]']}
+        parkWhenCovered focusHeadingOnOpen={false} headingRef={channelHeading}>
           <ProjectChannel
             conversation={agentsState.conversation}
             team={team}
@@ -695,13 +617,17 @@ export function WorkspaceOverlays({
             words={agentsState.channelDraft.words}
             files={agentsState.channelFiles}
             focusSeq={agentsState.focusComposerSeq}
+            focusedSeq={agentsState.focusedComposerSeq}
+            focusedMessageSeq={agentsState.focusedMessageSeq}
+            onFocusComposer={(seq) => { agentsState.focusedComposerSeq = seq; }}
+            onFocusMessage={(seq) => { agentsState.focusedMessageSeq = seq; }}
             focusMessageID={agentsState.focusMessageID}
             focusMessageSeq={agentsState.focusMessageSeq}
             waitingMessageKeys={waitingMessageKeys}
             personQuestionMessageKeys={agentsState.personQuestionMessageKeys}
             personQuestionByRefKey={personQuestionByRefKey}
             questionDismissals={agentsState.questionDismissals}
-            announceDismissalFailures={channelVisible && !agentsState.needsYouOpen}
+            announceDismissalFailures
             onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}
             deliveryTracker={deliveryTracker}
             offline={disconnected}
@@ -730,7 +656,24 @@ export function WorkspaceOverlays({
             onWords={agents.setChannelWords}
             onSend={() => void agents.sendChannelMessage()}
           />
-        )}
+      </DetailPane> : null}
+      <WorkspaceActivity
+        address={address}
+        stage={stage}
+        displayedChangeID={displayedChangeID}
+        observed={backgroundWork}
+        stageAgents={stageAgents}
+        canOfferActivity={!rightPaneOpen && !channelOpen}
+        working={working}
+        answerHandoff={answerHandoff}
+        workspace={workspace}
+        changes={changes}
+        serviceTitles={serviceTitles}
+        singleServiceKey={singleServiceKey}
+        agents={agents}
+        disabled={disabled || disconnected}
+        disconnected={disconnected}
+        onNavigate={onNavigate}
         terminals={(
           <WorkspaceTerminals
             roles={team.roles}
@@ -813,57 +756,6 @@ function WorkspaceTerminals({
         onFocusEscape={() => document.getElementById("highbay-terminal-back")?.focus()}
       />
     </section>
-  );
-}
-
-export interface WorkspaceNeedsYouTrayProps {
-  workspace: WorkspaceOverview;
-  changes: readonly { change_id: string; summary: string }[];
-  disconnected: boolean;
-  disabled: boolean;
-  showChannelLink: boolean;
-  serviceTitles: ReadonlyMap<string, string>;
-  singleServiceKey: string | undefined;
-  agents: AgentsController;
-  onNavigate: (next: WorkspaceAddress, content?: SelectedChangeContent | null, options?: WorkspaceNavigationOptions) => void;
-  onRefresh: () => Promise<boolean>;
-}
-
-// WorkspaceNeedsYouTray binds the top-bar Needs you popover tray to the saved
-// workspace attention queue and AgentsController without duplicating wiring.
-export function WorkspaceNeedsYouTray({
-  workspace, changes, disconnected, disabled, showChannelLink, serviceTitles, singleServiceKey,
-  agents, onNavigate, onRefresh,
-}: WorkspaceNeedsYouTrayProps) {
-  const { team, waiting, unreadable } = workspace;
-  return (
-    <NeedsYouTray
-      open={agents.state.needsYouOpen}
-      onOpenChange={agents.setNeedsYouOpen}
-      waiting={waiting}
-      changes={changes} designing={workspace.designing} activity={workspace.activity}
-      build={workspace.open_build}
-      unreadable={unreadable}
-      roles={team.roles}
-      messages={agents.mergedMessages(team)}
-      statusUnknown={unreadable.length > 0}
-      disconnected={disconnected}
-      disabled={disabled}
-      showChannelLink={showChannelLink}
-      serviceTitles={serviceTitles}
-      singleServiceKey={singleServiceKey}
-      questionDismissals={agents.state.questionDismissals}
-      hasQuestionDraft={(req) => hasSavedQuestionDraft(agents.state.agentMessageDrafts, req)}
-      onNavigate={(next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) })}
-      onOpenAgent={agents.respondToTerminal}
-      onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
-      onOpenRecovery={agents.focusActivityRole}
-      onOpenWorkingCopyReview={agents.focusWorkingCopyReview}
-      onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
-      onReplyPersonQuestion={(req) => agents.replyToPersonQuestion(team, req)}
-      onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}
-      onRetry={onRefresh}
-    />
   );
 }
 

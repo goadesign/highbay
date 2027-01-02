@@ -899,19 +899,6 @@ export async function readSelectedChange(
   return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }
 
-// StageKey is the canonical lowercase stage identifier shared by live work cards
-// and contextual quick-message prompt suggestions.
-export type StageKey = "project" | "discover" | "design" | "build" | "validate";
-
-export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" | undefined): StageKey {
-  switch (stage) {
-    case "Discover": return "discover";
-    case "Design": return "design";
-    case "Build": return "build";
-    case "Validate": return "validate";
-    default: return "project";
-  }
-}
 
 // browserPause lets a hidden tab or an ended session interrupt a wait.
 export function browserPause(ms: number, signal: AbortSignal): Promise<void> {

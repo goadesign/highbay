@@ -1,4 +1,4 @@
-// The Agents panel shows the same observed activity in its summary and Activity tab.
+// Activity shows observed work in grouped cards with the actions for each role.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ProgressMilestone, ProgressStep } from "../types";
 import { useFocusOnRemoval } from "./focus-on-removal";
@@ -14,19 +14,6 @@ export interface ActivityPanelAction {
   onClick: React.MouseEventHandler<HTMLButtonElement>;
 }
 
-export interface ActivityPanelRow {
-  title: string;
-  updateID?: string;
-  detail: string;
-  tone: "working" | "unconfirmed" | "queued" | "you" | "stopped" | "done" | "idle";
-  announcement: string;
-  action?: ActivityPanelAction & { compact?: { verb: string; subject: string } };
-}
-
-// AgentsBeacon is the Agents box's dot: attention while an agent waits on
-// the person, working while a Highbay-managed agent does live work.
-export type AgentsBeacon = "attention" | "working" | "idle";
-
 export interface ActivityPanelRole {
   handle: string;
   updateID?: string;
@@ -36,7 +23,7 @@ export interface ActivityPanelRole {
   onBack?: () => void;
   questions?: React.ReactNode;
   summary?: string;
-  status?: ActivityPanelRow["tone"];
+  status?: "working" | "unconfirmed" | "queued" | "you" | "stopped" | "done" | "idle";
   stateDetail?: string;
   checklistStatus?: string;
   working?: boolean;
@@ -58,6 +45,12 @@ export interface ActivityPanelCard {
   role: ActivityPanelRole;
   // Unset for a standalone card. The activity list can emphasize one card's action.
   emphasize?: boolean;
+}
+
+// ActivityReadingPosition keeps the offsets of one Activity reader while another pane is open.
+export interface ActivityReadingPosition {
+  top: number;
+  left: number;
 }
 
 // rowOffsets records where each agent's row starts along the direction the
@@ -129,103 +122,9 @@ function keepFocusedActionVisible(
   return addedAbove[0];
 }
 
-// AgentsBox is the one entry to the Agents panel while it is closed: a
-// permanent box at the bottom right, the bottom bar on a phone. Its main part
-// opens the panel; it reads "Agents" over the most urgent unfinished item, or
-// just "Agents" when nothing is unfinished. The item's action and "New messages"
-// (posts the person hasn't read in Project channel) follow it.
-// Its dot is the beacon: it pulses while managed agents work and turns to
-// attention while one waits on the person.
-// The box owns its height: it publishes the measured height as
-// --workspace-activity-h on the workspace root (updated on resize, removed
-// on unmount), the same way the Agents dock publishes --workspace-dock-h
-// (dock.tsx). Panes and the stage's end margin read the published value; the
-// stylesheet's rest height on body is their pre-measurement fallback and
-// sets body's scroll padding, since body scrolls while the box shows.
-export function AgentsBox({
-  row, beacon, onOpen, onNewMessages,
-}: {
-  row: ActivityPanelRow | undefined;
-  beacon: AgentsBeacon;
-  onOpen: (trigger: HTMLButtonElement) => void;
-  onNewMessages?: (trigger: HTMLButtonElement) => void;
-}) {
-  const panelRef = useRef<HTMLElement | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    const panel = panelRef.current;
-    const host = panel?.parentElement;
-    if (panel === null || host === null || host === undefined) return () => {};
-    const publish = () => {
-      const height = panel.offsetHeight;
-      if (height > 0) host.style.setProperty("--workspace-activity-h", `${height}px`);
-      else host.style.removeProperty("--workspace-activity-h");
-    };
-    publish();
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(publish);
-    observer?.observe(panel);
-    return () => {
-      observer?.disconnect();
-      host.style.removeProperty("--workspace-activity-h");
-    };
-  }, []);
-  const compact = row?.action?.compact;
-  return (
-    <section ref={panelRef} className="workspace-activity-panel" aria-label="Agents" data-tone={row?.tone ?? "idle"}
-      data-quiet={row === undefined || undefined}>
-      <div className="activity-panel-header" data-activity-update={row?.updateID}
-        data-row-action={row?.action !== undefined || undefined}
-        data-compact-action={compact !== undefined || undefined}>
-        <Button id="highbay-agents-toggle" variant="ghost" aria-expanded={false}
-          aria-describedby={beacon === "idle" ? undefined : "highbay-agents-status"}
-          onClick={(event) => onOpen(event.currentTarget)}>
-          <span className="activity-panel-dot" aria-hidden="true" data-beacon={beacon === "idle" ? undefined : beacon}
-            data-tone={row?.tone ?? "idle"} />
-          {row === undefined ? <span className="activity-panel-name">Agents</span> : (
-            <span className="activity-panel-text">
-              <span className="activity-panel-name">Agents</span>
-              <span className="activity-panel-line">
-                <strong id="highbay-agents-subject">{row.title}</strong>
-                {row.detail === "" ? null : <>
-                  {" "}<span className="activity-panel-separator">·</span>{" "}
-                  {compact === undefined ? row.detail : <span>{row.detail}</span>}
-                </>}
-              </span>
-            </span>
-          )}
-          <Icon name="caret" />
-        </Button>
-        {row?.action === undefined ? null : (
-          <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}
-            aria-label={compact === undefined ? undefined : row.action.label}
-            aria-describedby={compact === undefined ? "highbay-agents-subject" : undefined}>
-            {compact === undefined ? row.action.label : (
-              <span className="activity-panel-compact-action" aria-hidden="true">
-                {compact.verb} <span>{compact.subject}</span>
-              </span>
-            )}
-          </Button>
-        )}
-        {beacon === "idle" ? null : (
-          <span id="highbay-agents-status" className="highbay-visually-hidden">
-            {beacon === "attention" ? "Needs attention" : "Agents are working"}
-          </span>
-        )}
-        {onNewMessages === undefined ? null : (
-          <Button id="highbay-news-toggle" variant="secondary" data-news
-            onClick={(event) => onNewMessages(event.currentTarget)}>
-            <Icon name="message" />
-            <span className="activity-panel-news-label">New messages</span>
-          </Button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-// ActivityDetails remains mounted across tab switches, preserving the reading
-// position and the exact role action a person used to open a message.
+// ActivityDetails reads and updates the position held by the Activity reader's owner.
 export function ActivityDetails({
-  active, hidden, cards, intro, stageWorkMessage, focusHandle, focusSubjectID, onFocusHandled, terminalEntry,
+  active, hidden, cards, intro, stageWorkMessage, focusHandle, focusSubjectID, onFocusHandled, terminalEntry, reading,
 }: {
   active: boolean;
   hidden: boolean;
@@ -236,6 +135,7 @@ export function ActivityDetails({
   focusSubjectID?: string;
   onFocusHandled: () => void;
   terminalEntry?: React.ReactNode;
+  reading: ActivityReadingPosition;
 }) {
   const details = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -247,7 +147,7 @@ export function ActivityDetails({
   const [aboveLabel, setAboveLabel] = useState<string>();
   const [moreWorking, setMoreWorking] = useState<string | null>(null);
   const rowPositions = useRef(new Map<HTMLElement, number>());
-  const scroll = useRef({ top: 0, left: 0 });
+  const restoring = useRef(false);
 
   // measureWorkingRows names the working agents below the visible ones and
   // the arrival above them. Only a panel that lists agents top to bottom can
@@ -279,9 +179,25 @@ export function ActivityDetails({
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
     if (!active || viewport === null) return;
-    viewport.scrollTop = scroll.current.top;
-    viewport.scrollLeft = scroll.current.left;
-  }, [active]);
+    const { top, left } = reading;
+    viewport.scrollTop = top;
+    viewport.scrollLeft = left;
+    if (top === 0 && left === 0) return;
+    restoring.current = true;
+    // The dock fits to its cards after its children mount. A larger initial
+    // scrollport can clamp a valid offset until the dock has its final size.
+    const frame = window.requestAnimationFrame(() => {
+      viewport.scrollTop = top;
+      viewport.scrollLeft = left;
+      reading.top = viewport.scrollTop;
+      reading.left = viewport.scrollLeft;
+      restoring.current = false;
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      restoring.current = false;
+    };
+  }, [active, reading]);
 
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
@@ -303,12 +219,15 @@ export function ActivityDetails({
     const after = rowOffsets(viewport, vertical);
     rowPositions.current = after;
     const arrival = focusHandle ? undefined
-      : keepFocusedActionVisible(viewport, before, after, vertical ? scroll.current.top : scroll.current.left, vertical);
+      : keepFocusedActionVisible(viewport, before, after, vertical ? reading.top : reading.left, vertical);
     if (vertical && arrival !== undefined) arrivalAbove.current = arrival;
     if (focusHandle || arrival !== undefined) finishLiveLayout(viewport);
     else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard", vertical ? "y" : "x");
-    scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
-  }, [active, cards, focusHandle]);
+    if (!restoring.current) {
+      reading.top = viewport.scrollTop;
+      reading.left = viewport.scrollLeft;
+    }
+  }, [active, cards, focusHandle, reading]);
 
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
@@ -364,7 +283,10 @@ export function ActivityDetails({
         onScroll={(event) => {
           if (!active) return;
           const viewport = event.currentTarget;
-          scroll.current = { top: viewport.scrollTop, left: viewport.scrollLeft };
+          if (!restoring.current) {
+            reading.top = viewport.scrollTop;
+            reading.left = viewport.scrollLeft;
+          }
           measureWorkingRows(viewport);
         }}>
         {intro}

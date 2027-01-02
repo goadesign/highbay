@@ -721,7 +721,7 @@ export function collectElementFlows(
 }
 
 // keepSelectionInView scrolls only when the selected item isn't fully on screen,
-// clear of the top bar, the zoom buttons and the Agents box. The diagram moves
+// clear of the top bar, the zoom buttons and the bottom bar. The diagram moves
 // first, then the page around it, and neither changes the scale. For a call, the
 // diagram also shows the names at both ends when they fit. Details below or
 // beside the diagram take room from it, so the page brings the whole diagram, and

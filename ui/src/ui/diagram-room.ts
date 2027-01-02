@@ -89,7 +89,7 @@ export function shownDetailsLayout(stage: Element): string | undefined {
 
 // pageRoom is the part of the page a diagram can be seen in once it is scrolled
 // there: below the top bar, or below the headings that stay in place while the
-// page scrolls under them, and above the Agents box or panel.
+// page scrolls under them, and above the Team bar or Activity.
 export function pageRoom(page: Element | null): { top: number; end: number } {
   const topbar = document.querySelector(".workspace-top")?.getBoundingClientRect().bottom ?? 0;
   if (page === null) return { top: topbar, end: window.innerHeight };
@@ -98,12 +98,12 @@ export function pageRoom(page: Element | null): { top: number; end: number } {
   return { top: scrolls ? Math.max(topbar, frame.top) : topbar, end: screenEnd(frame) };
 }
 
-// screenEnd is where the visible part of the page ends: at the Agents box, or at
+// screenEnd is where the visible part of the page ends: at the Team bar, or at
 // the end of the page's scrolling area or window when that comes first.
 export function screenEnd(page: DOMRect): number {
-  const agents = document.querySelector(".workspace-activity-panel")?.getBoundingClientRect();
+  const bar = document.querySelector(".workspace-team-bar")?.getBoundingClientRect();
   return Math.min(
-    window.innerHeight, page.bottom, agents === undefined || agents.width === 0 ? window.innerHeight : agents.top,
+    window.innerHeight, page.bottom, bar === undefined || bar.width === 0 ? window.innerHeight : bar.top,
   );
 }
 

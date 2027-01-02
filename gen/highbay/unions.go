@@ -22514,6 +22514,7 @@ type WorkspaceRequest struct {
 	designUpdate      *WorkspaceDesignUpdate
 	agent             *WorkspaceAgentRequest
 	workingCopyReview *WorkspaceWorkingCopyReview
+	serviceStartup    *WorkspaceServiceStartup
 	personQuestion    *PersonQuestionRequest
 	verdict           *WorkspaceVerdict
 	reviewRecovery    *WorkspaceProposal
@@ -22533,6 +22534,8 @@ const (
 	WorkspaceRequestKindAgent WorkspaceRequestKind = "agent"
 	// WorkspaceRequestKindWorkingCopyReview identifies the working_copy_review branch.
 	WorkspaceRequestKindWorkingCopyReview WorkspaceRequestKind = "working_copy_review"
+	// WorkspaceRequestKindServiceStartup identifies the service_startup branch.
+	WorkspaceRequestKindServiceStartup WorkspaceRequestKind = "service_startup"
 	// WorkspaceRequestKindPersonQuestion identifies the person_question branch.
 	WorkspaceRequestKindPersonQuestion WorkspaceRequestKind = "person_question"
 	// WorkspaceRequestKindVerdict identifies the verdict branch.
@@ -22666,6 +22669,30 @@ func (u *WorkspaceRequest) SetWorkingCopyReview(v *WorkspaceWorkingCopyReview) {
 	}
 }
 
+// NewWorkspaceRequestServiceStartup constructs WorkspaceRequest with the service_startup branch set.
+func NewWorkspaceRequestServiceStartup(v *WorkspaceServiceStartup) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:           WorkspaceRequestKindServiceStartup,
+		serviceStartup: v,
+	}
+}
+
+// AsServiceStartup returns the value when the service_startup branch is selected.
+func (u WorkspaceRequest) AsServiceStartup() (_ *WorkspaceServiceStartup, ok bool) {
+	if u.kind != WorkspaceRequestKindServiceStartup {
+		return
+	}
+	return u.serviceStartup, true
+}
+
+// SetServiceStartup selects the service_startup branch and stores v.
+func (u *WorkspaceRequest) SetServiceStartup(v *WorkspaceServiceStartup) {
+	*u = WorkspaceRequest{
+		kind:           WorkspaceRequestKindServiceStartup,
+		serviceStartup: v,
+	}
+}
+
 // NewWorkspaceRequestPersonQuestion constructs WorkspaceRequest with the person_question branch set.
 func NewWorkspaceRequestPersonQuestion(v *PersonQuestionRequest) WorkspaceRequest {
 	return WorkspaceRequest{
@@ -22755,6 +22782,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
 			string(WorkspaceRequestKindWorkingCopyReview),
+			string(WorkspaceRequestKindServiceStartup),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
 			string(WorkspaceRequestKindReviewRecovery),
@@ -22784,6 +22812,11 @@ func (u WorkspaceRequest) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
 		}
 		return u.workingCopyReview, nil
+	case WorkspaceRequestKindServiceStartup:
+		if u.serviceStartup == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.serviceStartup, nil
 	case WorkspaceRequestKindPersonQuestion:
 		if u.personQuestion == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
@@ -22806,6 +22839,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
 			string(WorkspaceRequestKindWorkingCopyReview),
+			string(WorkspaceRequestKindServiceStartup),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
 			string(WorkspaceRequestKindReviewRecovery),
@@ -22874,6 +22908,12 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetWorkingCopyReview(v)
+	case string(WorkspaceRequestKindServiceStartup):
+		var v *WorkspaceServiceStartup
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetServiceStartup(v)
 	case string(WorkspaceRequestKindPersonQuestion):
 		var v *PersonQuestionRequest
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -22902,6 +22942,7 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
 			string(WorkspaceRequestKindWorkingCopyReview),
+			string(WorkspaceRequestKindServiceStartup),
 			string(WorkspaceRequestKindPersonQuestion),
 			string(WorkspaceRequestKindVerdict),
 			string(WorkspaceRequestKindReviewRecovery),

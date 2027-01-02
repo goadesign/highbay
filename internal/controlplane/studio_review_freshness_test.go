@@ -529,12 +529,12 @@ const loaded = (candidate) => candidate.text("main h1") === input.title;
 const work = await until(() => page.$$("main a").find((link) =>
   link.textContent.includes(input.title) && link.textContent.includes("Review incomplete")), "Work did not link to review recovery");
 expect(new page.win.URL(work.href).search === recoverySearch, "Work did not link to the exact proposal");
-expect(page.text(".workspace-count") === "1", "Needs you did not count the failed review");
-page.$("#highbay-needs-you-toggle").click();
-const recoveryLink = await until(() => page.$$("#highbay-needs-you-tray a").find((link) =>
-  link.textContent.includes("Review incomplete") && link.textContent.includes(input.title)),
-  "Needs you did not explain the failed review");
-expect(new page.win.URL(recoveryLink.href).search === recoverySearch, "Needs you did not link to the exact proposal");
+expect(page.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] === "1", "Team did not count the failed review");
+page.$("#highbay-team-toggle[data-has-requests]").click();
+const recoveryLink = await until(() => page.$$("#highbay-workspace-team-panel li").find((row) =>
+  row.textContent.includes("Review incomplete") && row.textContent.includes(input.title))?.querySelector("a"),
+  "Team did not explain the failed review");
+expect(new page.win.URL(recoveryLink.href).search === recoverySearch, "Team did not link to the exact proposal");
 recoveryLink.click();
 await until(() => loaded(page) && findButton("Retry review"), "the current proposal did not offer Retry");
 expect(page.sent("POST", input.start).length === 0, "opening the recovery link started the review");
@@ -603,7 +603,7 @@ second.click();
 await until(() => !findButton("Retry review") && !findButton("Retrying review…"), "the accepted retry still offered recovery");
 expect(page.sent("POST", input.start).length === 2, "the accepted retry targeted a different review");
 expect(page.doc.activeElement === page.$("main h1"), "focus was lost when Retry left the page");
-await until(() => !page.$(".workspace-count"), "Needs you counted a review the Skeptic owns");
+await until(() => !page.$("#highbay-team-toggle[data-has-requests]"), "Needs you counted a review the Skeptic owns");
 expect(page.doc.body.textContent.includes(input.defects > 0
   ? "Waiting for the Skeptic to recheck 4 repairs" : "Waiting for the Skeptic."),
   "the accepted retry gave no progress status");
@@ -617,7 +617,7 @@ page.close();
 const reread = await openPage(origin, { storage, search });
 await until(() => loaded(reread) && reread.doc.body.textContent.includes("Review complete."),
   "reloading the proposal did not show the accepted current report");
-expect(reread.text(".workspace-count") === "1", "the reviewed proposal did not ask the owner to agree");
+expect(reread.text("#highbay-team-toggle").match(/Needs you (\d+)/)?.[1] === "1", "the reviewed proposal did not ask the owner to agree");
 expect(!reread.$$("main button").some((button) => button.textContent.trim() === "Retry review"),
   "the accepted report still offered recovery");
 reread.close();

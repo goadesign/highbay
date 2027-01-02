@@ -1,6 +1,6 @@
 // What the person has read in Project channel. The Agents controller gives
 // it Chorus's view of both conversations on every refresh and the posts
-// Project channel displays; the closed Agents box and Project channel ask it
+// Project channel displays; the bottom bar and Project channel ask it
 // what is unread, by the rules in domain/unread.ts, against the marks
 // read-marks.ts saves. While "New messages" waits to land on the first post
 // the person hasn't read, it holds their reading, so that post stays unread
@@ -33,14 +33,6 @@ export function createChannelReading(scope: string, render: () => void) {
     // person last read it.
     get newMessages(): boolean {
       return activity !== undefined && hasUnread(readMarks.marks, activity);
-    },
-    // inboxHasPost says someone else posted to the person's inbox, read or
-    // not, which the workspace's channel preview leaves out. While Chorus
-    // supplies no view, the transcript Project channel last loaded answers,
-    // since its posts stay readable then.
-    inboxHasPost(loaded: readonly TeamMessage[]): boolean {
-      if (activity !== undefined) return activity.inbox.latest_incoming_seq > 0;
-      return loaded.some((message) => message.target.startsWith("@") && message.sender_role !== "you");
     },
     // holding says a landing holds reading.
     get holding(): boolean {
