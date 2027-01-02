@@ -4357,10 +4357,35 @@ async function checkTerminalOpenedWaiting(tab, reader, viewport, theme, captureD
       if (width === viewport.width) {
         const respond = `Array.from(document.querySelectorAll('[data-build-row="service:catalog"] button'))
           .find(button => button.textContent.trim() === "Respond")`;
+        const close = `Array.from(document.querySelectorAll('[data-build-row="service:catalog"] button'))
+          .find(button => button.textContent.trim() === "Close terminal")`;
         if ((await until(reader, `Boolean(${respond})`)).timed_out) {
           throw new Error("Builder · catalog has no Respond action while waiting");
         }
         await evaluate(reader, `(${respond}).click()`);
+        await openTerminalDockFromRespond(reader);
+        if ((await until(reader, `Boolean(${close})`)).timed_out) {
+          throw new Error("The waiting Builder's full terminal did not offer Close terminal from Build");
+        }
+        await evaluate(reader, `(${close}).click()`);
+        if ((await until(reader, `Boolean(${respond}) && !document.querySelector('[data-response-pane]') &&
+          !document.querySelector('#highbay-agents[data-state="open"] .workspace-terminal')`)).timed_out) {
+          throw new Error("Close terminal reopened Respond or left the Builder terminal open");
+        }
+        await evaluate(reader, `(${respond}).click()`);
+        await openTerminalDockFromRespond(reader);
+
+        const needsYou = 'document.querySelector("#highbay-needs-you-toggle")';
+        const trayResponse = `Array.from(document.querySelectorAll('#highbay-needs-you-tray .needs-you-tray-row button'))
+          .find(button => button.querySelector('strong')?.textContent.trim() === "Builder · catalog")`;
+        await evaluate(reader, `(${needsYou}).click()`);
+        if ((await until(reader, `Boolean(${trayResponse})`)).timed_out) {
+          throw new Error("Needs you did not offer the waiting Builder while its terminal was open");
+        }
+        await evaluate(reader, `(${trayResponse}).click()`);
+        if ((await until(reader, "document.querySelector('[data-response-pane]') !== null")).timed_out) {
+          throw new Error("Needs you closed the Builder's terminal without opening Respond");
+        }
         await openTerminalDockFromRespond(reader);
       }
       const room = await until(reader, `(() => {

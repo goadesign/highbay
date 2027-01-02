@@ -855,7 +855,7 @@ export function WorkspaceNeedsYouTray({
       questionDismissals={agents.state.questionDismissals}
       hasQuestionDraft={(req) => hasSavedQuestionDraft(agents.state.agentMessageDrafts, req)}
       onNavigate={(next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) })}
-      onOpenAgent={agents.toggleTerminal}
+      onOpenAgent={agents.respondToTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       onOpenRecovery={agents.focusActivityRole}
       onOpenWorkingCopyReview={agents.focusWorkingCopyReview}

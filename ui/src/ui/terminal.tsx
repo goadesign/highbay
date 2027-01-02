@@ -143,7 +143,7 @@ interface TerminalPaneProps {
   labelledByTab: boolean;
   toolbarError?: string | null;
   showEscapeHint?: boolean;
-  responseInput?: { armed: boolean; readOnly: boolean; allow: () => boolean };
+  responseInput?: { armed: boolean; readOnly: boolean; onKeyDown: () => void; allow: () => boolean };
   dockControls?: { navigation: React.ReactNode; resize: React.ReactNode };
   onConsumeAutoFocus: () => void;
   onCreateTicket: (role: AgentRole, signal: AbortSignal) => Promise<TerminalTicketOutcome>;
@@ -334,6 +334,21 @@ export function TerminalPane({
       });
 
       term.attachCustomKeyEventHandler((event) => {
+        if (responseKeysDown !== undefined) {
+          const key = event.code || event.key;
+          if (event.type === "keyup") responseKeysDown.delete(key);
+          if (event.type === "keydown") {
+            if (event.repeat && !responseKeysDown.has(key)) {
+              event.preventDefault();
+              return false;
+            }
+            if (!event.repeat) {
+              const response = responseInputRef.current;
+              response?.onKeyDown();
+              if (response?.armed && socket?.readyState === WebSocket.OPEN) responseKeysDown.add(key);
+            }
+          }
+        }
         if (event.type === "keydown" && event.ctrlKey && event.shiftKey && event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
@@ -351,19 +366,6 @@ export function TerminalPane({
               setCopyRecovery(copied ? undefined : { text });
             });
             return false;
-          }
-        }
-        if (responseKeysDown !== undefined) {
-          const key = event.code || event.key;
-          if (event.type === "keyup") responseKeysDown.delete(key);
-          if (event.type === "keydown") {
-            if (event.repeat && !responseKeysDown.has(key)) {
-              event.preventDefault();
-              return false;
-            }
-            if (!event.repeat && responseInputRef.current?.armed && socket?.readyState === WebSocket.OPEN) {
-              responseKeysDown.add(key);
-            }
           }
         }
         return true;

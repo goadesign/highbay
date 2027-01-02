@@ -561,6 +561,11 @@
   padding: 4px 16px 4px 4px;
 }
 
+.dp[data-place="sheet"]:not([data-reading-header]) .dp-head-meta {
+  padding-inline-start: 12px;
+  padding-block-end: 8px;
+}
+
 .dp[data-place="sheet"] .dp-back {
   justify-content: center;
   width: 48px;
@@ -624,6 +629,11 @@
     gap: 4px;
     min-height: 56px;
     padding: 4px 16px 4px 4px;
+  }
+
+  .dp .dp-head-meta {
+    padding-inline-start: 12px;
+    padding-block-end: 8px;
   }
 
   .dp .dp-back {

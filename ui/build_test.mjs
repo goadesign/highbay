@@ -18235,6 +18235,27 @@ test("the Agents box hands its focus to Activity's tab and leaves an editor's fo
       frames.splice(0).forEach((frame) => frame());
       assert.equal(document.activeElement, scenario.expected);
     });
+    await t.test("the Architect shortcut closes a waiting terminal and the tray opens its prompt", () => {
+      const responses = [];
+      const agents = createAgentsController({
+        draftScope: "terminal-focus", canAct: () => true, isSessionActive: () => true, render() {},
+        refresh: async () => true, request: async () => ({ ok: true, result: {} }),
+        openResponse: ({ handle }) => { responses.push(handle); return true; },
+      });
+      const architect = {
+        role: "guide", handle: "guide-1", has_terminal: true, terminal_managed: true,
+        agent_state: { type: "needs_terminal_input", value: { reason: "permission", terminal: "managed" } },
+      };
+      agents.openTerminal(architect, box);
+      assert.equal(agents.state.visibleTerminalHandle, architect.handle);
+      agents.toggleTerminal(architect, box);
+      assert.equal(agents.state.visibleTerminalHandle, undefined);
+      assert.deepEqual(responses, [], "Close terminal must close the dock without reopening Respond");
+      agents.openTerminal(architect, box);
+      agents.respondToTerminal(architect);
+      assert.deepEqual(responses, [architect.handle], "the tray still opens Respond when the dock shows that terminal");
+      frames.splice(0).forEach((frame) => frame());
+    });
   } finally {
     Object.assign(globalThis, previous);
     dom.window.close();
@@ -31467,6 +31488,24 @@ test("Project channel and live workspace rows preserve reading and focus", async
         assert.ok(dom.window.document.activeElement === opener,
           `${place} pane closing returns focus to the opener`);
       }
+
+      // A closing dock has already disabled its controls while it still paints.
+      // Agents owns the focus return, while the independent review stays open.
+      React.act(() => root.render(React.createElement("div", { id: "highbay-workspace-view" },
+        React.createElement("aside", { id: "highbay-agents" },
+          React.createElement("button", { id: "agents-grip" }, "Resize Agents")),
+        React.createElement(DetailPane, { place: "overlay", title: "Independent review",
+          returnTo: "Architecture", onClose() {} }, React.createElement("p", null, "Saved review")),
+      )));
+      const grip = host.querySelector("#agents-grip");
+      grip.checkVisibility = () => true;
+      React.act(() => {
+        grip.focus();
+        grip.closest("#highbay-agents").setAttribute("inert", "");
+        grip.blur();
+      });
+      assert.ok(dom.window.document.activeElement === dom.window.document.body,
+        "the review cannot take focus from the visible dock while Agents closes it");
 
       // DetailPane fallbackFocusTo respects priority: connected opener > underlying pane > fallbackFocusTo,
       // and never steals focus moved outside the closing pane.

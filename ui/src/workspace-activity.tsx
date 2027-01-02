@@ -855,7 +855,7 @@ function terminalAction(props: WorkspaceActivityProps, role: TeamRoleState, labe
     id: "terminal",
     label: role.agent_state.type === "needs_terminal_input" ? "Respond" : active ? `${label} · Active` : label,
     disabled: props.disabled,
-    onClick: (event) => props.agents.toggleTerminal(role, event.currentTarget),
+    onClick: (event) => props.agents.respondToTerminal(role, event.currentTarget),
   };
 }
 

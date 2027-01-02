@@ -2578,12 +2578,31 @@ async function runRespondScenario(dt, input) {
     await report("guide", "idle");
     await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Architect no longer needs input') &&
       (${pane})?.querySelector('.dp-head .ui-badge')?.textContent === 'Idle' &&
+      (${pane})?.querySelector('.dp-head-meta')?.textContent.includes('Codex') &&
+      !/Waiting since|Read the working copy/.test((${pane})?.querySelector('.dp-head-meta')?.textContent ?? '') &&
       !(${pane})?.querySelector('[data-response-advancing]') && (${terminal})?.dataset.status === 'connected'`,
-      "An idle terminal did not stay readable with manual controls");
+      "An idle terminal did not keep its client and manual controls while removing the old prompt");
     await capture("respond-idle");
     await report("guide", "blocked");
     await ready(`(${pane})?.querySelector('.dp-head .ui-badge')?.textContent === 'Needs permission'`,
       "The same Architect terminal did not show its renewed prompt");
+
+    await setViewport(tab, 1280, 820);
+    await evaluate(tab, `(${xtermInput}).focus()`);
+    await report("guide", "working");
+    await ready(`Boolean((${pane})?.querySelector('[data-response-advancing]'))`,
+      "The Architect's confirmed return to work did not start advancing");
+    await sendKey("Escape", 27, 10);
+    const stoppedOnClose = `${title} === 'Architect' && document.activeElement?.matches('.dp-close') &&
+      !(${pane})?.querySelector('[data-response-advancing]')`;
+    await ready(stoppedOnClose, "Control Shift Escape did not stop the move and focus Close");
+    await sleep(1750);
+    assert.equal(await evaluate(tab, stoppedOnClose), true, "Respond moved the focus after the terminal shortcut stopped advance");
+
+    await setViewport(tab, 390, 844, true);
+    await report("guide", "blocked");
+    await ready(`(${pane})?.querySelector('.dp-head .ui-badge')?.textContent === 'Needs permission'`,
+      "The Architect did not show the next prompt after staying");
     await evaluate(tab, `(${xtermInput}).focus()`);
     await sendKeyEvent("keyDown", "Enter", 13);
     await expectInput("\x1b[A\x1b[B\x1b[B\r", "the Architect did not receive its own repeated key and Enter");
@@ -2660,8 +2679,9 @@ async function runRespondScenario(dt, input) {
     await setViewport(tab, 390, 844, true);
     await capture("respond-saved-reply");
     await enter(2);
-    await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Sent to Architect')`,
-      "The reply did not show a recorded answer");
+    await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('Sent to Architect') &&
+      (${pane})?.querySelector('.dp-head-meta time') !== null && !(${question})?.querySelector('.response-question-actions')`,
+      "The receipt did not keep the question date and remove the original-post action");
     if (input.capture_directory) {
       const receipt = `Array.from((${pane}).querySelectorAll('.response-confirmation button'))
         .find(button => button.textContent.trim() === 'View reply in Project channel')`;
@@ -2696,7 +2716,9 @@ async function runRespondScenario(dt, input) {
     const dismissed = await fetch(`${input.origin}/__test/response-dismiss`, { method: "POST" });
     if (!dismissed.ok) throw new Error("Could not dismiss the fixture question: " + dismissed.status);
     await ready(`(${pane})?.querySelector('.response-confirmation')?.textContent.includes('This question is no longer open') &&
-      (${words})?.readOnly && (${question})?.querySelector('button[type="submit"]')?.disabled`,
+      (${words})?.readOnly && !(${words})?.hasAttribute('placeholder') &&
+      (${question})?.querySelector('.response-question-actions button')?.textContent.trim() === 'Project channel' &&
+      (${question})?.querySelector('button[type="submit"]')?.disabled`,
       "Respond did not keep a readable, closed question and its unsent file");
     await capture("respond-question-closed");
     await evaluate(tab, `Array.from((${pane}).querySelectorAll('button')).find(button => button.textContent === 'Done').click()`);

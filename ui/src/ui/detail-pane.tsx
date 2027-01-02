@@ -186,7 +186,9 @@ export function DetailPane({
       if (event.relatedTarget !== null || document.activeElement !== document.body ||
           !(previous instanceof HTMLElement)) return;
       const previousPane = previous.closest("[data-detail-pane]");
-      if (isVisibleTarget(previous) || (previousPane !== null && previousPane !== pane)) return;
+      // A closing dock still paints after becoming inert. Its close action returns focus.
+      const stillPainted = previous.checkVisibility?.({ visibilityProperty: true }) ?? isVisibleTarget(previous);
+      if (stillPainted || (previousPane !== null && previousPane !== pane)) return;
       const heading = headingRef.current;
       if (isVisibleTarget(heading)) heading.focus({ preventScroll: true });
     };

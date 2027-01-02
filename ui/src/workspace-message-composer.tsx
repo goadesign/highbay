@@ -30,7 +30,8 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
   const shortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   // A page from an earlier build keeps the reply and sends nothing until Reload.
   const requiresReload = useContext(WorkspaceReloadContext) !== undefined;
-  const canSend = !disabled && !readOnly && !requiresReload && !draft.sending && draft.words.trim() !== "";
+  const fieldReadOnly = readOnly || draft.sending;
+  const canSend = !disabled && !fieldReadOnly && !requiresReload && draft.words.trim() !== "";
   const parent = draft.parent;
   useEffect(() => { if (focusOnOpen) field.current?.focus(); }, [focusOnOpen]);
 
@@ -67,9 +68,10 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
       <div className="activity-panel-reply-row">
         <Textarea ref={field} value={draft.words} aria-label={`${parent === undefined ? "Message" : "Reply to"} ${name}`}
           aria-describedby={audienceID}
-          placeholder={response ? `Write your reply to ${name}…` : parent === undefined ? "Write a message" : "Write a reply"}
+          placeholder={fieldReadOnly ? undefined : response ? `Write your reply to ${name}…`
+            : parent === undefined ? "Write a message" : "Write a reply"}
           rows={2} maxLength={maxLength}
-          readOnly={readOnly || draft.sending} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
+          readOnly={fieldReadOnly} onChange={(event) => agents.setAgentMessageWords(draftKey, event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
             event.preventDefault();
@@ -80,7 +82,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
           <ul className="brief-files" aria-label="Attached files">
             {files.map((file, index) => <li key={`${index}-${file.name}`}>
               <span>{file.name}</span>
-              <Button type="button" variant="ghost" aria-label={`Remove ${file.name}`} disabled={readOnly || draft.sending}
+              <Button type="button" variant="ghost" aria-label={`Remove ${file.name}`} disabled={fieldReadOnly}
                 onClick={() => { setFileError(null); agents.setAgentMessageFiles(draftKey, files.filter((_, current) => current !== index)); }}>
                 Remove
               </Button>
@@ -95,7 +97,7 @@ export function ActivityMessageComposer({ name, draftKey, agents, showParentLink
             if (error === null) agents.setAgentMessageFiles(draftKey, [...files, ...added]);
             event.currentTarget.value = "";
           }} />
-          <Button type="button" variant="secondary" disabled={disabled || readOnly || draft.sending} onClick={() => picker.current?.click()}>
+          <Button type="button" variant="secondary" disabled={disabled || fieldReadOnly} onClick={() => picker.current?.click()}>
             <Icon name="paperclip" /> Attach
           </Button>
           <p id={audienceID} className="response-audience">Posts to Project channel</p>

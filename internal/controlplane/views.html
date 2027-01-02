@@ -8125,6 +8125,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     min-height: 56px;
     padding: 4px 16px 4px 4px;
   }
+  .dp[data-place=sheet]:not([data-reading-header]) .dp-head-meta {
+    padding-inline-start: 12px;
+    padding-block-end: 8px;
+  }
   .dp[data-place=sheet] .dp-back {
     justify-content: center;
     width: 48px;
@@ -8176,6 +8180,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
       gap: 4px;
       min-height: 56px;
       padding: 4px 16px 4px 4px;
+    }
+    .dp .dp-head-meta {
+      padding-inline-start: 12px;
+      padding-block-end: 8px;
     }
     .dp .dp-back {
       display: inline-flex;
@@ -8254,6 +8262,9 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
   }
   .response-header-actions {
     margin-inline-start: auto;
+  }
+  .response-confirmation-actions {
+    gap: 10px;
   }
   .response-pager,
   .response-prompt-line :is(time, span),
@@ -8381,6 +8392,23 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
     .response-pane .highbay-terminal-pane:has(.terminal-response-keys) {
       border: 0;
       background: transparent;
+    }
+    .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-notice {
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      margin-block-end: 6px;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-notice[data-tone=error] {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+    .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-notice[data-tone=warning] {
+      background: var(--warning-soft);
+      color: var(--warning);
+      border-color: var(--warning);
     }
     .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-viewport-wrap {
       border: 1px solid var(--term-border);
@@ -120804,7 +120832,7 @@ let returnToReading = (event) => {
 let previous = event.target;
 if (event.relatedTarget !== null || document.activeElement !== document.body || !(previous instanceof HTMLElement)) return;
 let previousPane = previous.closest("[data-detail-pane]");
-if (isVisibleTarget(previous) || previousPane !== null && previousPane !== pane) return;
+if ((previous.checkVisibility?.({ visibilityProperty: !0 }) ?? isVisibleTarget(previous)) || previousPane !== null && previousPane !== pane) return;
 let heading = headingRef.current;
 isVisibleTarget(heading) && heading.focus({ preventScroll: !0 });
 };
@@ -130520,6 +130548,17 @@ fitAddon.fit();
 term.onScroll(() => {
 syncScrollPosition();
 }), term.attachCustomKeyEventHandler((event) => {
+if (responseKeysDown !== void 0) {
+let key = event.code || event.key;
+if (event.type === "keyup" && responseKeysDown.delete(key), event.type === "keydown") {
+if (event.repeat && !responseKeysDown.has(key))
+return event.preventDefault(), !1;
+if (!event.repeat) {
+let response = responseInputRef.current;
+response?.onKeyDown(), response?.armed && socket?.readyState === WebSocket.OPEN && responseKeysDown.add(key);
+}
+}
+}
 if (event.type === "keydown" && event.ctrlKey && event.shiftKey && event.key === "Escape")
 return event.preventDefault(), event.stopPropagation(), onFocusEscapeRef.current(), !1;
 if (event.type === "keydown" && event.key.toLowerCase() === "c" && !event.altKey && term !== null && (event.metaKey && !event.ctrlKey || event.ctrlKey && event.shiftKey && !event.metaKey)) {
@@ -130530,14 +130569,6 @@ let attempt = ++latestCopy;
 return writeClipboardText(text).then((copied) => {
 disposed || attempt !== latestCopy || !document.hasFocus() || !host.contains(document.activeElement) || setCopyRecovery(copied ? void 0 : { text });
 }), !1;
-}
-}
-if (responseKeysDown !== void 0) {
-let key = event.code || event.key;
-if (event.type === "keyup" && responseKeysDown.delete(key), event.type === "keydown") {
-if (event.repeat && !responseKeysDown.has(key))
-return event.preventDefault(), !1;
-!event.repeat && responseInputRef.current?.armed && socket?.readyState === WebSocket.OPEN && responseKeysDown.add(key);
 }
 }
 return !0;
@@ -134165,7 +134196,7 @@ onReplySubmit,
 send: send2,
 response = !1
 }) {
-let audienceID = (0, import_react49.useId)(), field = (0, import_react49.useRef)(null), form = (0, import_react49.useRef)(null), picker = (0, import_react49.useRef)(null), [fileError, setFileError] = (0, import_react49.useState)(null), files = draft.files ?? [], shortcut = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl", requiresReload = (0, import_react49.useContext)(WorkspaceReloadContext) !== void 0, canSend = !disabled && !readOnly && !requiresReload && !draft.sending && draft.words.trim() !== "", parent = draft.parent;
+let audienceID = (0, import_react49.useId)(), field = (0, import_react49.useRef)(null), form = (0, import_react49.useRef)(null), picker = (0, import_react49.useRef)(null), [fileError, setFileError] = (0, import_react49.useState)(null), files = draft.files ?? [], shortcut = typeof navigator < "u" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl", requiresReload = (0, import_react49.useContext)(WorkspaceReloadContext) !== void 0, fieldReadOnly = readOnly || draft.sending, canSend = !disabled && !fieldReadOnly && !requiresReload && draft.words.trim() !== "", parent = draft.parent;
 (0, import_react49.useEffect)(() => {
 focusOnOpen && field.current?.focus();
 }, [focusOnOpen]);
@@ -134194,10 +134225,10 @@ ref: field,
 value: draft.words,
 "aria-label": "".concat(parent === void 0 ? "Message" : "Reply to", " ").concat(name),
 "aria-describedby": audienceID,
-placeholder: response ? "Write your reply to ".concat(name, "\u2026") : parent === void 0 ? "Write a message" : "Write a reply",
+placeholder: fieldReadOnly ? void 0 : response ? "Write your reply to ".concat(name, "\u2026") : parent === void 0 ? "Write a message" : "Write a reply",
 rows: 2,
 maxLength,
-readOnly: readOnly || draft.sending,
+readOnly: fieldReadOnly,
 onChange: (event) => agents.setAgentMessageWords(draftKey3, event.currentTarget.value),
 onKeyDown: (event) => {
 event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || (event.preventDefault(), !(event.repeat || event.shiftKey || event.altKey || event.metaKey && event.ctrlKey) && (draft.unconfirmed || submit()));
@@ -134212,7 +134243,7 @@ Button,
 type: "button",
 variant: "ghost",
 "aria-label": "Remove ".concat(file2.name),
-disabled: readOnly || draft.sending,
+disabled: fieldReadOnly,
 onClick: () => {
 setFileError(null), agents.setAgentMessageFiles(draftKey3, files.filter((_3, current) => current !== index2));
 },
@@ -134225,7 +134256,7 @@ response ? /* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(import_jsx_runtime74.F
 let added = Array.from(event.currentTarget.files ?? []), error62 = attachmentError(files, added);
 setFileError(error62), error62 === null && agents.setAgentMessageFiles(draftKey3, [...files, ...added]), event.currentTarget.value = "";
 } }),
-/* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(Button, { type: "button", variant: "secondary", disabled: disabled || readOnly || draft.sending, onClick: () => picker.current?.click(), children: [
+/* @__PURE__ */ (0, import_jsx_runtime74.jsxs)(Button, { type: "button", variant: "secondary", disabled: disabled || fieldReadOnly, onClick: () => picker.current?.click(), children: [
 /* @__PURE__ */ (0, import_jsx_runtime74.jsx)(Icon, { name: "paperclip" }),
 " Attach"
 ] }),
@@ -134373,7 +134404,7 @@ count3
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Button, { variant: "ghost", "aria-label": "Next agent", title: "Next agent", onClick: () => controller.move(1), children: /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Icon, { name: "arrow" }) })
 ] }),
 menu
-] }), prompt = terminal?.prompt, resolved = resolution?.kind, positive = resolved === "working" || resolved === "answered", chip = currentRole === void 0 ? void 0 : describeRoleChip(currentRole, currentRole.role, changes), label = resolved === "working" ? "Working" : resolved === "answered" ? "Answered" : resolved === "question_closed" ? "Closed" : resolved === "terminal_changed" ? "Terminal unavailable" : chip?.statusLabel ?? "Needs your answer", when = prompt?.since ?? question?.asked_at, clientName = currentRole?.launched?.client ?? currentRole?.attached_client, client = clientName === void 0 ? void 0 : CLIENT_NAMES[clientName], resolutionTitle = resolved === void 0 ? void 0 : {
+] }), prompt = terminal?.prompt, resolved = resolution?.kind, positive = resolved === "working" || resolved === "answered", chip = currentRole === void 0 ? void 0 : describeRoleChip(currentRole, currentRole.role, changes), label = resolved === "working" ? "Working" : resolved === "answered" ? "Answered" : resolved === "question_closed" ? "Closed" : resolved === "terminal_changed" ? "Terminal unavailable" : chip?.statusLabel ?? "Needs your answer", pendingPrompt = resolved === void 0 ? prompt : void 0, when = pendingPrompt?.since ?? question?.asked_at, clientName = currentRole?.launched?.client ?? currentRole?.attached_client, client = clientName === void 0 ? void 0 : CLIENT_NAMES[clientName], resolutionTitle = resolved === void 0 ? void 0 : {
 working: "".concat(name, " is working again"),
 answered: "Sent to ".concat(name),
 question_closed: "This question is no longer open",
@@ -134397,7 +134428,7 @@ return addresses.length === 1 && addresses[0] === ticket.terminalID ? ticket : (
 let metadata = /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(import_jsx_runtime75.Fragment, { children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "response-prompt-line", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Badge, { variant: positive ? "success" : resolved === void 0 ? "warning" : chip?.tone === "error" ? "destructive" : "default", children: label }),
-prompt?.title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("strong", { children: prompt.title }),
+pendingPrompt?.title === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("strong", { children: pendingPrompt.title }),
 client === void 0 && when === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("span", { className: "response-prompt-meta", children: [
 client,
 client !== void 0 && when !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("span", { "aria-hidden": "true", children: " \xB7 " }) : null,
@@ -134407,7 +134438,7 @@ formatShortDateTime(when)
 ] })
 ] })
 ] }),
-prompt?.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("p", { className: "response-prompt-text", children: prompt.message })
+pendingPrompt?.message === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsx)("p", { className: "response-prompt-text", children: pendingPrompt.message })
 ] });
 return /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(
 DetailPane,
@@ -134464,7 +134495,14 @@ disabled,
 restarting: !1,
 showPaneLabel: !1,
 labelledByTab: !1,
-responseInput: { armed, readOnly: resolved === "terminal_ended", allow: () => controller.allowInput(turn) },
+responseInput: {
+armed,
+readOnly: resolved === "terminal_ended",
+onKeyDown: () => {
+controller.current()?.turn === turn && controller.stay();
+},
+allow: () => controller.allowInput(turn)
+},
 onConsumeAutoFocus: () => {
 },
 onCreateTicket: (_3, signal) => responseTicket(terminal, signal),
@@ -134510,7 +134548,7 @@ function QuestionResponse({ question, name, available, answered, workspace, agen
 let draft = agents.state.agentMessageDrafts.get(draftKey3), dismissal = agents.state.questionDismissals.get(question.question_id), posted = agents.mergedMessages(workspace.team).find((message) => teamMessageRefMatches(message, question.message)), files = posted === void 0 ? [] : channelMessageContent(posted.text).files;
 return /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "response-question", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "response-question-reading", children: [
-/* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "response-question-actions", children: [
+answered ? null : /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)("div", { className: "response-question-actions", children: [
 /* @__PURE__ */ (0, import_jsx_runtime75.jsxs)(LinkButton, { variant: "text", onClick: onRead, children: [
 "Project channel ",
 /* @__PURE__ */ (0, import_jsx_runtime75.jsx)(Icon, { name: "arrow" })
@@ -137248,8 +137286,11 @@ function returnToAgents() {
 let previousFocus = document.activeElement, trigger = terminalOpener;
 terminalOpener = void 0, openActivity(), focusActivityReturn(previousFocus, trigger);
 }
+function respondToTerminal(role, trigger) {
+role.agent_state.type === "needs_terminal_input" && host.openResponse?.({ kind: "terminal", handle: role.handle }, trigger) || openTerminal(role, trigger);
+}
 function toggleTerminal(role, trigger) {
-role.agent_state.type === "needs_terminal_input" && host.openResponse?.({ kind: "terminal", handle: role.handle }, trigger) || (state.visibleTerminalHandle === role.handle ? close(trigger) : openTerminal(role, trigger));
+state.visibleTerminalHandle === role.handle ? close(trigger) : respondToTerminal(role, trigger);
 }
 function focusActivityRole(handle) {
 state.focusTerminalHandle = null, state.activityFocusHandle = handle, state.selectedAgentActivity = void 0, openActivity();
@@ -137335,6 +137376,7 @@ setChannelRecipient,
 forceChannelRefresh,
 sendChannelMessage,
 openTerminal,
+respondToTerminal,
 toggleTerminalSize,
 returnToAgents,
 toggleTerminal,
@@ -148278,7 +148320,7 @@ return {
 id: "terminal",
 label: role.agent_state.type === "needs_terminal_input" ? "Respond" : active ? "".concat(label, " \xB7 Active") : label,
 disabled: props.disabled,
-onClick: (event) => props.agents.toggleTerminal(role, event.currentTarget)
+onClick: (event) => props.agents.respondToTerminal(role, event.currentTarget)
 };
 }
 function summaryRank({ row, role }) {
@@ -149814,7 +149856,7 @@ singleServiceKey,
 questionDismissals: agents.state.questionDismissals,
 hasQuestionDraft: (req) => hasSavedQuestionDraft(agents.state.agentMessageDrafts, req),
 onNavigate: (next, proposal) => onNavigate(next, null, { arrival: proposalReviewArrival(proposal) }),
-onOpenAgent: agents.toggleTerminal,
+onOpenAgent: agents.respondToTerminal,
 onFocusAgent: (role, id) => agents.focusAgentInChannel(role, id, team.recent_messages),
 onOpenRecovery: agents.focusActivityRole,
 onOpenWorkingCopyReview: agents.focusWorkingCopyReview,

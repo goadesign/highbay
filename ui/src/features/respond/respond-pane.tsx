@@ -216,7 +216,8 @@ export function RespondPane(props: RespondPaneProps) {
   const label = resolved === "working" ? "Working" : resolved === "answered" ? "Answered"
     : resolved === "question_closed" ? "Closed" : resolved === "terminal_changed" ? "Terminal unavailable"
     : chip?.statusLabel ?? "Needs your answer";
-  const when = prompt?.since ?? question?.asked_at;
+  const pendingPrompt = resolved === undefined ? prompt : undefined;
+  const when = pendingPrompt?.since ?? question?.asked_at;
   const clientName = currentRole?.launched?.client ?? currentRole?.attached_client;
   const client = clientName === undefined ? undefined : CLIENT_NAMES[clientName];
   const resolutionTitle = resolved === undefined ? undefined : {
@@ -251,7 +252,7 @@ export function RespondPane(props: RespondPaneProps) {
     <div className="response-prompt-line">
       <Badge variant={positive ? "success" : resolved === undefined ? "warning" :
         chip?.tone === "error" ? "destructive" : "default"}>{label}</Badge>
-      {prompt?.title === undefined ? null : <strong>{prompt.title}</strong>}
+      {pendingPrompt?.title === undefined ? null : <strong>{pendingPrompt.title}</strong>}
       {client === undefined && when === undefined ? null : <span className="response-prompt-meta">
         {client}
         {client !== undefined && when !== undefined ? <span aria-hidden="true"> · </span> : null}
@@ -260,7 +261,7 @@ export function RespondPane(props: RespondPaneProps) {
         </time>}
       </span>}
     </div>
-    {prompt?.message === undefined ? null : <p className="response-prompt-text">{prompt.message}</p>}
+    {pendingPrompt?.message === undefined ? null : <p className="response-prompt-text">{pendingPrompt.message}</p>}
   </>;
 
   return <DetailPane title={name} returnTo="your page" place="side" focusHeadingOnOpen={false}
@@ -287,7 +288,11 @@ export function RespondPane(props: RespondPaneProps) {
       {terminal === undefined || !available ? null : <>
         <TerminalPane key={turn} role={terminal.role.role} roleState={currentRole} working={resolved === "working"}
           changes={changes} autoFocus restartSeq={0} disabled={disabled} restarting={false} showPaneLabel={false} labelledByTab={false}
-          responseInput={{ armed, readOnly: resolved === "terminal_ended", allow: () => controller.allowInput(turn) }}
+          responseInput={{
+            armed, readOnly: resolved === "terminal_ended",
+            onKeyDown: () => { if (controller.current()?.turn === turn) controller.stay(); },
+            allow: () => controller.allowInput(turn),
+          }}
           onConsumeAutoFocus={() => {}}
           onCreateTicket={(_, signal) => responseTicket(terminal, signal)}
           onFocusEscape={focusPaneClose} />
@@ -328,13 +333,13 @@ function QuestionResponse({ question, name, available, answered, workspace, agen
   const files = posted === undefined ? [] : channelMessageContent(posted.text).files;
   return <div className="response-question">
     <div className="response-question-reading">
-      <div className="response-question-actions">
+      {answered ? null : <div className="response-question-actions">
         <LinkButton variant="text" onClick={onRead}>Project channel <Icon name="arrow" /></LinkButton>
         {available ? <Button variant="ghost" disabled={disabled || draft?.sending} busy={dismissal?.state === "pending"}
           busyLabel="Dismissing…" onClick={async () => { if (await agents.dismissQuestion(question.question_id)) onDismissed(); }}>
           Dismiss
         </Button> : null}
-      </div>
+      </div>}
       {dismissal?.state === "failed" ? <p className="workspace-error" role="alert">{dismissal.message}</p> : null}
       <div className="response-question-context">
         <div className="channel-body">{renderMessageMarkdown(question.question)}</div>

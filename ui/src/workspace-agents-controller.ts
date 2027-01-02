@@ -857,11 +857,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusActivityReturn(previousFocus, trigger);
   }
 
+  function respondToTerminal(role: TeamRoleState, trigger?: HTMLElement) {
+    if (role.agent_state.type === "needs_terminal_input" && host.openResponse?.({ kind: "terminal", handle: role.handle }, trigger)) return;
+    openTerminal(role, trigger);
+  }
+
   // A shortcut on the page closes only the terminal it shows and returns focus to that shortcut.
   function toggleTerminal(role: TeamRoleState, trigger?: HTMLElement) {
-    if (role.agent_state.type === "needs_terminal_input" && host.openResponse?.({ kind: "terminal", handle: role.handle }, trigger)) return;
     if (state.visibleTerminalHandle === role.handle) close(trigger);
-    else openTerminal(role, trigger);
+    else respondToTerminal(role, trigger);
   }
 
   // focusActivityRole reveals the activity panel and transfers focus from Needs you.
@@ -972,6 +976,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     forceChannelRefresh,
     sendChannelMessage,
     openTerminal,
+    respondToTerminal,
     toggleTerminalSize,
     returnToAgents,
     toggleTerminal,

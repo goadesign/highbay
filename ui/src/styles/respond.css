@@ -43,6 +43,10 @@
   margin-inline-start: auto;
 }
 
+.response-confirmation-actions {
+  gap: 10px;
+}
+
 .response-pager,
 .response-prompt-line :is(time, span),
 .response-audience,
@@ -188,6 +192,26 @@
   .response-pane .highbay-terminal-pane:has(.terminal-response-keys) {
     border: 0;
     background: transparent;
+  }
+
+  .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-notice {
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    margin-block-end: 6px;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-notice[data-tone="error"] {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+
+  .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-notice[data-tone="warning"] {
+    background: var(--warning-soft);
+    color: var(--warning);
+    border-color: var(--warning);
   }
 
   .response-pane .highbay-terminal-pane:has(.terminal-response-keys) .highbay-terminal-viewport-wrap {
