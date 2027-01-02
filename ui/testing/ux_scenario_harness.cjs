@@ -3620,7 +3620,8 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
       stage: bounds(workspace?.querySelector(":scope > main")),
       reservedWidth, availableWidth: workspace && workspace.clientWidth - reservedWidth,
       scrollbarGutter: getComputedStyle(document.body).scrollbarGutter,
-      dockWidth: dock?.offsetWidth ?? null, dragging: dock?.dataset.dragging === "true",
+      dockWidth: dock?.offsetWidth ?? null, dockHeight: dock?.offsetHeight ?? null,
+      dragging: dock?.dataset.dragging === "true",
       position: style?.position ?? null,
       placement: style?.getPropertyValue("--dock-place").trim() ?? null,
       rightBreakpoint: matchMedia("(min-width: 1360px)").matches,
@@ -3639,7 +3640,8 @@ async function verifyDockPreference(tab, viewports, theme, captureDir) {
   const clampHeldDrag = async (axis, previousMaximum) => {
     const clamped = await until(tab, `(() => {
       const geometry = ${dockGeometry};
-      const drawn = geometry.dock?.${axis};
+      // The separator and stored preference use integer CSS pixels.
+      const drawn = ${axis === "height" ? "geometry.dockHeight" : "geometry.dockWidth"};
       const maximum = Number(geometry.maximum);
       return geometry.dragging && maximum < ${previousMaximum} && drawn === maximum &&
         Number(geometry.value) === drawn ? drawn : null;
@@ -6885,6 +6887,7 @@ async function armQuestionArrival(tab) {
             element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)));
         };
         const question = document.querySelector("[data-activity-question]");
+        const heading = question?.querySelector("h2");
         const bar = document.querySelector(".workspace-team-bar");
         const team = bar?.querySelector("#highbay-team-toggle");
         const notice = bar?.querySelector(".workspace-team-bar-notice");
@@ -6892,7 +6895,8 @@ async function armQuestionArrival(tab) {
           expanded: open ? "true" : "false",
           width: innerWidth,
           question: question?.dataset.activityQuestion,
-          questionVisible: readable(question?.querySelector("h2")) || readable(question?.querySelector(".ui-question-pick:not(:disabled)")),
+          questionText: heading?.innerText.trim(),
+          questionVisible: readable(heading) || readable(question?.querySelector(".ui-question-pick:not(:disabled)")),
           questionNotice: notice?.innerText.trim(),
           noticeVisible: readable(notice),
           teamCount: teamCount(), previousCount,
@@ -7207,8 +7211,9 @@ async function checkQuestionArrival(tab, label, expanded, requireVisibleRequest 
   if (first.expanded !== String(expanded)) {
     throw new Error(`answer-receipt: ${label} first frame expected Activity expanded=${expanded}, got ${JSON.stringify(first)}`);
   }
+  const namedInBar = first.noticeVisible && first.questionText && first.questionNotice?.includes(first.questionText);
   if (requireVisibleRequest && (!first.question || !first.teamReachable || first.teamCount <= first.previousCount ||
-      !first.questionVisible && !(first.noticeVisible && /\bDesign questions?\b/i.test(first.questionNotice ?? "")))) {
+      !first.questionVisible && !namedInBar)) {
     throw new Error(`answer-receipt: ${label} must show the question and its reachable Needs you count in the first frame: ${JSON.stringify(first)}`);
   }
   if (expanded) return;
@@ -7218,7 +7223,7 @@ async function checkQuestionArrival(tab, label, expanded, requireVisibleRequest 
     const bounds = option.getBoundingClientRect();
     const shelf = document.querySelector(".workspace-team-bar")?.getBoundingClientRect();
     if (bounds.top < 0 || bounds.bottom > (shelf?.top ?? innerHeight) + 1) {
-      return "the first answer is outside the visible space above Activity";
+      return "the first answer is outside the visible space above the bottom bar";
     }
     const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     if (option.contains(hit)) return null;

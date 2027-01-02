@@ -253,7 +253,7 @@
   min-block-size: 0;
 }
 
-/* Give the diagram card breathing room above the bottom bar on wide screens. */
+/* Keep a gap between the diagram card and the bottom bar on wide screens. */
 @media (width >= 1360px) {
   :is([data-details-layout="below"], [data-details-layout="beside"], [data-details-layout="instead"]) .diagram-card {
     inset-block-end: calc(var(--workspace-team-clearance) + var(--s6));
