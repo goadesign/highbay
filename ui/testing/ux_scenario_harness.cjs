@@ -1478,7 +1478,7 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
     tab,
     `(() => {
       const t = document.querySelector("#highbay-team-toggle[data-has-requests]");
-      return Boolean(t && Number(t.textContent.match(/Needs you (\d+)/)?.[1] ?? 0) >= 15);
+      return Boolean(t && Number(t.textContent.match(/Needs you (\\d+)/)?.[1] ?? 0) >= 15);
     })()`,
     8000
   );
@@ -4157,13 +4157,15 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
     const right = await evaluate(tab, atRight);
     if (right !== vp.width >= 1360) throw new Error(`${vp.name}: the Agents panel is at the ${right ? "right" : "bottom"}`);
     if (right) {
-      const fills = await evaluate(tab, `(() => {
+      const fills = await until(tab, `(() => {
         const pane = document.querySelector("${dock}");
         const rect = pane.getBoundingClientRect();
-        return rect.right >= innerWidth - 1 && rect.bottom >= innerHeight - 1 && rect.height > innerHeight / 2 &&
+        const bar = document.querySelector(".workspace-team-bar");
+        const bottom = bar?.getBoundingClientRect().top ?? innerHeight;
+        return Math.abs(rect.right - innerWidth) <= 1 && Math.abs(rect.bottom - bottom) <= 1 && rect.height > innerHeight / 2 &&
           pane.querySelector("[role='separator']").getAttribute("aria-orientation") === "vertical";
       })()`);
-      if (!fills) throw new Error(`${vp.name}: the right Agents panel did not fill the height with a resize edge`);
+      if (fills.timed_out) throw new Error(`${vp.name}: Activity did not reach the bar with a vertical resize edge`);
     }
 
     const exit = await evaluate(tab, `(async () => {
