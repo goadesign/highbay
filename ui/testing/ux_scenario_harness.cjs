@@ -5638,6 +5638,10 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
     await setQuestionActivity(tab, true);
   }
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  // Settle the reader's explicit viewport and panel changes before measuring
+  // the next server publication from this view.
+  await waitForFiniteAnimations(tab, "document.getAnimations()", "Build update reader settled");
+  await waitForPaint(tab);
   return observed;
 }
 
